@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { MessageCircle, Music2, X } from 'lucide-react'
+import type { TextType } from '@oculyr/shared-types'
 import { useStudio } from './context'
+
+export function TextTypeIcon({ type, size = 20 }: { type: TextType; size?: number }) {
+  return type === 'song' ? <Music2 size={size} aria-hidden="true" data-text-type="song" />
+    : <MessageCircle size={size} aria-hidden="true" data-text-type="speech" />
+}
 
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)

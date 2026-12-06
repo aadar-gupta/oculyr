@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, GripVertical, Play, Plus, Star, Trash2, Upload } from 'lucide-react'
 import type { Cue, Script } from '@oculyr/shared-types'
 import { MAX_DURATION_MS } from '@oculyr/shared-types'
-import { Dialog, EmptyState, NumericField } from './components'
+import { Dialog, EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
 import { duplicateText, editText, linesFromText, moveCue, newId, pasteIntoCue, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
@@ -77,7 +77,8 @@ function EditorScreen({ script }: { script: StudioScript }) {
               if (title !== script.title) store.mutate(state => editText(state, script.id, () => ({ title })))
             }} />
           {titleIssue && <p className="error-copy" role="alert">{titleIssue}</p>}
-          <p className="muted">{script.cues.length} cues · Local text · Autosaves in this browser</p>
+          <p className="muted type-label"><TextTypeIcon type={script.textType} size={16} />
+            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues · Autosaves in this browser</p>
         </div>
         <div className="editor-heading-actions">
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
@@ -141,10 +142,11 @@ function EditorScreen({ script }: { script: StudioScript }) {
                 </div>
                 <details className="cue-overrides"><summary>Timing overrides</summary>
                   <div className="override-fields">
-                    <NumericField label={`Cue ${index + 1} beats`} optional value={cue.beatOverride ?? null} min={0}
-                      apply={value => cueChange(cue.id, { beatOverride: value })} />
-                    <NumericField label={`Cue ${index + 1} seconds`} optional value={cue.durationOverrideMs == null ? null : cue.durationOverrideMs / 1000}
-                      min={1} max={MAX_DURATION_MS / 1000} apply={value => cueChange(cue.id, { durationOverrideMs: value === null ? null : value * 1000 })} />
+                    {script.textType === 'song'
+                      ? <NumericField label={`Cue ${index + 1} beats`} optional value={cue.beatOverride ?? null} min={0}
+                        apply={value => cueChange(cue.id, { beatOverride: value })} />
+                      : <NumericField label={`Cue ${index + 1} seconds`} optional value={cue.durationOverrideMs == null ? null : cue.durationOverrideMs / 1000}
+                        min={1} max={MAX_DURATION_MS / 1000} apply={value => cueChange(cue.id, { durationOverrideMs: value === null ? null : value * 1000 })} />}
                   </div><small className="muted">Leave empty to use this text's mode defaults.</small>
                 </details>
               </li>

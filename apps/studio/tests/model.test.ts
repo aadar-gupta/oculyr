@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createText, deleteFolder, deleteText, duplicateText, editText, emptyWorkspace,
-  linesFromText, LOCAL_OWNER, moveCue, parseWorkspace, pasteIntoCue, reorder, sampleWorkspace,
+  linesFromText, LOCAL_OWNER, modeForText, modesForText, moveCue, parseWorkspace, pasteIntoCue, reorder, sampleWorkspace,
 } from '../src/model.js'
 
 describe('Studio workspace model', () => {
@@ -17,13 +17,13 @@ describe('Studio workspace model', () => {
     expect(duplicateText(restored, 'draft', 'copy').scripts[1]!.textType).toBe('song')
     expect(editText(restored, 'draft', () => ({ textType: 'speech' })).scripts[0]!.textType).toBe('speech')
   })
-  it('defaults legacy documents to speech/text but rejects invalid supplied types', () => {
+  it('defaults legacy documents to speech but rejects invalid supplied types', () => {
     const state = sampleWorkspace()
     const legacy = JSON.parse(JSON.stringify(state))
     delete legacy.scripts[0].textType
     expect(parseWorkspace(legacy).scripts[0]!.textType).toBe('speech')
-    for (const textType of [null, '', 'poem', 1, {}, []]) {
-      expect(() => parseWorkspace({ ...state, scripts: [{ ...state.scripts[0], textType }] })).toThrow('Invalid text type')
+    for (const textType of [null, '', 'poem', 'timed-text', 1, {}, []]) {
+      expect(() => parseWorkspace({ ...state, scripts: [{ ...state.scripts[0], textType }] })).toThrow('script.textType')
     }
   })
   it('labels original samples and never invents performed timestamps', () => {
@@ -107,5 +107,49 @@ describe('Studio workspace model', () => {
     expect(() => parseWorkspace({ ...state, folders: null })).toThrow()
     expect(createText('Draft', 'draft').ownerId).toBe(LOCAL_OWNER)
     expect(emptyWorkspace().scripts).toEqual([])
+  })
+
+  it('offers only type-appropriate modes and new speech defaults to manual', () => {
+    expect(modesForText({ textType: 'song' })).toEqual(['bpm', 'manual'])
+    expect(modesForText({ textType: 'speech' })).toEqual(['manual', 'time'])
+    expect(Object.isFrozen(modesForText({ textType: 'song' }))).toBe(true)
+    expect(createText().defaultMode).toBe('manual')
+    expect(modeForText({ textType: 'song', defaultMode: 'time' })).toBe('bpm')
+    expect(modeForText({ textType: 'speech', defaultMode: 'bpm' })).toBe('manual')
+    expect(modeForText({ textType: 'song', defaultMode: 'manual' })).toBe('manual')
+    expect(modeForText({ textType: 'speech', defaultMode: 'time' })).toBe('time')
+  })
+  it('normalizes legacy disallowed modes without touching cues, presets or document metadata', () => {
+    const state = sampleWorkspace()
+    for (const [textType, defaultMode, expected] of [
+      ['song', 'time', 'bpm'], ['speech', 'bpm', 'manual'],
+    ] as const) {
+      const original = { ...state.scripts[0]!, textType, defaultMode }
+      const result = parseWorkspace({ ...state, scripts: [original] }).scripts[0]!
+      expect(result).toEqual({ ...original, defaultMode: expected })
+      expect(result.version).toBe(original.version)
+      expect(result.updatedAt).toBe(original.updatedAt)
+    }
+  })
+  it('preserves all cue overrides and independent presets across type changes, duplicate and reload', () => {
+    const state = sampleWorkspace()
+    const source = state.scripts[0]!
+    const configured = editText(state, source.id, script => ({
+      presets: { ...script.presets, bpm: { ...script.presets.bpm, bpm: 93, beatsPerCue: 0.5 },
+        time: { ...script.presets.time, durationMs: 1234.5 } },
+      cues: script.cues.map(cue => ({ ...cue, beatOverride: 0.75, durationOverrideMs: 1500.5 })),
+    }))
+    const original = configured.scripts[0]!
+    const speech = editText(configured, source.id, () => ({ textType: 'speech' }))
+    expect(speech.scripts[0]!.defaultMode).toBe('manual')
+    const timed = editText(speech, source.id, () => ({ defaultMode: 'time' }))
+    const song = editText(timed, source.id, () => ({ textType: 'song' }))
+    expect(song.scripts[0]!.defaultMode).toBe('bpm')
+    const restored = parseWorkspace(JSON.parse(JSON.stringify(duplicateText(song, source.id, 'copy'))))
+    expect(restored.scripts[0]!.presets).toEqual(original.presets)
+    expect(restored.scripts[0]!.cues).toEqual(original.cues)
+    expect(restored.scripts.at(-1)!.textType).toBe('song')
+    expect(restored.scripts.at(-1)!.defaultMode).toBe('bpm')
+    expect(restored.scripts.at(-1)!.presets).toEqual(original.presets)
   })
 })

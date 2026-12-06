@@ -1,21 +1,28 @@
 import {
   createDefaultDisplay, createDefaultPresets, parseIndex, parseRecord, parseScript, parseString,
 } from '@oculyr/shared-types'
-import type { Cue, Folder, Script, Setlist } from '@oculyr/shared-types'
+import type { Cue, Folder, Script, Setlist, SyncMode } from '@oculyr/shared-types'
 
 export const LOCAL_OWNER = 'studio-local'
 export const WORKSPACE_KEY = 'oculyr.studio.workspace.v1'
-export type TextType = 'song' | 'speech'
-export const TEXT_TYPE_LABELS = { song: 'Song', speech: 'Speech / text' } as const
-export interface StudioScript extends Script {
-  readonly textType: TextType
+export type { TextType } from '@oculyr/shared-types'
+export const TEXT_TYPE_LABELS = { song: 'Song', speech: 'Speech' } as const
+export type StudioScript = Script
+const SONG_MODES: readonly SyncMode[] = Object.freeze(['bpm', 'manual'])
+const SPEECH_MODES: readonly SyncMode[] = Object.freeze(['manual', 'time'])
+
+export function modesForText(script: Pick<Script, 'textType'>): readonly SyncMode[] {
+  return script.textType === 'song' ? SONG_MODES : SPEECH_MODES
+}
+
+export function modeForText(script: Pick<Script, 'textType' | 'defaultMode'>): SyncMode {
+  const modes = modesForText(script)
+  return modes.includes(script.defaultMode) ? script.defaultMode : modes[0]!
 }
 
 function parseStudioScript(value: unknown): StudioScript {
-  const data = parseRecord(value, 'text')
-  const textType = data.textType === undefined ? 'speech' : data.textType
-  if (textType !== 'song' && textType !== 'speech') throw new Error('Invalid text type')
-  return Object.freeze({ ...parseScript(data), textType })
+  const script = parseScript(value)
+  return Object.freeze({ ...script, defaultMode: modeForText(script) })
 }
 
 export interface Workspace {
@@ -108,7 +115,7 @@ export function createText(title = 'Untitled text', id = newId(), now = nowIso()
   return parseStudioScript({
     textType: 'speech',
     id, ownerId: LOCAL_OWNER, folderId: null, title, description: '',
-    defaultMode: 'bpm', presets: createDefaultPresets(), display: createDefaultDisplay(),
+    defaultMode: 'manual', presets: createDefaultPresets(), display: createDefaultDisplay(),
     favourite: false, cues: linesFromText(''), createdAt: now, updatedAt: now,
     lastPerformedAt: null, version: 0,
   })
@@ -125,7 +132,7 @@ export function sampleWorkspace(): Workspace {
     schema: 1, revision: 0, folders: [], setlists: [],
     scripts: samples.map(([id, title, text], index) => ({
       ...createText(title!, id!, now), description: 'Original local sample · not synced',
-      textType: index === 1 ? 'speech' : 'song',
+      textType: index === 0 ? 'song' : 'speech', defaultMode: index === 0 ? 'bpm' : 'manual',
       favourite: index === 0, cues: linesFromText(text!),
     })),
   })

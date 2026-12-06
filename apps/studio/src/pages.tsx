@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowRight, ArrowUp, Copy, FileText, Folder, Glasses, Plus, Search, Star, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, Copy, Folder, Glasses, Plus, Search, Star, Trash2 } from 'lucide-react'
 import { useStudio } from './context'
 import { deleteFolder, deleteText, duplicateText, LOCAL_OWNER, newId, nowIso, reorder, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
-import { EmptyState, NameDialog } from './components'
+import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store } = useStudio()
   return (
     <article className="text-card">
-      <div className="card-top"><span className="file-icon"><FileText size={22} /></span>
+      <div className="card-top"><span className="file-icon"><TextTypeIcon type={script.textType} size={22} /></span>
         <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`}
           aria-label={`${script.favourite ? 'Remove favourite' : 'Mark favourite'} ${script.title}`}
           aria-pressed={script.favourite} onClick={() => store.mutate(state => ({
@@ -55,7 +55,7 @@ export function Dashboard({ onCreate }: { onCreate: () => void }) {
       <div className="dashboard-bottom">
         <section className="surface"><div className="section-heading"><h2>Recent rehearsals</h2></div>
           {rehearsed.length ? rehearsed.map(script => <Link className="recent-row" to={`/scripts/${script.id}`} key={script.id}>
-            <FileText size={18} /><span>{script.title}</span><ArrowRight size={16} /></Link>)
+            <TextTypeIcon type={script.textType} size={18} /><span>{script.title}</span><ArrowRight size={16} /></Link>)
             : <p className="muted">Complete a playback preview and your rehearsal will appear here.</p>}
         </section>
         <section className="surface connect-panel"><Glasses size={26} /><h2>Your performance, in sight.</h2>
@@ -85,7 +85,7 @@ export function LibraryPage() {
       <div className="library-toolbar">
         <label className="search-field"><Search size={18} /><input aria-label="Search texts" placeholder="Search titles, descriptions or cues…" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <label className="compact-select">Text type<select aria-label="Filter by text type" value={textType} onChange={event => setTextType(event.target.value)}>
-          <option value="all">All types</option><option value="song">Song</option><option value="speech">Speech / text</option>
+          <option value="all">All types</option><option value="song">Song</option><option value="speech">Speech</option>
         </select></label>
         <label className="compact-select">Folder<select aria-label="Filter by folder" value={folder} onChange={event => setFolder(event.target.value)}>
           <option value="all">All folders</option><option value="none">Unfiled</option>

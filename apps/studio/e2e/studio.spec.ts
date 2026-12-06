@@ -5,11 +5,15 @@ import AxeBuilder from '@axe-core/playwright'
 const key = 'oculyr.studio.workspace.v1'
 const saved = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Saved locally')
 const library = (page: Page) => page.getByRole('navigation').getByRole('link', { name: /Text library/ }).click()
-async function create(page: Page, title: string) {
+async function create(page: Page, title: string, type: 'song' | 'speech' = 'speech') {
   await page.getByRole('button', { name: 'New text', exact: true }).click()
   await page.getByLabel('Text title').fill(title)
   await page.getByLabel('Text title').press('Tab')
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeAttached()
+  if (type === 'song') {
+    await page.getByLabel('Text type', { exact: true }).selectOption('song')
+    await page.getByRole('tab', { name: 'BPM', exact: true }).click()
+  }
 }
 async function replace(page: Page, text: string) {
   await page.getByRole('button', { name: 'Edit plain text', exact: true }).click()
@@ -25,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 test('tap timing needs four taps and keeps fractional beats while applying whole BPM', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-06T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-06T12:01:00Z'))
-  await create(page, 'Tap rehearsal')
+  await create(page, 'Tap rehearsal', 'song')
   await page.getByLabel('Beats per cue').fill('0.5')
   await page.getByLabel('Beats per cue').press('Tab')
   await expect(page.getByRole('button', { name: 'Apply measured value' })).toBeDisabled()
@@ -62,6 +66,112 @@ test('automatic preview pauses on page exit and closing it stops rehearsal updat
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(page.locator('.preview-status')).toHaveText('idle')
   await expect(page.locator('.preview-current')).toHaveText('First')
+})
+
+test('type-specific tabs and cue overrides preserve hidden settings through reload', async ({ page }) => {
+  await create(page, 'Type switches', 'song')
+  await expect(page.getByRole('tab')).toHaveText(['BPM', 'Manual'])
+  await expect(page.getByRole('option', { name: 'Speech', exact: true })).toBeAttached()
+  await expect(page.getByRole('option', { name: /Timed Text|Speech \/ text/ })).toHaveCount(0)
+  await page.locator('.cue-overrides summary').first().click()
+  await page.getByLabel('Cue 1 beats', { exact: true }).fill('0.75')
+  await page.getByLabel('Cue 1 beats', { exact: true }).press('Tab')
+  await expect(page.getByLabel('Cue 1 seconds', { exact: true })).toHaveCount(0)
+  await page.getByLabel('Text type', { exact: true }).selectOption('speech')
+  await expect(page.getByRole('tab')).toHaveText(['Manual', 'Time'])
+  await expect(page.getByRole('tab', { name: 'Manual', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Cue 1 beats', { exact: true })).toHaveCount(0)
+  await page.getByLabel('Cue 1 seconds', { exact: true }).fill('1.5')
+  await page.getByLabel('Cue 1 seconds', { exact: true }).press('Tab')
+  await page.getByRole('tab', { name: 'Manual', exact: true }).focus()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('tab', { name: 'Time', exact: true })).toBeFocused()
+  await page.getByLabel('Seconds per cue').fill('1.2345')
+  await page.getByLabel('Seconds per cue').press('Tab')
+  await page.getByLabel('Text type', { exact: true }).selectOption('song')
+  await expect(page.getByRole('tab', { name: 'BPM', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Cue 1 beats', { exact: true })).toHaveValue('0.75')
+  await saved(page)
+  await page.reload()
+  await expect(page.getByRole('tab')).toHaveText(['BPM', 'Manual'])
+  await page.getByLabel('Text type', { exact: true }).selectOption('speech')
+  await page.getByRole('tab', { name: 'Time', exact: true }).click()
+  await expect(page.getByLabel('Seconds per cue')).toHaveValue('1.2345')
+  await page.locator('.cue-overrides summary').first().click()
+  await expect(page.getByLabel('Cue 1 seconds', { exact: true })).toHaveValue('1.5')
+  await page.getByRole('tab', { name: 'Time', exact: true }).focus()
+  await page.keyboard.press('Home')
+  await expect(page.getByRole('tab', { name: 'Manual', exact: true })).toBeFocused()
+})
+
+test('legacy speech BPM defaults become manual without overwriting stored data on load', async ({ page }) => {
+  await page.clock.install()
+  await create(page, 'Legacy mode')
+  await replace(page, 'First\nLast')
+  await saved(page)
+  const raw = await page.evaluate(key => {
+    const workspace = JSON.parse(localStorage.getItem(key)!)
+    const script = workspace.scripts[0]
+    delete script.textType
+    script.defaultMode = 'bpm'
+    script.presets.bpm.bpm = 93
+    script.presets.time.durationMs = 1234.5
+    const raw = JSON.stringify(workspace)
+    localStorage.setItem(key, raw)
+    return raw
+  }, key)
+  await page.reload()
+  await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('speech')
+  await expect(page.getByRole('tab', { name: 'Manual', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'BPM', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw)
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
+  await page.clock.runFor(10_000)
+  await expect(page.locator('.preview-current')).toHaveText('First')
+  await expect(page.getByRole('button', { name: 'Next cue', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.getByLabel('Text description').fill('Save normalized mode')
+  await saved(page)
+  const persisted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key)
+  expect(persisted.scripts[0].defaultMode).toBe('manual')
+  expect(persisted.scripts[0].presets.bpm.bpm).toBe(93)
+  expect(persisted.scripts[0].presets.time.durationMs).toBe(1234.5)
+})
+
+test('an external type change stops the old preview and requires an explicit restart', async ({ page, context }) => {
+  await page.clock.install()
+  await create(page, 'External type update', 'song')
+  await replace(page, 'First\nLast')
+  await saved(page)
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Pause preview', exact: true })).toBeVisible()
+  await other.getByLabel('Text type', { exact: true }).selectOption('speech')
+  await saved(other)
+  await expect(page.getByRole('button', { name: 'Start preview', exact: true })).toBeVisible()
+  await expect(page.locator('.preview-status')).toHaveText('idle')
+  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
+  await page.clock.runFor(10_000)
+  await expect(page.getByRole('button', { name: 'Next cue', exact: true })).toBeVisible()
+  await expect(page.locator('.preview-current')).toHaveText('First')
+})
+
+test('song and speech icons, filters and speech configuration remain accessible', async ({ page }, info) => {
+  await library(page)
+  await page.getByLabel('Filter by text type').selectOption('song')
+  await expect(page.locator('.text-card')).toHaveCount(1)
+  await expect(page.locator('.file-icon [data-text-type="song"]')).toHaveCount(1)
+  await page.getByLabel('Filter by text type').selectOption('speech')
+  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect(page.locator('.file-icon [data-text-type="speech"]')).toHaveCount(2)
+  await page.getByRole('link', { name: /^Opening Notes/ }).click()
+  await expect(page.getByRole('tab')).toHaveText(['Manual', 'Time'])
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('speech-configuration.png'), fullPage: true })
 })
 
 test('long imports and drag ordering preserve content through reload', async ({ page }) => {
@@ -170,17 +280,18 @@ test('folders, favourites and setlists support rename, ordering and safe removal
 })
 
 test('mode presets remain independent, numeric validation and manual preview work', async ({ page }) => {
-  await create(page, 'Rehearsal')
+  await create(page, 'Rehearsal', 'song')
   await replace(page, 'First\nLast')
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).fill('91.5')
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).press('Tab')
   await expect(page.getByRole('spinbutton', { name: 'BPM', exact: true })).toHaveValue('92')
   await page.getByLabel('Beats per cue').fill('0.5')
   await page.getByLabel('Beats per cue').press('Tab')
+  await page.getByLabel('Text type', { exact: true }).selectOption('speech')
   await page.getByRole('tab', { name: 'Time', exact: true }).click()
   await page.getByLabel('Seconds per cue').fill('1.2345')
   await page.getByLabel('Seconds per cue').press('Tab')
-  await page.getByRole('tab', { name: 'BPM', exact: true }).click()
+  await page.getByLabel('Text type', { exact: true }).selectOption('song')
   await expect(page.getByRole('spinbutton', { name: 'BPM', exact: true })).toHaveValue('92')
   await expect(page.getByLabel('Beats per cue')).toHaveValue('0.5')
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).fill('0')
@@ -188,6 +299,7 @@ test('mode presets remain independent, numeric validation and manual preview wor
   await expect(page.getByText('Enter a value within the permitted range.', { exact: false })).toBeVisible()
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).fill('92')
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).press('Tab')
+  await page.getByLabel('Text type', { exact: true }).selectOption('speech')
   await page.getByRole('tab', { name: 'Time', exact: true }).click()
   await expect(page.getByLabel('Seconds per cue')).toHaveValue('1.2345')
   await page.getByRole('tab', { name: 'Manual', exact: true }).click()
@@ -258,7 +370,7 @@ test('external changes never overwrite dirty local edits and clean tabs update',
   await expect(page.getByLabel('Text description')).toHaveValue('Authoritative first-tab edit')
 })
 
-test('legacy records default to speech/text and malformed types block loading safely', async ({ page }) => {
+test('legacy records default to speech and malformed types block loading safely', async ({ page }) => {
   await create(page, 'Legacy')
   await saved(page)
   await page.evaluate(key => {
@@ -303,7 +415,7 @@ test('keyboard skip link, timing tabs and empty documents stay usable', async ({
   await page.keyboard.press('Enter')
   await expect(page.getByRole('main')).toBeFocused()
   await create(page, 'Keyboard draft')
-  await page.getByRole('tab', { name: 'BPM', exact: true }).focus()
+  await page.getByRole('tab', { name: 'Manual', exact: true }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: 'Time', exact: true })).toBeFocused()
   await page.keyboard.press('ArrowRight')

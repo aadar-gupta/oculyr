@@ -4,12 +4,13 @@ import type { Script, SyncMode } from '@oculyr/shared-types'
 import { TapMeasurement } from '@oculyr/sync'
 import type { TapMode } from '@oculyr/sync'
 import { useStudio } from './context'
-import { editText } from './model'
+import { editText, modeForText, modesForText } from './model'
 import { NumericField } from './components'
 
 export function TimingSettings({ script }: { script: Script }) {
   const { store } = useStudio()
-  const mode = script.defaultMode
+  const mode = modeForText(script)
+  const modes = modesForText(script)
   function update(selected: SyncMode, patch: Record<string, number>) {
     return store.mutate(state => editText(state, script.id, current => ({
       presets: { ...current.presets, [selected]: { ...current.presets[selected], ...patch } },
@@ -17,15 +18,18 @@ export function TimingSettings({ script }: { script: Script }) {
   }
   return (
     <>
-      <section className="surface timing-settings"><h2>Oculyr Sync</h2><p className="muted">Each mode keeps its own saved settings.</p>
+      <section className="surface timing-settings"><h2>Oculyr Sync</h2><p className="muted">
+        {script.textType === 'song' ? 'Songs use BPM or Manual.' : 'Speeches use Manual or Time.'} Each mode keeps its own saved settings.
+      </p>
         <div className="mode-tabs" role="tablist" aria-label="Synchronization modes">
-          {(['bpm', 'time', 'manual'] as const).map((item, index, modes) => <button key={item} id={`mode-${item}`} role="tab"
+          {modes.map((item, index) => <button key={item} id={`mode-${item}`} role="tab"
             aria-selected={mode === item} aria-controls="timing-panel" tabIndex={mode === item ? 0 : -1}
             onClick={() => store.mutate(state => editText(state, script.id, () => ({ defaultMode: item })))}
             onKeyDown={event => {
-              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
               event.preventDefault()
-              const next = modes[(index + (event.key === 'ArrowRight' ? 1 : 2)) % 3]!
+              const next = event.key === 'Home' ? modes[0]! : event.key === 'End' ? modes.at(-1)!
+                : modes[(index + (event.key === 'ArrowRight' ? 1 : modes.length - 1)) % modes.length]!
               store.mutate(state => editText(state, script.id, () => ({ defaultMode: next })))
               document.getElementById(`mode-${next}`)?.focus()
             }}>{item === 'bpm' ? 'BPM' : item === 'time' ? 'Time' : 'Manual'}</button>)}

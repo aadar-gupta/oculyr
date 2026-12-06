@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0–5 and the Live flow refinement are committed; Studio was committed/pushed as `6a3dd64`. Live checkpoint 5a implements Song (music note: BPM/Manual) and Speech (speech bubble: Manual/Time), with validated shared classification and safe handling of direct URLs/stale defaults. Validation passes 182 unit tests, 66 Live browser checks and 26 Studio browser checks. Studio frontend remains unchanged pending this Live commit and explicit continuation. Cloud authentication, pairing/persistence, battery optimization and native mobile apps remain deferred; Timed Text belongs to post-deployment v2.
+Checkpoints 0–5 and Live content refinement 5a are committed/pushed (`6a3dd64` and `af5e01a`). Studio alignment 5b is implemented locally and awaiting the user's commit: Song (music note: BPM/Manual) and Speech (speech bubble: Manual/Time), type-appropriate cue overrides, compatible mode normalization and safe preview. Validation passes 185 unit tests, 66 Live browser checks and 34 Studio browser checks. Live source remains unchanged in 5b. Cloud authentication, pairing/persistence, battery optimization and native mobile apps remain deferred; Timed Text belongs to post-deployment v2.
 
 ## Architecture and boundaries
 
@@ -142,7 +142,7 @@ Implementation contract: routes are Dashboard, Library, document editor, Setlist
 
 Data contract: validate every stored workspace and mutation, maintain cue/item IDs through reordering, preserve blank imported lines and keep mode presets independent. Use a versioned local-only storage key, a debounced latest-state autosave queue, and compare the last-read storage snapshot before saving. Where supported, Web Locks serialize cooperating tabs; unsupported browsers retain best-effort optimistic conflict detection. Quota/denial errors retain unsaved memory state and support backup export/retry. Corrupt existing data is not overwritten with samples; the user explicitly chooses a temporary workspace or reload.
 
-Content classification: Studio currently offers Song and Speech / text; cards display the type and library filtering combines it with search, folders and favourites. Missing legacy types default to Speech / text; explicitly invalid values block loading rather than silently reclassifying data. New documents default to Speech / text. Classification survives autosave, backups, reload and duplication and never changes cues or any independent timing settings. Checkpoint 5a promotes validated `textType: 'song' | 'speech'` into the shared script contract for Live consumption; checkpoint 5b will separately align Studio's wording/icons/controls with the final Song/Speech policy. Carry this metadata into the future backend schema and transport contract at checkpoint 6.
+Content classification: Studio offers Song and Speech with music-note/speech-bubble icons; cards display the type and library filtering combines it with search, folders and favourites. Both applications consume validated `textType: 'song' | 'speech'` from shared Script. Missing legacy types default to Speech; explicitly invalid values block loading. New Studio documents default to Speech/Manual. Songs expose BPM/Manual and beat overrides; speeches expose Manual/Time and duration overrides. Invalid legacy/default selections normalize to the first permitted mode without dropping any cues, overrides or independent presets. Loading alone does not overwrite stored JSON; the next user mutation/autosave persists normalized data. Carry classification into the future backend schema and transport contract at checkpoint 6.
 
 Validation contract: unit-test model/order/preset/persistence/conflict behavior; add a separate named Studio Playwright CI job covering document CRUD, paste/blank cues, reordering alternatives, folders/setlists, autosave/reload/failure, preview, keyboard-only use, themes, mobile layout and accessibility. Run the existing full Live suite unchanged. Authentication/backend security remain later milestones, not simulated successes.
 
@@ -156,7 +156,7 @@ Live-only frontend checkpoint with necessary shared contracts. Song uses a music
 
 ### 5b — Studio content-type alignment
 
-Only after the Live commit and explicit continuation, update Studio wording, icons, and type-specific editing/preview choices to match Song (BPM/Manual) and Speech (Manual/Time). Existing combined Speech / text records remain Speech without discarding content or inactive presets. Timed Text is not part of this checkpoint. Validate and stop for a separate Studio commit before proceeding to backend work.
+After Live was committed/pushed as `af5e01a`, Studio wording, icons and type-specific editing/preview choices were aligned with Song (BPM/Manual) and Speech (Manual/Time). Existing combined Speech / text records remain Speech without discarding content or inactive presets. Timed Text is not part of this checkpoint. Validated locally; stop for a separate Studio commit before proceeding to backend work.
 
 ### 6 — Supabase schema and security
 
@@ -460,4 +460,19 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Studio remains on its existing Song/Speech / text wording and all three editor timing tabs until the next separate checkpoint. Studio-to-Live synchronization is still unimplemented; Live uses bundled local samples, not Studio's browser workspace.
 - No commit, push, deployment, official simulator or physical-hardware testing was performed in this checkpoint. The new changes have not run on remote CI. Test preview servers stop after testing.
 - Suggested commit: `feat(live): add song and speech playback options`.
-- Next: user commits Live, then explicitly continues to Studio content-type alignment.
+- Next: user committed/pushed Live as `af5e01a`, then explicitly continued to Studio content-type alignment.
+
+### Checkpoint 5b — Studio Song/Speech alignment
+
+- Replaced the combined Speech / text label with Speech in the editor, cards and filters; added music-note/speech-bubble icons to dashboard/library cards, editor context and recent rehearsals. Fresh samples are one Song and two Speech documents; existing explicit user classifications are preserved.
+- Studio consumes the shared Script/TextType contract instead of maintaining a separate type definition/parser. New writing defaults to Speech/Manual. Song tabs are BPM/Manual; Speech tabs are Manual/Time. Arrow navigation wraps only among valid tabs; Home/End select the first/last tab with matching focus.
+- Cue timing controls expose beat overrides for songs and duration overrides for speeches. Hidden inactive presets and both kinds of cue override are retained, including decimal durations/fractional beats, through type switches, duplication and reload.
+- Workspace parsing and mutations normalize disallowed selected modes (Song/Time → BPM; Speech/BPM → Manual). Existing combined Speech / text values already use `speech` and need no destructive migration. The version-1 storage key remains unchanged; opening legacy records does not write to storage or alter document timestamps/version. The next user edit autosaves the normalized selection.
+- Preview uses the permitted selected mode. If another tab changes the type/mode during an open preview, the old engine is stopped and a fresh idle preview requires explicit restart rather than continuing disallowed automatic playback.
+- Added three model regressions and four production-browser scenarios across desktop/mobile (eight checks), and adapted existing timing/keyboard tests to the allowed tabs. Covered preservation of hidden overrides/presets, legacy mode normalization, non-destructive load, manual preview, cross-tab engine cleanup, icons/filtering, keyboard Home/End and speech accessibility.
+- Final `npm run ci` passed locally: strict typechecks, lint, all 185 unit tests, coverage thresholds, both production builds, all 66 unchanged Live browser checks and all 34 Studio browser checks. Shared-package coverage remains 99.46% statements, 98.85% branches, 100% functions/lines.
+- `npm audit`: zero vulnerabilities. `git diff --check`: passed. Meta's unmodified structure validator still passes for unchanged Live. Inspected desktop dark dashboard/speech editor and mobile dark speech/light song screenshots; automated layout and axe checks pass on the exercised screens.
+- No Live/shared-package source, dependencies, secrets or reference repositories changed. No commit, push, deployment, hardware/simulator testing or persistent preview-server start was performed. Remote CI for these changes remains unverified until the user commits/pushes.
+- Limitations remain browser-local storage and no authentication, cloud synchronization or device pairing. Timed Text/SRT/timestamp playback remains roadmap-only after deployment.
+- Suggested commit: `feat(studio): align song and speech playback options`.
+- Next: user reviews and commits Studio; only after explicit continuation, begin checkpoint 6 (local Supabase schema and security).

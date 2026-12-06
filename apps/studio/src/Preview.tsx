@@ -4,15 +4,15 @@ import { PlaybackEngine } from '@oculyr/sync'
 import type { Script } from '@oculyr/shared-types'
 import { Dialog } from './components'
 import { useStudio } from './context'
-import { editText, nowIso } from './model'
+import { editText, modeForText, nowIso } from './model'
 
 export function Preview({ script, onClose }: { script: Script; onClose: () => void }) {
-  return <PlaybackPreview script={script} onClose={onClose} />
+  return <PlaybackPreview key={`${script.id}:${script.textType}:${modeForText(script)}`} script={script} onClose={onClose} />
 }
 
 function PlaybackPreview({ script, onClose }: { script: Script; onClose: () => void }) {
   const [engine] = useState(() => {
-    try { return new PlaybackEngine({ cues: script.cues, mode: script.defaultMode, presets: script.presets }) }
+    try { return new PlaybackEngine({ cues: script.cues, mode: modeForText(script), presets: script.presets }) }
     catch { return null }
   })
   return engine ? <PreviewEngine script={script} engine={engine} onClose={onClose} />
