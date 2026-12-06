@@ -1,4 +1,4 @@
-name: Typecheck, Lint, Unit Tests and Production Builds
+name: Typecheck, Lint, Unit and Browser Tests, Builds
 
 on:
   push:
@@ -106,10 +106,49 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  live_browser:
+    name: Playwright - Live Focus, Playback and Accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Check out the pinned official Meta UI validator
+        uses: actions/checkout@v4
+        with:
+          repository: meta/meta-ray-ban-display-ui-toolkit-web
+          ref: 61e20dcbcd9435d585fa99a5c56c603acbc71988
+          path: .meta-ui-reference
+          persist-credentials: false
+      - name: Validate Live composition with Meta's unmodified structure checker
+        run: node .meta-ui-reference/llm-skills/uit-screen-architecture-web/scripts/validate-app-structure.mjs apps/live/src
+      - name: Install Chromium and Linux browser dependencies
+        run: npm exec -w apps/live -- playwright install --with-deps chromium
+      - name: Build Live and test production routes, input, playback and accessibility
+        run: npm run test:browser:live
+      - name: Upload Live browser reports, failure traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-browser-reports
+          path: |
+            test-results/live/
+            test-results/live-browser.xml
+            playwright-report/live/
+          if-no-files-found: ignore
+          retention-days: 14
+
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,8 +158,10 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           UNIT_TESTS_RESULT: ${{ needs.unit_tests.result }}
           BUILDS_RESULT: ${{ needs.production_builds.result }}
+          LIVE_BROWSER_RESULT: ${{ needs.live_browser.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
           test "$LINT_RESULT" = "success"
           test "$UNIT_TESTS_RESULT" = "success"
           test "$BUILDS_RESULT" = "success"
+          test "$LIVE_BROWSER_RESULT" = "success"

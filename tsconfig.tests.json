@@ -2,7 +2,8 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["packages/*/tests/**/*.ts", "vitest.config.mts"]
+  "include": ["packages/*/tests/**/*.ts", "vitest.config.mts", "apps/live/e2e/**/*.ts", "apps/live/playwright.config.ts"]
 }

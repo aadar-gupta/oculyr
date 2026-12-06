@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0 and 1 are committed. Checkpoint 2 expands adversarial regression coverage, fixes demonstrated validation/progress defects, and names/splits push CI checks at the user's request. Neither frontend's application source has changed. The native mobile guide remains future planning only.
+Checkpoints 0–2 are committed. Checkpoint 3 implements the Live-only local prototype, a persistent Oculyr wordmark, and production-browser checks on push. Studio source is unchanged. The native mobile guide remains future planning only.
 
 ## Architecture and boundaries
 
@@ -114,7 +114,7 @@ Suggested commit: `test(sync): cover timing boundaries and playback transitions`
 
 ### 3 — Live local prototype
 
-Change Live only, plus necessary shared contracts/docs. Install public Meta UI packages without checkout aliases. Build shallow library/script/setup/performance routes with clearly labeled samples, manual/automatic playback, three cue layouts, accessible configuration, progress/counters, wrapping, and completion/restart flow.
+Change Live only, plus necessary shared contracts/docs. Install public Meta UI packages without checkout aliases. Build shallow Home/script/setup/start-confirmation/performance routes with clearly labeled samples, manual/automatic playback, three cue layouts, accessible global Settings, progress/counters, wrapping, and completion/restart flow. Preserve the actual Oculyr logo-with-text throughout. User refinements: Start opens a count-in toggle before Begin; manual controls are Previous, Skip (two cues), Next (one cue), Restart and Exit; automatic controls are only Pause/Resume, Restart and Exit. Exit returns directly Home, not to setup.
 
 Acceptance: toolkit structure checks, typecheck/build/lint, browser directional/select/focus tests at 600 × 600 and desktop resizing; one activation produces one action. All performance actions remain reachable, system Back is preserved, no per-cue networking. Report official simulator/hardware checks separately.
 
@@ -216,13 +216,14 @@ Run accumulated real unit tests, strict package/app typechecks, relevant lint, a
 
 ### Push and pull-request CI
 
-`.github/workflows/quality-checks.yml` is named **Typecheck, Lint, Unit Tests and Production Builds**. It runs on every branch push, pull request, and manual dispatch. Independent Ubuntu jobs expose specific results instead of one opaque CI result:
+`.github/workflows/quality-checks.yml` is named **Typecheck, Lint, Unit and Browser Tests, Builds**. It runs on every branch push, pull request, and manual dispatch. Independent Ubuntu jobs expose specific results instead of one opaque CI result:
 
 - **TypeScript - Shared Packages and Tests**: Node 24; `npm run typecheck` builds declarations and validates shared packages, tests and Vitest configuration.
 - **ESLint - Packages, Tests, Studio and Live**: Node 24; `npm run lint` checks package/test and both app sources.
 - **Vitest - Unit Tests and Coverage (Node 24/26)**: two matrix jobs run `npm run test:coverage`, enforcing all configured coverage thresholds. They upload JUnit and LCOV reports even when a test fails.
 - **Vite - studio Typecheck and Production Build**: Node 24; `npm run build:studio` compiles shared packages, typechecks Studio and generates its production bundle.
 - **Vite - live Typecheck and Production Build**: Node 24; `npm run build:live` does the equivalent for Live. Each frontend uploads its own production files for review, not deployment.
+- **Playwright - Live Focus, Playback and Accessibility**: Node 24; installs patched Chromium, runs Meta's unmodified structure checker from a commit-pinned official checkout, builds Live and executes production-browser scenarios at 600 × 600 and 1000 × 800. Uploads HTML/JUnit reports, failure traces and screenshots.
 - **Required Quality Checks**: waits for every preceding job/matrix and succeeds only when all results are `success`. Failed, cancelled or skipped dependencies cannot turn into a green aggregate result. This is the single check to select for branch protection after the workflow has run.
 
 Each checking/build job uses `actions/checkout@v4` to retrieve source, `actions/setup-node@v4` for the runtime/npm-download cache, and `npm ci` for a locked install. `actions/upload-artifact@v4` retains reports and separate frontend build outputs for 14 days. The aggregate job uses only shell assertions, not repository code or secrets.
@@ -236,9 +237,10 @@ Local commands:
 - `npm run test:coverage`: test and enforce 90% statements/functions/lines and 85% branches.
 - `npm run typecheck`: shared package and test/config typechecks; app TypeScript checks also run in production builds.
 - `npm run lint`: package and both frontend linters.
-- `npm run ci`: the same checks and builds used by the workflow.
+- `npm run test:browser:live`: builds shared packages and Live, then runs the production Playwright suite.
+- `npm run ci`: all current automated tests and builds used by the workflow, including Live browser tests. The official structure checker is a separate CI step.
 
-Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Browser, backend authorization, simulator and native tests are not implemented yet; add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
+Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Live's local prototype has browser coverage; Studio browser, backend authorization and native suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
 
 This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
 
@@ -266,6 +268,33 @@ This configures continuous integration, not automatic external deployment. A rem
 For Live, apply current official toolkit validation and keyboard/browser quality gates; adapt invocation to the root workspace lockfile without patching dependencies or validators. Browser infrastructure, local Supabase/Docker, and the simulator extension may require explicit local setup; record failures honestly.
 
 No physical-hardware, load/security-audit, production-deployment, or performance claims are supported by a successful desktop build alone.
+
+## Live prototype route ledger
+
+- A persistent noninteractive brand strip sits above the routed area: the actual `assets/branding/logo-with-text.png` artwork, trimmed/resized as a 14.6 KB WebP, plus a Live label. Its own flexible grid track prevents overlap; it is not an overlay or focus target. Original artwork stays unchanged. The generated favicon also uses the original standalone logo.
+- `/`: `Page` titled Home, local-samples metadata; one `VerticalList` of sample scripts and a sibling bottom `ButtonRail` containing Settings. Initial focus is the first script row. Each row opens its setup; no decorative focus stops.
+- `/settings`: `Page` with one `VerticalList` of global layout, size, alignment, colour and indicator preferences. Choice rows cycle the displayed setting; integrated switches have one change path. Settings apply across texts, are memory-only, and are labeled session-only. Back restores the Home Settings trigger.
+- `/scripts/:id`: `Page` titled with the selected sample; one `VerticalList` of mutually exclusive playback modes, plus a sibling bottom `ButtonRail` containing just Start. Toolkit/browser owns focus; Back restores the launching Home row. Invalid IDs use readable error content, not fake list rows.
+- `/scripts/:id/start`: `Page` titled Ready with one `VerticalList` containing a Count in switch and a sibling bottom Begin action. The switch enables four beats in BPM mode or three seconds in time/manual modes. Choices remain independent per script and mode. No engine starts until Begin. Begin replaces this history entry with performance to keep the flow shallow.
+- `/scripts/:id/perform`: `Page` containing one static-focusable `ScrollView` for cue content/progress and a sibling bottom `ButtonRail`. Manual mode has Previous (one cue back), Skip (two cues forward), Next (one forward), Restart and Exit. Automatic mode has only Pause/Resume, Restart and Exit; there are no manual navigation, mode-switch or display buttons. The primary action gets initial focus through the toolkit transition's public `initialFocus` selector. Completed playback focuses Restart. Exit stops/clears the session and replaces the route with Home. System Back still traverses history; leaving performance pauses the session. Direct links show start confirmation until Begin is activated.
+- Error branches use `ScrollView` and clear status copy. No custom global focus manager, duplicate Enter handler, reserved gesture binding, custom toolkit material, or icon is needed. Layout uses flexible percentage/grid sizing and toolkit spacing/typography/colour tokens. Large current-cue type is a teleprompter-specific exception pending actual device readability testing.
+- Runtime polling/render updates are bounded to 10 Hz while automatic playback/countdown is active; the engine clock stays authoritative. Hidden pages pause and require explicit resume. Sample texts are fully bundled, not fetched cue by cue.
+
+### Local prototype use and limitations
+
+From the repository root, run `npm ci`, install the test browser with `npm exec -w apps/live -- playwright install chromium`, then `npm run ci` to validate all current checks. For local review, build with `npm run build:live` and serve using `npm run preview -w apps/live -- --host 127.0.0.1 --port 4173`. Arrow keys move focus; Enter activates. Use browser history/system Back for route return; horizontal rail actions can extend off-screen and are reached directionally.
+
+The bundled original samples include lyrics, a short speech and wrapping stress content. Open Home Settings to configure any of the three cue layouts, size, alignment, colour and indicators globally. Select a text and BPM, time or manual mode, then Start → choose Count in on/off → Begin. Manual Next advances one cue, Skip advances two, and Previous moves back one. Skipping past the last cue completes the script. Automatic playback exposes no manual cue navigation; select Pause/Resume to control its clock. Restart reapplies the selected start/countdown; Exit ends playback and returns Home. Settings, count-in and mode choices are session-only; reload resets them.
+
+The separate manual/automatic control sets supersede the original emergency in-performance mode-switch UI request. The shared engine still supports mode switching programmatically, but Live intentionally does not expose it during performance, as requested by the user.
+
+Pairing, account data, cloud save, setlists, custom timing dials/tap measurement and offline cold-start caching are not implemented in this prototype. The offline browser scenario tests an already-loaded script after startup assets finish loading, not installation or a cold offline launch. No native wearable events, wake lock or background-execution promises are made.
+
+Meta's standalone full helper currently stops before browser execution because it expects an app-local `package-lock.json`. Oculyr intentionally retains a single authoritative root workspace lockfile. No duplicate lockfile or patched checker was introduced. Meta's separate official structure validator and the workspace-native browser suite are run instead; this is not a claim that the standalone helper passed.
+
+The reference guide's old exact Playwright/Sharp pins had known high-severity advisories. The prototype instead uses patched Playwright 1.65.2 and Sharp 0.35.6. UI Toolkit packages are pinned to 130.33.0. The official structure validator is pinned to reference revision `61e20dcbcd9435d585fa99a5c56c603acbc71988` in CI.
+
+Vite reports a raw JavaScript chunk above 500 KB (about 206 KB gzipped). This warning is retained, not hidden by raising the limit. Startup network/CPU profiling, official simulator use and physical-device readability/battery/suspension tests remain release work; a passing desktop build or browser test is not evidence of those capabilities.
 
 ## Evidence log
 
@@ -305,3 +334,19 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 - No frontend source or unrelated assets were modified; no commit, push, deployment or hardware/simulator test was performed.
 - Suggested commit: `test(sync): harden timing regressions and split CI quality checks`.
 - Next: user reviews and commits checkpoint 2, then explicitly continues to checkpoint 3 (Live local prototype).
+
+### Checkpoint 3 — Branded Live prototype and browser CI
+
+- Implemented Live with public UI Toolkit 130.33.0 packages, original bundled sample scripts, manual/BPM/time playback, three cue layouts, text preferences, progress/counters, countdown, previous/next/skip, restart, and explicit Home exit. Studio source is unchanged.
+- Added a persistent upper-left Oculyr logo-with-text and Live label in a separate layout track. Trimmed/resized derived WebP and favicon assets preserve the originals. Browser checks verify visibility and no overlap at 600 × 600 and 1000 × 800.
+- Incorporated user review: global Home Settings only; one Start opens a Count in toggle before Begin; manual Previous/Skip/Next/Restart/Exit versus automatic Pause/Resume/Restart/Exit. Skip moves two cues, Next one. Removed Use BPM/Go manual/Display/Finish from performance.
+- Render updates run at 10 Hz while needed; absolute engine time remains authoritative. Starting waits for the active route, and route/visibility/pagehide exits pause safely. Scripts do not fetch individual cues and warm-session offline playback is covered.
+- Added 17 Playwright scenarios across two viewports (34 checks), including mode-exclusive buttons, count-in isolation, global settings across scripts, skip boundaries, Home exit, focus restoration, long text, lifecycle, warm offline behaviour, branding and axe accessibility.
+- `npm run ci`: passed locally on macOS / Node 26.14.0. All 111 Vitest tests, 34 browser checks, strict typechecks, lint, coverage thresholds, and both production builds passed.
+- Official Meta structure validator: passed with zero findings. The standalone full helper remains blocked by its app-local lockfile assumption, as described above; it was not patched or reported as passed.
+- Added the named **Playwright - Live Focus, Playback and Accessibility** push/PR job, pinned official validator checkout, Chromium installation, artifact reports, and browser status in Required Quality Checks. This uncommitted workflow revision has not run remotely.
+- `npm audit` reported zero vulnerabilities after replacing outdated reference development-tool pins with patched versions. The raw-chunk Vite warning remains visible (~625 KB minified / ~206 KB gzip); no device performance claim is made.
+- Production preview reached `http://127.0.0.1:4173/` for user review and was stopped by the user with Ctrl-C. It is not currently running and was not restarted after that request.
+- No credentials, original branding assets, Studio source or reference repositories were modified. No commit, push, deployment, official simulator or physical-hardware test was performed.
+- Suggested commit: `feat(live): add branded wearable prototype and browser CI`.
+- Next: user reviews and commits checkpoint 3, then explicitly continues to checkpoint 4 (timing selectors and tap measurement).

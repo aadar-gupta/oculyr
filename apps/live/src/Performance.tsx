@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import type { CSSProperties } from 'react'
+import {
+  Button, ButtonRail, Page, ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
+} from '@wearables-ui-toolkit/mrbd'
+import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
+import { useNavigate, useParams } from 'react-router-dom'
+import { BRAND } from '@oculyr/shared-types'
+import type { Script } from '@oculyr/shared-types'
+import type { PlaybackEngine } from '@oculyr/sync'
+import { useLive } from './context'
+import { MissingPage } from './MissingPage'
+import { StartPage } from './StartPage'
+import { findSample } from './samples'
+
+export function PerformanceRoute() {
+  const { id } = useParams()
+  const live = useLive()
+  const script = findSample(id)
+  if (!script) return <MissingPage />
+  if (!live.session || live.session.scriptId !== id) {
+    return <StartPage />
+  }
+  return <PerformanceScreen script={script} engine={live.session.engine} />
+}
+
+function PerformanceScreen({ script, engine }: { script: Script; engine: PlaybackEngine }) {
+  const live = useLive()
+  const navigate = useNavigate()
+  const primary = useRef<ButtonHandle>(null)
+  const restart = useRef<ButtonHandle>(null)
+  const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
+  const snapshot = useCallback(() => engine.getSnapshot(), [engine])
+  const state = useSyncExternalStore(subscribe, snapshot)
+  const display = live.display
+  const ended = state.status === 'ended'
+  const manual = state.mode === 'manual'
+  const status = ended ? 'Finished' : state.status === 'countdown'
+    ? `Count in ${state.countdownBeatsRemaining ?? Math.ceil(state.countdownRemainingMs / 1000)}`
+    : state.status === 'paused' ? 'Paused' : 'Playing'
+  const currentStyle = display.textSize === 'small' ? TextStyle.BODY1
+    : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
+  const cueTheme = display.textColour === 'neural-mint'
+    ? { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties : undefined
+
+  useEffect(() => {
+    if (ended) restart.current?.getElement()?.focus()
+    else primary.current?.getElement()?.focus()
+  }, [ended])
+
+  function exit() {
+    live.exit()
+    navigate('/', { replace: true })
+  }
+
+  return (
+    <Page headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
+      <div className="live-action-shell">
+        <ScrollView insetForHeader tabIndex={0} ariaLabel="Performance cues">
+          <div className="cue-stack" style={{ textAlign: display.alignment }}>
+            <div className="performance-status" role="status" aria-live="polite">
+              <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{status}</TextView>
+            </div>
+            {display.layout === 'previous-current-next' && state.previousCue && (
+              <div className="cue-block" data-testid="previous-cue">
+                <TextView as="p" textStyle={TextStyle.BODY2} textColor={TextColor.SECONDARY}>
+                  {state.previousCue.text || 'Pause'}
+                </TextView>
+              </div>
+            )}
+            <div className="cue-block" style={cueTheme} data-testid="current-cue">
+              <TextView as="p" textStyle={currentStyle}>
+                {state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
+              </TextView>
+            </div>
+            {display.layout !== 'current' && state.nextCue && (
+              <div className="cue-block" data-testid="upcoming-cue">
+                <TextView as="p" textStyle={TextStyle.BODY2}>
+                  {state.nextCue.text || 'Pause'}
+                </TextView>
+              </div>
+            )}
+            {display.showCueCounter && (
+              <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+                Cue {state.cueIndex + 1} of {state.cueCount}
+              </TextView>
+            )}
+            {display.showTiming && (
+              <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+                {manual ? 'Manual' : `${state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : 'Timed'} · ${Math.round((state.cueProgress ?? 0) * 100)}% cue`}
+              </TextView>
+            )}
+            {display.showProgress && (
+              <ProgressIndicator value={state.progress} maximumValue={1} animated={false}
+                announceUpdatesForAccessibility={false} aria-label="Script progress" />
+            )}
+          </div>
+        </ScrollView>
+        <div className="live-action-dock">
+          <ButtonRail>
+            {manual && <Button title="Previous" disabled={state.cueIndex === 0 && !ended} onClick={() => engine.previous()} />}
+            {manual && <Button title="Skip" disabled={ended} onClick={() => { engine.next(); engine.next() }} />}
+            {manual && <Button ref={primary} data-oculyr-primary="" title="Next" disabled={ended} onClick={() => engine.next()} />}
+            {!manual && (
+              <Button ref={primary} data-oculyr-primary="" title={state.status === 'paused' ? 'Resume' : 'Pause'}
+                disabled={ended} onClick={() => state.status === 'paused' ? engine.resume() : engine.pause()} />
+            )}
+            <Button ref={restart} title="Restart" onClick={() => engine.restart()} />
+            <Button title="Exit" onClick={exit} />
+          </ButtonRail>
+        </div>
+      </div>
+    </Page>
+  )
+}
