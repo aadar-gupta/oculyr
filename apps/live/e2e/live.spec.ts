@@ -24,6 +24,7 @@ async function begin(page: Page, countIn = false) {
   await expect(toggle).toBeChecked({ checked: countIn })
   await page.getByRole('button', { name: 'Begin', exact: true }).click()
   await expect(page).toHaveURL(/\/perform$/)
+  await expect(page.getByRole('status')).toHaveText(/^(Playing|Count in)/)
 }
 
 async function startManual(page: Page, id = 'first-light') {
@@ -240,6 +241,7 @@ test('Back and pagehide pause automatic playback and require explicit resume', a
   await begin(page)
   await page.goBack()
   await expect(page).toHaveURL(/\/scripts\/first-light$/)
+  await expect(page.getByRole('radio', { name: /^BPM/ })).toBeVisible()
   await page.clock.fastForward(60_000)
   await page.goForward()
   await expect(page).toHaveURL(/\/perform$/)

@@ -11,19 +11,20 @@ export function SetupPage() {
   const script = findSample(id)
   if (!script) return <MissingPage />
   const mode = live.modeFor(script)
+  const presets = live.presetsFor(script)
   return (
     <Page headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
       <div className="live-action-shell">
         <VerticalList insetForHeader ariaLabel="Playback mode">
           <div role="radiogroup" aria-label="Playback mode">
             <ListItem
-              title="BPM " subtitle="120 BPM · 4 beats per cue"
+              title="BPM " subtitle={`${presets.bpm.bpm} BPM · ${presets.bpm.beatsPerCue} beats per cue`}
               data-oculyr-primary=""
               showRadioButton checked={mode === 'bpm'}
               onCheckedChange={checked => { if (checked) live.setMode(script.id, 'bpm') }}
             />
             <ListItem
-              title="Time " subtitle="4 seconds per cue"
+              title="Time " subtitle={`${presets.time.durationMs / 1000} seconds per cue`}
               showRadioButton checked={mode === 'time'}
               onCheckedChange={checked => { if (checked) live.setMode(script.id, 'time') }}
             />
@@ -37,6 +38,7 @@ export function SetupPage() {
         <div className="live-action-dock">
           <ButtonRail>
             <Button title="Start" onClick={() => navigate(`/scripts/${script.id}/start`)} />
+            <Button title="Timing" disabled={mode === 'manual'} onClick={() => navigate(`/scripts/${script.id}/timing`)} />
           </ButtonRail>
         </div>
       </div>

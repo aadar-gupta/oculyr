@@ -1,4 +1,4 @@
-import { ListItem, Page, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { ListItem, Page, TextColor, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
 import type { DisplayPreferences } from '@oculyr/shared-types'
 import { useLive } from './context'
 
@@ -10,6 +10,7 @@ export function SettingsPage() {
     : display.layout === 'current-next' ? 'Current + next' : 'Three cues'
   return (
     <Page headerText="Settings" headerMetadata="Session only" enableSystemBarInset={false}>
+      <div className="live-action-shell">
       <VerticalList insetForHeader ariaLabel="Display preferences">
         <ListItem title="Layout " subtitle={layoutName} data-oculyr-primary=""
           onClick={() => update({ layout: display.layout === 'current' ? 'current-next' : display.layout === 'current-next' ? 'previous-current-next' : 'current' })} />
@@ -26,6 +27,11 @@ export function SettingsPage() {
         <ListItem title="Timing indicator" showSwitch checked={display.showTiming}
           onCheckedChange={checked => update({ showTiming: checked })} />
       </VerticalList>
+        <div className="live-copy" role="status">
+          <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{live.offlineStatus}</TextView>
+          {live.presetIssue && <TextView as="p" textStyle={TextStyle.META2}>{live.presetIssue}</TextView>}
+        </div>
+      </div>
     </Page>
   )
 }

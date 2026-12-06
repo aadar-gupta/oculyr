@@ -1,0 +1,86 @@
+import { runInNewContext } from 'node:vm'
+import { describe, expect, it, vi } from 'vitest'
+import { createOfflineWorker } from '../offline-build.js'
+
+interface WorkerEvent {
+  waitUntil?: (promise: Promise<unknown>) => void
+  respondWith?: (promise: Promise<Response>) => void
+  request?: { method: string; mode: string; url: string }
+}
+
+function fixture() {
+  const handlers = new Map<string, (event: WorkerEvent) => void>()
+  const cache = {
+    addAll: vi.fn<(urls: string[]) => Promise<void>>().mockResolvedValue(undefined),
+    match: vi.fn<(key: unknown) => Promise<Response | undefined>>().mockResolvedValue(undefined),
+    put: vi.fn<(key: unknown, response: Response) => Promise<void>>().mockResolvedValue(undefined),
+  }
+  const caches = {
+    open: vi.fn(async () => cache),
+    keys: vi.fn(async () => ['another-app', 'oculyr-live-shell-v1-old', 'oculyr-live-shell-v1-test']),
+    delete: vi.fn<(name: string) => Promise<boolean>>().mockResolvedValue(true),
+  }
+  const fetch = vi.fn<(request: unknown) => Promise<Response>>().mockImplementation(async () => new Response('online'))
+  runInNewContext(createOfflineWorker(['index.html', 'assets/app.js'], 'test'), {
+    self: { registration: { scope: 'https://oculyr.test/live/' },
+      addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
+    caches, fetch, URL, Response,
+  })
+  return { handlers, cache, caches, fetch }
+}
+
+describe('offline worker boundaries', () => {
+  it('preloads relative assets and cleans only its own obsolete cache versions', async () => {
+    const { handlers, cache, caches } = fixture()
+    const work: Promise<unknown>[] = []
+    handlers.get('install')!({ waitUntil: promise => work.push(promise) })
+    await Promise.all(work)
+    expect(cache.addAll).toHaveBeenCalledWith([
+      'https://oculyr.test/live/index.html', 'https://oculyr.test/live/assets/app.js',
+    ])
+    handlers.get('activate')!({ waitUntil: promise => work.push(promise) })
+    await Promise.all(work)
+    expect(caches.delete.mock.calls.map(args => args[0])).toEqual(['oculyr-live-shell-v1-old'])
+  })
+  it('fails installation and removes a partial current cache when precaching fails', async () => {
+    const { handlers, cache, caches } = fixture()
+    cache.addAll.mockRejectedValue(new Error('Missing asset'))
+    let work: Promise<unknown> | undefined
+    handlers.get('install')!({ waitUntil: promise => { work = promise } })
+    await expect(work).rejects.toThrow('Missing asset')
+    expect(caches.delete).toHaveBeenCalledWith('oculyr-live-shell-v1-test')
+  })
+  it.each([
+    ['POST', 'navigate', 'https://oculyr.test/live/'],
+    ['GET', 'cors', 'https://backend.test/private'],
+    ['GET', 'cors', 'https://oculyr.test/live/api/scripts'],
+    ['GET', 'cors', 'https://oculyr.test/other/app.js'],
+  ])('never intercepts unowned request %s %s %s', (method, mode, url) => {
+    const { handlers } = fixture()
+    const respondWith = vi.fn()
+    handlers.get('fetch')!({ request: { method, mode, url }, respondWith })
+    expect(respondWith).not.toHaveBeenCalled()
+  })
+  it('serves a cached app shell for an owned deep link without a network request', async () => {
+    const { handlers, cache, fetch } = fixture()
+    cache.match.mockResolvedValue(new Response('cached'))
+    let response: Promise<Response> | undefined
+    handlers.get('fetch')!({
+      request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/scripts/first-light' },
+      respondWith: promise => { response = promise },
+    })
+    expect(await (await response!).text()).toBe('cached')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('recovers online when cache access fails and gives a readable response when both fail', async () => {
+    const { handlers, caches, fetch } = fixture()
+    caches.open.mockRejectedValue(new Error('Storage denied'))
+    const request = { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/' }
+    let response: Promise<Response> | undefined
+    handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
+    expect(await (await response!).text()).toBe('online')
+    fetch.mockRejectedValue(new Error('Offline'))
+    handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
+    expect((await response!).status).toBe(503)
+  })
+})

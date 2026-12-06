@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { DisplayPreferences, Script, SyncMode } from '@oculyr/shared-types'
+import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import type { PlaybackEngine } from '@oculyr/sync'
 
 export interface LiveSession {
@@ -9,6 +9,12 @@ export interface LiveSession {
 
 interface LiveState {
   readonly session: LiveSession | null
+  readonly activePath: string
+  readonly preparationId: number
+  readonly presetIssue: string | null
+  readonly offlineStatus: string
+  readonly presetsFor: (script: Script) => SyncPresets
+  readonly applyPreset: <M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M], save: boolean) => boolean
   readonly modeFor: (script: Script) => SyncMode
   readonly setMode: (id: string, mode: SyncMode) => void
   readonly display: DisplayPreferences

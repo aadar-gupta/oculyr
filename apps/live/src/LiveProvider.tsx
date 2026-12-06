@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { createDefaultDisplay, parseDisplayPreferences } from '@oculyr/shared-types'
-import type { DisplayPreferences, Script, SyncMode } from '@oculyr/shared-types'
-import { PlaybackEngine } from '@oculyr/sync'
+import { createDefaultDisplay, parseDisplayPreferences, parseSyncPresets } from '@oculyr/shared-types'
+import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
+import { createTimeline, PlaybackEngine } from '@oculyr/sync'
 import { LiveContext } from './context'
 import type { LiveSession } from './context'
+import { loadLocalPresets, saveLocalPresets } from './local-presets'
+import { registerOfflineShell } from './offline'
 
 const RENDER_INTERVAL_MS = 100
 const COUNTDOWN_BEATS = 4
@@ -14,11 +16,22 @@ const COUNTDOWN_MS = 3000
 export function LiveProvider({ children }: { children: ReactNode }) {
   const [modes, setModes] = useState<Record<string, SyncMode>>({})
   const [display, setDisplay] = useState<DisplayPreferences>(createDefaultDisplay)
-  const [countdowns, setCountdowns] = useState<Record<string, boolean>>({})
+  const [initial] = useState(loadLocalPresets)
+  const [saved, setSaved] = useState(initial.records)
+  const [drafts, setDrafts] = useState<Record<string, SyncPresets>>({})
+  const [presetIssue, setPresetIssue] = useState<string | null>(initial.issue)
+  const [offlineStatus, setOfflineStatus] = useState('Checking offline support')
   const [session, setSession] = useState<LiveSession | null>(null)
+  const [preparationId, setPreparationId] = useState(0)
   const location = useLocation()
 
   useEffect(() => {
+    let mounted = true
+    void registerOfflineShell().then(message => { if (mounted) setOfflineStatus(message) })
+    return () => { mounted = false }
+  }, [])
+
+  useLayoutEffect(() => {
     if (!session) return
     const engine = session.engine
     if (location.pathname !== `/scripts/${session.scriptId}/perform`) {
@@ -66,20 +79,43 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }, [session, location.pathname])
 
-  function countdownKey(script: Script) {
-    return `${script.id}:${modes[script.id] ?? script.defaultMode}`
+  function presetsFor(script: Script) {
+    return drafts[script.id] ?? saved[script.id]?.presets ?? script.presets
+  }
+
+  function modeFor(script: Script) {
+    return modes[script.id] ?? saved[script.id]?.mode ?? script.defaultMode
+  }
+
+  function applyPreset<M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M], save: boolean) {
+    try {
+      const presets = parseSyncPresets({ ...presetsFor(script), [mode]: preset })
+      createTimeline(script.cues, mode, presets)
+      setDrafts(previous => ({ ...previous, [script.id]: presets }))
+      if (save) {
+        const defaults = saved[script.id]?.presets ?? script.presets
+        const next = {
+          ...saved,
+          [script.id]: { mode, presets: parseSyncPresets({ ...defaults, [mode]: presets[mode] }) },
+        }
+        if (!saveLocalPresets(next)) {
+          setPresetIssue('Not saved: local storage is unavailable or full. You can still use once.')
+          return false
+        }
+        setSaved(next)
+      }
+      setPresetIssue(null)
+      return true
+    } catch (error) {
+      setPresetIssue(error instanceof Error ? error.message : 'Invalid timing configuration.')
+      return false
+    }
   }
 
   function begin(script: Script) {
     session?.engine.pause()
-    const mode = modes[script.id] ?? script.defaultMode
-    const countdown = countdowns[countdownKey(script)] ?? false
-    const presets = {
-      ...script.presets,
-      bpm: { ...script.presets.bpm, countdownBeats: countdown ? COUNTDOWN_BEATS : 0 },
-      time: { ...script.presets.time, countdownMs: countdown ? COUNTDOWN_MS : 0 },
-      manual: { ...script.presets.manual, countdownMs: countdown ? COUNTDOWN_MS : 0 },
-    }
+    const mode = modeFor(script)
+    const presets = presetsFor(script)
     const engine = new PlaybackEngine({ cues: script.cues, mode, presets })
     setSession({ scriptId: script.id, engine })
   }
@@ -87,16 +123,41 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   return (
     <LiveContext.Provider value={{
       session,
-      modeFor: script => modes[script.id] ?? script.defaultMode,
+      activePath: location.pathname,
+      preparationId,
+      presetIssue,
+      offlineStatus,
+      presetsFor,
+      applyPreset,
+      modeFor,
       setMode: (id, mode) => setModes(previous => ({ ...previous, [id]: mode })),
       display,
       setDisplay: patch => setDisplay(previous => parseDisplayPreferences({ ...previous, ...patch })),
-      countdownFor: script => countdowns[countdownKey(script)] ?? false,
-      setCountdown: (script, enabled) => setCountdowns(previous => ({
-        ...previous, [countdownKey(script)]: enabled,
-      })),
+      countdownFor: script => {
+        const mode = modeFor(script)
+        const presets = presetsFor(script)
+        return mode === 'bpm' ? presets.bpm.countdownBeats > 0 : presets[mode].countdownMs > 0
+      },
+      setCountdown: (script, enabled) => {
+        const mode = modeFor(script)
+        const preset = presetsFor(script)[mode]
+        applyPreset(script, mode, mode === 'bpm'
+          ? { ...preset, countdownBeats: enabled ? COUNTDOWN_BEATS : 0 }
+          : { ...preset, countdownMs: enabled ? COUNTDOWN_MS : 0 }, false)
+      },
       begin,
-      exit: () => { session?.engine.stop(); setSession(null) },
+      exit: () => {
+        if (session) {
+          session.engine.stop()
+          setDrafts(previous => {
+            const next = { ...previous }
+            delete next[session.scriptId]
+            return next
+          })
+        }
+        setSession(null)
+        setPreparationId(previous => previous + 1)
+      },
     }}>
       {children}
     </LiveContext.Provider>

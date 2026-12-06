@@ -62,3 +62,9 @@
 .performance-status {
   padding-block-end: var(--uit-spacing-small);
 }
+
+.timing-content {
+  display: grid;
+  gap: var(--uit-spacing-medium);
+  min-inline-size: 0;
+}

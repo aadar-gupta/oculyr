@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0–2 are committed. Checkpoint 3 implements the Live-only local prototype, a persistent Oculyr wordmark, and production-browser checks on push. Studio source is unchanged. The native mobile guide remains future planning only.
+Checkpoints 0–3 are committed. Checkpoint 4 adds Live timing dials, tap measurement, local-only saved defaults, recoverable storage/offline support and configurable browser-test workers. Validation currently passes 150 unit tests and 54 browser checks; Studio source is unchanged. Battery optimization and native mobile apps remain deferred.
 
 ## Architecture and boundaries
 
@@ -123,6 +123,12 @@ Suggested commit: `feat(live): add local wearable performance prototype`
 ### 4 — Live timing and lifecycle
 
 Implement bounded horizontal BPM/time selectors, discrete fallback, tap-to-sync, counts/stability/reset/confirm/fine-tuning, countdown/start offset, and current-session versus saved-default actions through a local repository. Add cache/storage failure handling and visibility-safe resource cleanup.
+
+Route contract: setup keeps mode choices and gains a Timing destination for automatic modes. `/scripts/:id/timing` uses a Page, one ScrollView and a sibling bottom action rail. Dial, tap and confirmation are local screen states, not extra history entries. The public toolkit IsolatedControl owns horizontal adjustment; a single select enters confirmation. Numeric InputTextView fields provide exact decimal values, fractional beats and start offsets. The confirmation rail separates Use once from Save default. Tap measurement uses the existing Sync engine, with one Tap button, a four-tap requirement, visible stability/range feedback, reset and manual fine-tuning.
+
+Persistence contract: saved defaults are validated, versioned local-only sample presets, not credentials or cloud records. Per-mode overrides remain independent. Use once survives setup/start navigation for the current performance and is discarded on Exit; Save default persists only after a successful storage write. Missing, malformed, denied or full storage produces recoverable feedback without deleting unrelated origin data.
+
+Offline contract: a build-generated, content-versioned service worker precaches only the public Live shell/assets. No private API responses or credentials are cached. First online installation and activation are required; normal worker waiting prevents mid-performance updates. Cleanup is restricted to Oculyr's cache prefix. Cold offline loading and storage/cache failure cases require browser regressions, while real device suspension/eviction behaviour remains unverified.
 
 Acceptance: 1/300 BPM and 1/600-second selector edges do not wrap; fractional/custom presets are not silently snapped; four-tap confirmation and eight-interval window work; mode defaults survive switches. Test hidden/resume, delayed frames, storage exceptions, missing cache and offline shell where available. Durable credential storage is not implied.
 
@@ -240,6 +246,8 @@ Local commands:
 - `npm run test:browser:live`: builds shared packages and Live, then runs the production Playwright suite.
 - `npm run ci`: all current automated tests and builds used by the workflow, including Live browser tests. The official structure checker is a separate CI step.
 
+Playwright defaults to four workers locally and two when `CI` is set. Override either with a positive integer in `PLAYWRIGHT_WORKERS`, for example `PLAYWRIGHT_WORKERS=6 npm run test:browser:live`. Invalid, fractional, zero, negative or unsafe-integer overrides fail before testing. CLI-native `--workers` remains available. Vitest's automatic worker selection is unchanged.
+
 Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Live's local prototype has browser coverage; Studio browser, backend authorization and native suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
 
 This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
@@ -274,7 +282,8 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 - A persistent noninteractive brand strip sits above the routed area: the actual `assets/branding/logo-with-text.png` artwork, trimmed/resized as a 14.6 KB WebP, plus a Live label. Its own flexible grid track prevents overlap; it is not an overlay or focus target. Original artwork stays unchanged. The generated favicon also uses the original standalone logo.
 - `/`: `Page` titled Home, local-samples metadata; one `VerticalList` of sample scripts and a sibling bottom `ButtonRail` containing Settings. Initial focus is the first script row. Each row opens its setup; no decorative focus stops.
 - `/settings`: `Page` with one `VerticalList` of global layout, size, alignment, colour and indicator preferences. Choice rows cycle the displayed setting; integrated switches have one change path. Settings apply across texts, are memory-only, and are labeled session-only. Back restores the Home Settings trigger.
-- `/scripts/:id`: `Page` titled with the selected sample; one `VerticalList` of mutually exclusive playback modes, plus a sibling bottom `ButtonRail` containing just Start. Toolkit/browser owns focus; Back restores the launching Home row. Invalid IDs use readable error content, not fake list rows.
+- `/scripts/:id`: `Page` titled with the selected sample; one `VerticalList` of mutually exclusive playback modes, plus a sibling bottom `ButtonRail` containing Start and Timing. Timing is disabled for manual mode. Mode subtitles show actual selected presets, not hardcoded sample values. Toolkit/browser owns focus; Back restores the launching Home row.
+- `/scripts/:id/timing`: toolkit-coordinated dial, tap and apply phases share one route, so they do not consume extra history entries. Each phase has one ScrollView and its own stable bottom action rail. The public IsolatedControl handles left/right adjustment and select-to-confirm; exact input fields accept decimal seconds/BPM, fractional beats and start offsets. Tap sync measures up to eight intervals, requires four accepted taps, reports stability/range and allows reset/fine-tuning. Use once and Save default are separate commands.
 - `/scripts/:id/start`: `Page` titled Ready with one `VerticalList` containing a Count in switch and a sibling bottom Begin action. The switch enables four beats in BPM mode or three seconds in time/manual modes. Choices remain independent per script and mode. No engine starts until Begin. Begin replaces this history entry with performance to keep the flow shallow.
 - `/scripts/:id/perform`: `Page` containing one static-focusable `ScrollView` for cue content/progress and a sibling bottom `ButtonRail`. Manual mode has Previous (one cue back), Skip (two cues forward), Next (one forward), Restart and Exit. Automatic mode has only Pause/Resume, Restart and Exit; there are no manual navigation, mode-switch or display buttons. The primary action gets initial focus through the toolkit transition's public `initialFocus` selector. Completed playback focuses Restart. Exit stops/clears the session and replaces the route with Home. System Back still traverses history; leaving performance pauses the session. Direct links show start confirmation until Begin is activated.
 - Error branches use `ScrollView` and clear status copy. No custom global focus manager, duplicate Enter handler, reserved gesture binding, custom toolkit material, or icon is needed. Layout uses flexible percentage/grid sizing and toolkit spacing/typography/colour tokens. Large current-cue type is a teleprompter-specific exception pending actual device readability testing.
@@ -284,17 +293,30 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 
 From the repository root, run `npm ci`, install the test browser with `npm exec -w apps/live -- playwright install chromium`, then `npm run ci` to validate all current checks. For local review, build with `npm run build:live` and serve using `npm run preview -w apps/live -- --host 127.0.0.1 --port 4173`. Arrow keys move focus; Enter activates. Use browser history/system Back for route return; horizontal rail actions can extend off-screen and are reached directionally.
 
-The bundled original samples include lyrics, a short speech and wrapping stress content. Open Home Settings to configure any of the three cue layouts, size, alignment, colour and indicators globally. Select a text and BPM, time or manual mode, then Start → choose Count in on/off → Begin. Manual Next advances one cue, Skip advances two, and Previous moves back one. Skipping past the last cue completes the script. Automatic playback exposes no manual cue navigation; select Pause/Resume to control its clock. Restart reapplies the selected start/countdown; Exit ends playback and returns Home. Settings, count-in and mode choices are session-only; reload resets them.
+The bundled original samples include lyrics, a short speech and wrapping stress content. Open Home Settings for global display preferences. Select a text and synchronization mode; use Timing to adjust automatic-mode presets or measure taps. Start → choose Count in on/off → Begin remains unchanged. Manual Next advances one cue, Skip advances two, and Previous moves back one; automatic playback exposes only Pause/Resume, Restart and Exit. Exit stops the session and returns Home.
+
+Use once applies to the current performance and clears on Exit. Save default stores only validated sample timing/mode settings in versioned local storage; independent modes retain their settings across reloads. It does not save to Supabase or synchronize devices. Global display preferences remain session-only. Local data may be denied, corrupted, full or evicted; feedback explains failures and playback can still use temporary values. Saved start offsets must fit the complete selected timeline.
 
 The separate manual/automatic control sets supersede the original emergency in-performance mode-switch UI request. The shared engine still supports mode switching programmatically, but Live intentionally does not expose it during performance, as requested by the user.
 
-Pairing, account data, cloud save, setlists, custom timing dials/tap measurement and offline cold-start caching are not implemented in this prototype. The offline browser scenario tests an already-loaded script after startup assets finish loading, not installation or a cold offline launch. No native wearable events, wake lock or background-execution promises are made.
+Pairing, account data, cloud save and setlists are not implemented in this prototype. The production build generates an app-specific, content-versioned service worker that caches only the public shell/assets. First installation requires online access; a controlled reload enables cold offline script loading. Updates wait for old clients to close, rather than replacing code during performance. Tests cover cached cold loading, warm playback, failed precaching, prefix-scoped cleanup and online fallback when cache access fails. These are Chromium results, not physical-glasses eviction/suspension guarantees. No credentials or private API responses are cached.
 
 Meta's standalone full helper currently stops before browser execution because it expects an app-local `package-lock.json`. Oculyr intentionally retains a single authoritative root workspace lockfile. No duplicate lockfile or patched checker was introduced. Meta's separate official structure validator and the workspace-native browser suite are run instead; this is not a claim that the standalone helper passed.
 
 The reference guide's old exact Playwright/Sharp pins had known high-severity advisories. The prototype instead uses patched Playwright 1.65.2 and Sharp 0.35.6. UI Toolkit packages are pinned to 130.33.0. The official structure validator is pinned to reference revision `61e20dcbcd9435d585fa99a5c56c603acbc71988` in CI.
 
 Vite reports a raw JavaScript chunk above 500 KB (about 206 KB gzipped). This warning is retained, not hidden by raising the limit. Startup network/CPU profiling, official simulator use and physical-device readability/battery/suspension tests remain release work; a passing desktop build or browser test is not evidence of those capabilities.
+
+## Deferred battery-efficiency optimization
+
+User request: prioritize battery efficiency in a later optimization pass, not during the current checkpoint.
+
+- Profile idle, manual and automatic playback on physical glasses before making battery-life claims.
+- Investigate fewer timer wakeups and React renders, cue-boundary scheduling, adaptive progress updates, and eliminating unnecessary animation, polling, network requests and storage writes.
+- Verify cleanup when paused, hidden, suspended or exited; preserve timing correctness and the approved controls and persistent branding.
+- Measure cold/warm startup, bundle and asset costs, long-session power use and thermal behaviour under comparable conditions.
+- Use only documented platform capabilities. Do not add wake locks, background execution, sensors or brightness controls speculatively.
+- Record measured trade-offs and regression-test changes before claiming an improvement. No battery-specific code optimization is implemented by this note.
 
 ## Evidence log
 
@@ -350,3 +372,19 @@ Vite reports a raw JavaScript chunk above 500 KB (about 206 KB gzipped). This wa
 - No credentials, original branding assets, Studio source or reference repositories were modified. No commit, push, deployment, official simulator or physical-hardware test was performed.
 - Suggested commit: `feat(live): add branded wearable prototype and browser CI`.
 - Next: user reviews and commits checkpoint 3, then explicitly continues to checkpoint 4 (timing selectors and tap measurement).
+
+### Checkpoint 4 — Timing, tap measurement and local/offline defaults
+
+- Added bounded horizontal BPM/time controls with discrete alternatives: 1–300 BPM, 1–59 seconds then whole minutes up to the centralized ten-minute maximum. Exact decimal values remain unchanged until the user adjusts them; fractional beats and validated start offsets are supported.
+- Added Tap sync with monotonic timestamps from Oculyr Sync, eight-interval averaging, four-tap confirmation, tap counts/stability, reset, explicit out-of-range feedback and manual fine-tuning. No external music/audio synchronization is implied.
+- Added distinct Use once and Save default confirmation actions. Local preset parsing, versioning, per-mode preservation, reload, corruption/denied/quota failure handling and clearing temporary overrides on Exit are tested. Only public sample preferences are persisted.
+- Added a build-versioned public app-shell worker and offline-status feedback. It never forcibly activates during performance and never caches credentials/private APIs. Cold offline loading after activation and controlled reload passes browser tests; cache API failures and partial installs have unit coverage.
+- Replaced immediate timing-phase control removal/focus manipulation with toolkit PageTransition coordination and phase-specific stable action rails. Repeated tap/accessibility checks no longer produce the focus-geometry exception.
+- Added validated `PLAYWRIGHT_WORKERS`: four workers locally, two in CI, configurable positive integer. Fourteen unit cases cover defaults, overrides and invalid values.
+- Coordinated playback start/pause with committed route layouts and strengthened lifecycle-test preconditions to wait for actual playback/setup screens, not URL changes alone. The Back/pagehide regression passed 20 stress runs across both viewports using four workers.
+- Final `npm run ci`: passed locally on macOS / Node 26.14.0, including 150 unit tests in nine files and all 54 browser checks using four workers, strict typechecks, lint and both production builds.
+- Shared runtime coverage: 99.46% statements, 98.84% branches, 100% functions and lines. Official Meta structure validation passed. `npm audit` reports zero vulnerabilities.
+- Vite retains its raw-chunk warning (~663 KB minified / ~219 KB gzip); no limit was raised or warning hidden. Hardware/simulator validation and the deferred battery-efficiency pass remain unperformed.
+- No Studio changes, commits, pushes, external deployment or preview-server restart were made. The revised GitHub workflow has not yet run remotely for this checkpoint.
+- Suggested commit: `feat(live): add timing dials tap sync and local defaults`.
+- Next: user reviews and commits checkpoint 4 before explicitly continuing to Studio.
