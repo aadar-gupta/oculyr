@@ -8,6 +8,7 @@ body,
 }
 
 body {
+  touch-action: none;
   min-inline-size: 0;
   color-scheme: dark;
 }

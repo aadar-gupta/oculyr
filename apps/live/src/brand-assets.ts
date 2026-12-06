@@ -4,3 +4,9 @@ export const LIVE_WORDMARK = Object.freeze({
   intrinsicWidth: 384,
   intrinsicHeight: 75,
 })
+
+export const LIVE_EYE = Object.freeze({
+  src: '/oculyr.png',
+  intrinsicWidth: 96,
+  intrinsicHeight: 52,
+})

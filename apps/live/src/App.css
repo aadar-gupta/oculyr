@@ -6,6 +6,37 @@
   min-inline-size: 0;
 }
 
+.reading-cues {
+  display: grid;
+  align-content: center;
+  min-inline-size: 0;
+  gap: var(--uit-spacing-medium);
+}
+
+.performance-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--uit-spacing-small);
+}
+
+.performance-counter {
+  text-align: end;
+}
+
+.performance-footer {
+  display: grid;
+  gap: var(--uit-spacing-medium);
+  padding-inline: var(--uit-spacing-large);
+  padding-block: var(--uit-spacing-small);
+}
+
+.timing-readout {
+  text-align: center;
+  padding-block: var(--uit-spacing-large);
+}
+
 .live-brand-actions {
   margin-inline-start: auto;
   min-inline-size: 0;
@@ -51,12 +82,21 @@
   min-inline-size: 0;
 }
 
+.live-eye {
+  inline-size: 8%;
+  block-size: auto;
+  object-fit: contain;
+}
+
 .cue-stack {
   padding-inline: var(--uit-spacing-large);
-  padding-block: var(--uit-spacing-large);
+  padding-block: var(--uit-spacing-small);
   min-inline-size: 0;
   display: grid;
-  gap: var(--uit-spacing-large);
+  gap: var(--uit-spacing-medium);
+  min-block-size: 100%;
+  grid-template-rows: auto 1fr;
+  box-sizing: border-box;
 }
 
 .cue-block {
@@ -64,8 +104,10 @@
   overflow-wrap: anywhere;
 }
 
-.performance-status {
-  padding-block-end: var(--uit-spacing-small);
+.performance-text-input {
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
 }
 
 .timing-content {

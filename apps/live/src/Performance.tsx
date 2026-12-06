@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { CSSProperties } from 'react'
+import type { ComponentRef, CSSProperties, KeyboardEvent } from 'react'
 import {
   Button, ButtonRail, Page, ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
@@ -29,6 +29,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const live = useLive()
   const navigate = useNavigate()
   const primary = useRef<ButtonHandle>(null)
+  const cues = useRef<ComponentRef<typeof ScrollView>>(null)
   const restart = useRef<ButtonHandle>(null)
   const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
   const snapshot = useCallback(() => engine.getSnapshot(), [engine])
@@ -41,73 +42,95 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
     : state.status === 'paused' ? 'Paused' : 'Playing'
   const currentStyle = display.textSize === 'small' ? TextStyle.BODY1
     : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
-  const cueTheme = display.textColour === 'neural-mint'
-    ? { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties : undefined
+  const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
+  const cueTheme = display.textColour === 'neural-mint' ? mintTheme : undefined
+  const timingLabel = manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : 'Timed'
 
   useEffect(() => {
     if (ended) restart.current?.getElement()?.focus()
+    else if (manual) cues.current?.focus()
     else primary.current?.getElement()?.focus()
-  }, [ended])
+  }, [ended, manual])
 
   function exit() {
     live.exit()
     navigate('/', { replace: true })
   }
 
-  function moveManual(cues: number) {
+  function moveManual(direction: -1 | 1) {
+    const snapshot = engine.getSnapshot()
+    if (direction < 0 && snapshot.cueIndex === 0 && snapshot.status !== 'ended') return
     if (engine.getSnapshot().status === 'paused') engine.resume()
-    if (cues < 0) engine.previous()
-    else for (let i = 0; i < cues; i++) engine.next()
+    if (direction < 0) engine.previous()
+    else engine.next()
+  }
+
+  function navigateCue(event: KeyboardEvent<HTMLDivElement>) {
+    if (!manual || document.hidden || live.activePath !== `/scripts/${script.id}/perform`
+      || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.repeat || (ended && event.key === 'ArrowRight')) return
+    moveManual(event.key === 'ArrowLeft' ? -1 : 1)
   }
 
   return (
     <Page headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
       <div className="live-action-shell">
-        <ScrollView insetForHeader tabIndex={0} ariaLabel="Performance cues">
-          <div className="cue-stack" style={{ textAlign: display.alignment }}>
-            <div className="performance-status" role="status" aria-live="polite">
-              <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{status}</TextView>
-            </div>
-            {display.layout === 'previous-current-next' && state.previousCue && (
-              <div className="cue-block" data-testid="previous-cue">
-                <TextView as="p" textStyle={TextStyle.BODY2} textColor={TextColor.SECONDARY}>
-                  {state.previousCue.text || 'Pause'}
-                </TextView>
+        <div className="performance-text-input" onKeyDownCapture={navigateCue}>
+          <ScrollView ref={cues} data-oculyr-primary={manual ? '' : undefined}
+            insetForHeader tabIndex={0} ariaLabel="Performance cues"
+            aria-description={manual ? 'Left: previous cue. Right: next cue. Up and down move focus or scroll.' : undefined}>
+            <div className="cue-stack" style={{ textAlign: display.alignment }}>
+              <div className="performance-counter">
+                {display.showCueCounter && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+                  Cue {state.cueIndex + 1} of {state.cueCount}
+                </TextView>}
               </div>
-            )}
-            <div className="cue-block" style={cueTheme} data-testid="current-cue">
-              <TextView as="p" textStyle={currentStyle}>
-                {state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
-              </TextView>
-            </div>
-            {display.layout !== 'current' && state.nextCue && (
-              <div className="cue-block" data-testid="upcoming-cue">
-                <TextView as="p" textStyle={TextStyle.BODY2}>
-                  {state.nextCue.text || 'Pause'}
-                </TextView>
+              <div className="reading-cues">
+                {display.layout === 'previous-current-next' && state.previousCue && (
+                  <div className="cue-block" data-testid="previous-cue">
+                    <TextView as="p" textStyle={TextStyle.BODY2} textColor={TextColor.SECONDARY}>
+                      {state.previousCue.text || 'Pause'}
+                    </TextView>
+                  </div>
+                )}
+                <div className="cue-block" style={cueTheme} data-testid="current-cue">
+                  <TextView as="p" textStyle={currentStyle}>
+                    {state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
+                  </TextView>
+                </div>
+                {display.layout !== 'current' && state.nextCue && (
+                  <div className="cue-block" style={mintTheme} data-testid="upcoming-cue">
+                    <TextView as="p" textStyle={TextStyle.BODY2}>
+                      {state.nextCue.text || 'Pause'}
+                    </TextView>
+                  </div>
+                )}
               </div>
-            )}
-            {display.showCueCounter && (
-              <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                Cue {state.cueIndex + 1} of {state.cueCount}
-              </TextView>
-            )}
-            {display.showTiming && (
-              <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                {manual ? 'Manual' : `${state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : 'Timed'} · ${Math.round((state.cueProgress ?? 0) * 100)}% cue`}
-              </TextView>
-            )}
+            </div>
+          </ScrollView>
+        </div>
+        <div className="live-action-dock">
+          <div className="performance-footer">
             {display.showProgress && (
               <ProgressIndicator value={state.progress} maximumValue={1} animated={false}
                 announceUpdatesForAccessibility={false} aria-label="Script progress" />
             )}
+            <div className="performance-meta">
+              {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
+                {timingLabel}
+              </TextView>}
+              {display.showTiming && !manual && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
+                {Math.round((state.cueProgress ?? 0) * 100)}% cue
+              </TextView>}
+              <div role="status" aria-live="polite">
+                <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{status}</TextView>
+              </div>
+            </div>
           </div>
-        </ScrollView>
-        <div className="live-action-dock">
           <ButtonRail>
-            {manual && <Button title="Previous" disabled={state.cueIndex === 0 && !ended} onClick={() => moveManual(-1)} />}
-            {manual && <Button title="Skip" disabled={ended} onClick={() => moveManual(2)} />}
-            {manual && <Button ref={primary} data-oculyr-primary="" title="Next" disabled={ended} onClick={() => moveManual(1)} />}
             {!manual && (
               <Button ref={primary} data-oculyr-primary="" title={state.status === 'paused' ? 'Resume' : 'Pause'}
                 disabled={ended} onClick={() => state.status === 'paused' ? engine.resume() : engine.pause()} />

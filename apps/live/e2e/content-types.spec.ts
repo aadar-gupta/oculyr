@@ -19,7 +19,7 @@ test('songs offer BPM/manual and speech offers manual/time with correct initial 
 test('speech can switch manual to time without losing the current cue', async ({ page }) => {
   await page.goto('/scripts/opening-notes')
   await page.getByRole('button', { name: /^Manual\b/ }).click()
-  await pressButton(page, 'Next')
+  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await railAction(page, 'Adjust sync')
   await expect(page.getByRole('button', { name: /^Manual\b/ })).toBeFocused()
   await expect(page.getByRole('button', { name: /^BPM\b/ })).toHaveCount(0)

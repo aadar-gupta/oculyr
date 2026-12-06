@@ -29,7 +29,7 @@ export async function startManual(page: Page, id = 'first-light') {
   await page.getByRole('button', { name: /^Manual\b/ }).click()
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText('Playing')
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
 }
 
 export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap = false) {
@@ -65,10 +65,18 @@ export async function launch(page: Page) {
 
 export async function railAction(page: Page, name: string, direction: 'ArrowLeft' | 'ArrowRight' = 'ArrowRight') {
   const action = page.getByRole('main').getByRole('button', { name, exact: true })
-  for (let i = 0; i < 10; i++) {
-    if (await action.evaluate(element => element === document.activeElement)) break
-    await page.keyboard.press(direction)
-  }
+  await expect.poll(async () => {
+    if (await action.evaluate(element => element === document.activeElement)) return true
+    const onText = await page.getByRole('region', { name: 'Performance cues' })
+      .evaluateAll(elements => elements.some(element => element === document.activeElement))
+    const horizontal = onText ? direction : await action.evaluate((element, fallback) => {
+      const focused = document.activeElement
+      if (!focused) return fallback
+      return element.getBoundingClientRect().x < focused.getBoundingClientRect().x ? 'ArrowLeft' : 'ArrowRight'
+    }, direction)
+    await page.keyboard.press(onText ? 'ArrowDown' : horizontal)
+    return action.evaluate(element => element === document.activeElement)
+  }).toBe(true)
   await expect(action).toBeFocused()
   await page.keyboard.press('Enter')
 }
