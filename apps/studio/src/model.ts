@@ -15,6 +15,27 @@ export function modesForText(script: Pick<Script, 'textType'>): readonly SyncMod
   return script.textType === 'song' ? SONG_MODES : SPEECH_MODES
 }
 
+/** Keep unchanged outer lines and reuse edited lines' metadata instead of resetting every cue. */
+export function cuesFromText(cues: readonly Cue[], text: string, id: () => string = newId): readonly Cue[] {
+  if (text === '') return []
+  const lines = text.split(/\r\n?|\n/)
+  let start = 0
+  while (start < cues.length && start < lines.length && cues[start]!.text === lines[start]) start++
+  let oldEnd = cues.length
+  let newEnd = lines.length
+  while (oldEnd > start && newEnd > start && cues[oldEnd - 1]!.text === lines[newEnd - 1]) {
+    oldEnd--
+    newEnd--
+  }
+  return lines.map((text, position) => {
+    const previous = position < start ? cues[position]
+      : position >= newEnd ? cues[oldEnd + position - newEnd]
+      : position - start < oldEnd - start ? cues[position] : undefined
+    return previous ? { ...previous, position, text }
+      : { id: id(), position, text, beatOverride: null, durationOverrideMs: null }
+  })
+}
+
 export function modeForText(script: Pick<Script, 'textType' | 'defaultMode'>): SyncMode {
   const modes = modesForText(script)
   return modes.includes(script.defaultMode) ? script.defaultMode : modes[0]!

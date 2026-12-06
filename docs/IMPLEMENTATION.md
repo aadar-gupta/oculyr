@@ -26,6 +26,8 @@ Current Studio scope (user-directed cleanup 5c): open directly to the text libra
 
 Studio shell refinement 5d removes the left panel entirely. One full-width application shell keeps client-side library/editor/settings routes, with the branded library link at the top left and New text, theme toggle and an accessible icon-only Settings cog at the top right. Local-only save/sync limitations remain visible in the header.
 
+Studio refinement 5e supersedes 5d's header status: remove routine save/local-sync text from the top bar while retaining visible error/recovery alerts and local-storage limitations in Settings. Editing uses one always-visible multiline text area. Every newline splits automatically; blank/trailing lines remain pauses, clearing the document leaves zero cues, and normal text editing replaces cue-row add/delete/reorder controls. Optional per-line timing is collapsed by default.
+
 - `apps/studio`: responsive dashboard, routes, themes, editor, library, auth, device management.
 - `apps/live`: official Meta UI Toolkit shell, focus-driven flows, performance rendering and device transport. Avoid loading the full Studio/editor stack.
 - `packages/shared-types`: validated entities/contracts, mode-specific presets, bounds/selectors, display preferences, and centralized Oculyr identity/palette.
@@ -379,6 +381,20 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Record measured trade-offs and regression-test changes before claiming an improvement. No battery-specific code optimization is implemented by this note.
 
 ## Evidence log
+
+### Checkpoint 5e — Plain text editing and clean header
+
+- Removed the routine save-status and browser/not-synced text from the top bar, including unused styles. Autosave still runs; quota, conflict, corrupt-storage and temporary-workspace alerts/recovery remain visible. Settings retains the local-storage limitation and backup tools.
+- Replaced individual cue boxes, add/delete/reorder buttons and the separate plain-text import/Replace cues dialog with one labeled text area. Typing Enter, multiline insertion/paste and deleting newlines update the stored cue array immediately. Blank/trailing lines remain cues; an entirely empty string produces no cues. Soft wrapping does not create cues.
+- Added deterministic line reconciliation: unchanged leading/trailing lines retain IDs and both timing overrides; edited middle rows reuse existing metadata in order and extra rows get new IDs/default overrides. Splitting a row keeps its metadata on the first fragment. Whole-document replacement of multiple lines is positional within the changed block, not semantic tracking of moved text.
+- Per-line timing remains under a collapsed optional section. Independent mode presets and Song/Speech controls remain unchanged. Studio's stored-data schema and Live source are unchanged.
+- Added three unit regressions and updated browser coverage for direct text editing, Enter/Backspace, insertion, empty/blank/trailing lines, 100-line reloads, override preservation, preview and absence of header copy. Browser tests observe nonvisual save state and verify stored data/reloads rather than relying on removed status text.
+- `npm run build:studio` and `npm test`: passed, including all 188 unit tests. `npm run ci` passed typechecks/lint and 188 unit tests, then failed required coverage because concurrently added, untracked `packages/api-client/src` is included by `packages/*/src/**/*.ts` without accompanying tests. Reported overall coverage: 65.83% statements, 65.31% branches, 62.59% functions, 71.08% lines. No thresholds, exclusions or other concurrent work were modified to bypass this failure; full CI is not green.
+- Ran remaining gates separately: `npm run build`, `npm run test:browser:studio` (40 checks), `npm run test:browser:live` (66 checks) and `npm run test:db` (five wrapper tests, 237 pgTAP assertions and both concurrent-save races) passed. An initial two-case trailing-newline browser failure was a macOS caret-shortcut setup error; explicit caret positioning retained the real Enter/stored-cue/reload assertions and both viewports passed.
+- Final `npm run lint`, `git diff --check` and `npm run db:stop`: passed. Inspected desktop/mobile light editor screenshots; local test containers were stopped with volumes preserved. Existing Live chunk-size and Supabase local-flag warnings remain.
+- Concurrent API-client/cloud-store/context/store work was left untouched. Authentication/cloud storage is not implemented by this editor checkpoint. No commit, push, deployment or simulator/hardware validation was performed.
+- Suggested commit: `refactor(studio): edit tracks as automatically split plain text`.
+- Stop for user review; repository-wide coverage remains blocked pending completion of concurrent API-client tests.
 
 ### Checkpoint 5d — Studio top-bar navigation
 

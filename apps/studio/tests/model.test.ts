@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createText, deleteFolder, deleteText, duplicateText, editText, emptyWorkspace,
+  createText, cuesFromText, deleteFolder, deleteText, duplicateText, editText, emptyWorkspace,
   linesFromText, LOCAL_OWNER, modeForText, modesForText, moveCue, parseWorkspace, pasteIntoCue, reorder, sampleWorkspace,
 } from '../src/model.js'
 
@@ -38,6 +38,41 @@ describe('Studio workspace model', () => {
     const cues = linesFromText('first\r\n\r\nthird\n', () => `cue-${count++}`)
     expect(cues.map(cue => cue.text)).toEqual(['first', '', 'third', ''])
     expect(cues.map(cue => cue.position)).toEqual([0, 1, 2, 3])
+  })
+  it('reconciles newline edits without resetting unaffected identities or timing overrides', () => {
+    const cues = [
+      { id: 'a', position: 0, text: 'First', beatOverride: 0.75, durationOverrideMs: 1234.5 },
+      { id: 'b', position: 1, text: 'Last', beatOverride: 1.5, durationOverrideMs: 2000 },
+    ]
+    const inserted = cuesFromText(cues, 'First\nInserted\nLast', () => 'inserted')
+    expect(inserted[0]).toEqual(cues[0])
+    expect(inserted[1]).toEqual({ id: 'inserted', position: 1, text: 'Inserted', beatOverride: null, durationOverrideMs: null })
+    expect(inserted[2]).toEqual({ ...cues[1], position: 2 })
+    expect(cuesFromText(inserted, 'First\nLast')).toEqual(cues)
+    expect(cuesFromText(cues, 'First edited\nLast')).toEqual([{ ...cues[0], text: 'First edited' }, cues[1]])
+    expect(cuesFromText(cues, 'First\nLast')).toEqual(cues)
+    const split = cuesFromText(cues, 'Fi\nrst\nLast', () => 'split')
+    expect(split[0]).toEqual({ ...cues[0], text: 'Fi' })
+    expect(split[1]!.beatOverride).toBeNull()
+    expect(split[2]).toEqual({ ...cues[1], position: 2 })
+  })
+  it('preserves blank and trailing pauses for every newline style and clears empty text', () => {
+    let count = 0
+    const result = cuesFromText([], 'one\r\n\rthird\n', () => `cue-${count++}`)
+    expect(result.map(cue => cue.text)).toEqual(['one', '', 'third', ''])
+    expect(result.map(cue => cue.position)).toEqual([0, 1, 2, 3])
+    expect(new Set(result.map(cue => cue.id)).size).toBe(4)
+    expect(cuesFromText(result, '')).toEqual([])
+    expect(cuesFromText([], '')).toEqual([])
+    expect(cuesFromText([], '\n\n').map(cue => cue.text)).toEqual(['', '', ''])
+  })
+  it('matches repeated unchanged outer lines deterministically without duplicate identities', () => {
+    const cues = linesFromText('same\nsame\nend')
+    const result = cuesFromText(cues, 'same\nnew\nsame\nend')
+    expect(result[0]!.id).toBe(cues[0]!.id)
+    expect(result[2]!.id).toBe(cues[1]!.id)
+    expect(result[3]!.id).toBe(cues[2]!.id)
+    expect(new Set(result.map(cue => cue.id)).size).toBe(4)
   })
   it('multiline paste keeps the original first identity/override and untouched cues', () => {
     const cues = [{ id: 'a', position: 0, text: 'hello world', beatOverride: 0.5 },

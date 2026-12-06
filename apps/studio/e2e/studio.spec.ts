@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const key = 'oculyr.studio.workspace.v1'
-const saved = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Saved locally')
+const saved = (page: Page) => expect(page.locator('.studio-app')).toHaveAttribute('data-save-state', 'saved')
 const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
 async function create(page: Page, title: string, type: 'song' | 'speech' = 'speech') {
   await page.getByRole('button', { name: 'New text', exact: true }).click()
@@ -16,10 +16,7 @@ async function create(page: Page, title: string, type: 'song' | 'speech' = 'spee
   }
 }
 async function replace(page: Page, text: string) {
-  await page.getByRole('button', { name: 'Edit plain text', exact: true }).click()
-  await page.getByLabel('Lyrics or script').fill(text)
-  await page.getByRole('button', { name: 'Replace cues' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByLabel('Lyrics or script', { exact: true }).fill(text)
 }
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error })
@@ -30,6 +27,7 @@ test('library is home and deferred pages redirect without losing saved setlists'
   await expect(page).toHaveURL(/\/library$/)
   await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
   await expect(page.locator('.studio-sidebar')).toHaveCount(0)
+  await expect(page.getByRole('banner')).not.toContainText(/Saved locally|Stored in this browser|Not synced to Live/)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
   const setlists = await page.evaluate(key => {
     const now = new Date().toISOString()
@@ -132,7 +130,7 @@ test('type-specific tabs and cue overrides preserve hidden settings through relo
   await expect(page.getByRole('tab')).toHaveText(['BPM', 'Manual'])
   await expect(page.getByRole('option', { name: 'Speech', exact: true })).toBeAttached()
   await expect(page.getByRole('option', { name: /Timed Text|Speech \/ text/ })).toHaveCount(0)
-  await page.locator('.cue-overrides summary').first().click()
+  await page.getByText('Line timing (optional)', { exact: true }).click()
   await page.getByLabel('Cue 1 beats', { exact: true }).fill('0.75')
   await page.getByLabel('Cue 1 beats', { exact: true }).press('Tab')
   await expect(page.getByLabel('Cue 1 seconds', { exact: true })).toHaveCount(0)
@@ -156,7 +154,7 @@ test('type-specific tabs and cue overrides preserve hidden settings through relo
   await page.getByLabel('Text type', { exact: true }).selectOption('speech')
   await page.getByRole('tab', { name: 'Time', exact: true }).click()
   await expect(page.getByLabel('Seconds per cue')).toHaveValue('1.2345')
-  await page.locator('.cue-overrides summary').first().click()
+  await page.getByText('Line timing (optional)', { exact: true }).click()
   await expect(page.getByLabel('Cue 1 seconds', { exact: true })).toHaveValue('1.5')
   await page.getByRole('tab', { name: 'Time', exact: true }).focus()
   await page.keyboard.press('Home')
@@ -233,18 +231,16 @@ test('song and speech icons, filters and speech configuration remain accessible'
   await page.screenshot({ path: info.outputPath('speech-configuration.png'), fullPage: true })
 })
 
-test('long imports and drag ordering preserve content through reload', async ({ page }) => {
+test('long multiline text autosplits and preserves content through reload', async ({ page }) => {
   await create(page, 'Long script')
-  await replace(page, Array.from({ length: 100 }, (_, index) => `Line ${index + 1}`).join('\n'))
-  await expect(page.locator('.cue-input')).toHaveCount(100)
-  await page.getByLabel('Cue 100', { exact: true }).fill('Long closing words '.repeat(100))
-  await page.locator('.drag-handle').first().dragTo(page.locator('.cue-row').nth(1))
-  await expect(page.getByLabel('Cue 1', { exact: true })).toHaveValue('Line 2')
-  await expect(page.getByLabel('Cue 2', { exact: true })).toHaveValue('Line 1')
+  const text = Array.from({ length: 100 }, (_, index) => index === 99 ? 'Long closing words '.repeat(100) : `Line ${index + 1}`).join('\n')
+  await replace(page, text)
+  await expect(page.locator('.type-label')).toContainText('100 cues')
+  await expect(page.getByRole('button', { name: /Add cue|Replace cues|Edit plain text/ })).toHaveCount(0)
   await saved(page)
   await page.reload()
-  await expect(page.getByLabel('Cue 2', { exact: true })).toHaveValue('Line 1')
-  await expect(page.getByLabel('Cue 100', { exact: true })).toHaveValue('Long closing words '.repeat(100))
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue(text)
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues.length, key)).toBe(100)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
@@ -256,7 +252,7 @@ test('classifies, autosaves, reloads, filters, duplicates and deletes texts', as
   await saved(page)
   await page.reload()
   await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('song')
-  await expect(page.getByLabel('Cue 2', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Verse one\n\nFinal verse\n')
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await expect(page.getByLabel('Text title')).toHaveValue('Evening Song (copy)')
   await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('song')
@@ -274,34 +270,54 @@ test('classifies, autosaves, reloads, filters, duplicates and deletes texts', as
   await expect(page.locator('.text-card')).toHaveCount(1)
 })
 
-test('multiline paste preserves blanks, keyboard cue actions keep ordering after reload', async ({ page }) => {
-  await create(page, 'Cue operations')
-  const cue = page.getByLabel('Cue 1', { exact: true })
-  await cue.fill('prefix suffix')
-  await cue.evaluate(element => {
+test('normal Enter, selection paste and Backspace split and merge lines automatically', async ({ page }) => {
+  await create(page, 'Newline editing')
+  const text = page.getByLabel('Lyrics or script', { exact: true })
+  await text.fill('FirstLast')
+  await text.evaluate(element => (element as HTMLTextAreaElement).setSelectionRange(5, 5))
+  await text.press('Enter')
+  await expect(text).toBeFocused()
+  await expect(text).toHaveValue('First\nLast')
+  await expect(page.locator('.type-label')).toContainText('2 cues')
+  await text.press('Backspace')
+  await expect(text).toHaveValue('FirstLast')
+  await expect(page.locator('.type-label')).toContainText('1 cues')
+  await text.evaluate(element => (element as HTMLTextAreaElement).setSelectionRange(5, 5))
+  await page.keyboard.insertText('\n\nMiddle\n')
+  await expect(text).toHaveValue('First\n\nMiddle\nLast')
+  await expect(page.locator('.type-label')).toContainText('4 cues')
+  await text.evaluate(element => {
     const input = element as HTMLTextAreaElement
-    input.setSelectionRange(7, 13)
-    const clipboardData = new DataTransfer()
-    clipboardData.setData('text/plain', 'one\n\nthree')
-    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    input.setSelectionRange(input.value.length, input.value.length)
   })
-  await expect(page.getByLabel('Cue 1', { exact: true })).toHaveValue('prefix one')
-  await expect(page.getByLabel('Cue 2', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Cue 3', { exact: true })).toHaveValue('three')
-  await page.getByRole('button', { name: 'Move cue 3 up' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Cue 2', { exact: true })).toHaveValue('three')
-  await page.getByRole('button', { name: 'Add cue after 2', exact: true }).click()
-  await expect(page.getByLabel('Cue 3', { exact: true })).toBeFocused()
-  await page.getByLabel('Cue 3', { exact: true }).fill('new cue')
+  await text.press('Enter')
   await saved(page)
+  const cues = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues, key)
+  expect(cues.map((cue: { text: string }) => cue.text)).toEqual(['First', '', 'Middle', 'Last', ''])
+  expect(cues.map((cue: { position: number }) => cue.position)).toEqual([0, 1, 2, 3, 4])
   await page.reload()
-  for (const [index, text] of ['prefix one', 'three', 'new cue', ''].entries()) {
-    await expect(page.getByLabel(`Cue ${index + 1}`, { exact: true })).toHaveValue(text)
-  }
-  page.once('dialog', dialog => dialog.accept())
-  await page.getByRole('button', { name: 'Delete cue 3', exact: true }).click()
-  await expect(page.locator('.cue-input')).toHaveCount(3)
+  await expect(text).toHaveValue('First\n\nMiddle\nLast\n')
+})
+
+test('plain text edits preserve existing per-line timing and preview uses split cues', async ({ page }) => {
+  await create(page, 'Line timing')
+  await replace(page, 'First\nLast')
+  await page.getByText('Line timing (optional)', { exact: true }).click()
+  await page.getByLabel('Cue 2 seconds', { exact: true }).fill('1.5')
+  await page.getByLabel('Cue 2 seconds', { exact: true }).press('Tab')
+  await saved(page)
+  const original = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues[1], key)
+  await replace(page, 'First\nInserted\nLast')
+  await saved(page)
+  const last = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues[2], key)
+  expect(last).toEqual({ ...original, position: 2 })
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
+  await expect(page.locator('.preview-current')).toHaveText('First')
+  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
+  await expect(page.locator('.preview-current')).toHaveText('Inserted')
+  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
+  await expect(page.locator('.preview-current')).toHaveText('Last')
 })
 
 test('folders and favourites support rename and safe removal', async ({ page }) => {
@@ -373,7 +389,7 @@ test('quota failure retains edits, backup exports and retry really saves', async
     }
   })
   await create(page, 'Keep my draft')
-  await expect(page.getByRole('status').first()).toHaveText('Save needs attention')
+  await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.getByLabel('Text title')).toHaveValue('Keep my draft')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export backup', exact: true }).click()
@@ -392,7 +408,7 @@ test('corrupt storage is preserved until an explicit temporary workspace is chos
   await expect(page.getByRole('button', { name: 'New text', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Use temporary workspace' }).click()
   await create(page, 'Temporary writing')
-  await expect(page.getByRole('status').first()).toHaveText('Temporary · not saved')
+  await expect(page.getByRole('alert')).toContainText('Temporary workspace: changes are not saved')
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe('{broken')
 })
 
@@ -408,7 +424,7 @@ test('external changes never overwrite dirty local edits and clean tabs update',
     Storage.prototype.setItem = () => { throw new Error('Local storage temporarily unavailable') }
   })
   await other.getByLabel('Text description').fill('Unsaved in second tab')
-  await expect(other.getByRole('status').first()).toHaveText('Save needs attention')
+  await expect(other.getByRole('alert')).toBeVisible()
   await page.getByLabel('Text description').fill('Authoritative first-tab edit')
   await saved(page)
   await expect(other.getByText(/Another tab changed/)).toBeVisible()
@@ -471,8 +487,10 @@ test('keyboard skip link, timing tabs and empty documents stay usable', async ({
   await expect(page.getByRole('tab', { name: 'Time', exact: true })).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: 'Manual', exact: true })).toBeFocused()
-  await page.getByRole('button', { name: 'Delete cue 1', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Add cue', exact: true })).toBeFocused()
+  await replace(page, 'Clear me')
+  await replace(page, '')
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toBeFocused()
+  await expect(page.locator('.type-label')).toContainText('0 cues')
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Start preview', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')

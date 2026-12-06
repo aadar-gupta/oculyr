@@ -17,11 +17,6 @@ const palette = {
   '--brand-slate': BRAND.palette.slate,
 } as CSSProperties
 
-const saveLabels = {
-  ready: 'Local sample workspace', dirty: 'Unsaved changes', saving: 'Saving…',
-  saved: 'Saved locally', error: 'Save needs attention', temporary: 'Temporary · not saved',
-}
-
 function Shell() {
   const studio = useStudio()
   const navigate = useNavigate()
@@ -43,7 +38,7 @@ function Shell() {
     }
   }
   return (
-    <div className="studio-app" data-theme={theme} style={palette}>
+    <div className="studio-app" data-theme={theme} data-save-state={studio.status} style={palette}>
       <a className="skip-link" href="#studio-main">Skip to content</a>
       <div className="studio-stage">
         <header className="studio-topbar">
@@ -51,12 +46,6 @@ function Shell() {
             <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />
             <span>STUDIO</span>
           </Link>
-          <div className="workspace-status">
-            <span className={`save-status ${studio.status === 'error' ? 'save-error' : ''}`} role="status" aria-live="polite">
-              {saveLabels[studio.status]}
-            </span>
-            <small>Stored in this browser · Not synced to Live</small>
-          </div>
           <div className="topbar-actions">
             <button className="primary" onClick={create} disabled={studio.blocked}><Plus size={18} />New text</button>
             <button className="icon-button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={toggleTheme}>
