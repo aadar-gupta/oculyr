@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0–4 and the user-requested Live flow refinement are committed. Studio checkpoint 5 is implemented locally and awaiting the user's commit: branded dashboard/library/editor/setlists, validated local autosave, preview, and Song versus Speech / text classification. Validation passes 177 unit tests, 54 Live browser checks and 26 Studio browser checks. Cloud authentication, pairing and persistence, battery optimization and native mobile apps remain deferred.
+Checkpoints 0–5 and the Live flow refinement are committed; Studio was committed/pushed as `6a3dd64`. Live checkpoint 5a implements Song (music note: BPM/Manual) and Speech (speech bubble: Manual/Time), with validated shared classification and safe handling of direct URLs/stale defaults. Validation passes 182 unit tests, 66 Live browser checks and 26 Studio browser checks. Studio frontend remains unchanged pending this Live commit and explicit continuation. Cloud authentication, pairing/persistence, battery optimization and native mobile apps remain deferred; Timed Text belongs to post-deployment v2.
 
 ## Architecture and boundaries
 
@@ -142,13 +142,21 @@ Implementation contract: routes are Dashboard, Library, document editor, Setlist
 
 Data contract: validate every stored workspace and mutation, maintain cue/item IDs through reordering, preserve blank imported lines and keep mode presets independent. Use a versioned local-only storage key, a debounced latest-state autosave queue, and compare the last-read storage snapshot before saving. Where supported, Web Locks serialize cooperating tabs; unsupported browsers retain best-effort optimistic conflict detection. Quota/denial errors retain unsaved memory state and support backup export/retry. Corrupt existing data is not overwritten with samples; the user explicitly chooses a temporary workspace or reload.
 
-Content classification: Studio documents extend shared playback scripts with validated `textType: 'song' | 'speech'` metadata. The editor offers Song and Speech / text; cards display the type and library filtering combines it with search, folders and favourites. Missing legacy types default to Speech / text; explicitly invalid values block loading rather than silently reclassifying data. New documents default to Speech / text. Classification survives autosave, backups, reload and duplication and never changes cues or any independent timing settings. Live and shared playback source are unchanged. Carry this metadata into the future backend schema and transport contract at checkpoint 6.
+Content classification: Studio currently offers Song and Speech / text; cards display the type and library filtering combines it with search, folders and favourites. Missing legacy types default to Speech / text; explicitly invalid values block loading rather than silently reclassifying data. New documents default to Speech / text. Classification survives autosave, backups, reload and duplication and never changes cues or any independent timing settings. Checkpoint 5a promotes validated `textType: 'song' | 'speech'` into the shared script contract for Live consumption; checkpoint 5b will separately align Studio's wording/icons/controls with the final Song/Speech policy. Carry this metadata into the future backend schema and transport contract at checkpoint 6.
 
 Validation contract: unit-test model/order/preset/persistence/conflict behavior; add a separate named Studio Playwright CI job covering document CRUD, paste/blank cues, reordering alternatives, folders/setlists, autosave/reload/failure, preview, keyboard-only use, themes, mobile layout and accessibility. Run the existing full Live suite unchanged. Authentication/backend security remain later milestones, not simulated successes.
 
 Acceptance: responsive and keyboard-only flows work; autosave has dirty/saving/saved/error states and prevents stale writes overwriting newer edits. Ordering survives reload, destructive actions confirm, long/empty scripts work, unavailable connected-device functionality is labeled rather than faked. Tests/builds/lint pass.
 
 Suggested commit: `feat(studio): add dashboard library and cue editor`
+
+### 5a — Live content types
+
+Live-only frontend checkpoint with necessary shared contracts. Song uses a music note and offers BPM then Manual; Speech uses a speech bubble and offers Manual then Time. Guard deep links and stale saved modes, keep independent presets intact, and preserve the current cue when adjusting allowed methods. Validate and stop for the user's commit.
+
+### 5b — Studio content-type alignment
+
+Only after the Live commit and explicit continuation, update Studio wording, icons, and type-specific editing/preview choices to match Song (BPM/Manual) and Speech (Manual/Time). Existing combined Speech / text records remain Speech without discarding content or inactive presets. Timed Text is not part of this checkpoint. Validate and stop for a separate Studio commit before proceeding to backend work.
 
 ### 6 — Supabase schema and security
 
@@ -224,6 +232,14 @@ Acceptance: clean-install instructions are verified, all automated checks pass o
 
 Suggested commit: `docs: complete deployment security and hardware validation guides`
 
+## Post-deployment v2 — Timed Text (deferred)
+
+After the initial deployment is explicitly approved and completed, design a separate **Timed Text** type with a **timer** icon. Support importing `.srt` files or manually assigning/editing timestamps, then display cues from those timestamps rather than BPM or a uniform per-cue duration.
+
+Define validated start/end timestamps, gaps/overlaps, offsets, seeking, pause/resume, malformed imports, and storage/transport migration before implementation. Reuse the absolute-time clock architecture. Add unit/browser/accessibility regressions and keep Studio and Live in separate implementation/commit checkpoints.
+
+This is roadmap-only. No Timed Text option, timer icon, SRT parser, timestamp editor or timestamp-playback mode is implemented in the MVP.
+
 ## Validation policy
 
 Run accumulated real unit tests, strict package/app typechecks, relevant lint, and both production builds after each checkpoint. App builds include TypeScript checks. The old root placeholder has been replaced with real Vitest commands.
@@ -293,8 +309,8 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 - A persistent brand/header strip sits above the routed area: the actual Oculyr logo-with-text and Live label on the left, with adjacent Home and settings-cog controls on the right. Home stops playback, clears temporary preparation state and returns to track selection. Settings is available from every screen and pauses playback; native Back returns to the previous screen. Directional access to these controls is browser-tested. The header uses the toolkit ButtonGroup and public icon-source interface, with an exported filled Home icon and an app-owned filled cog SVG.
 - `/`: `Page` titled Select track, local-samples metadata; one `VerticalList` of original sample scripts. Initial focus is the first track; activating it opens sync-method selection.
 - `/settings`: `Page` with one `VerticalList` of global layout, size, alignment, colour and indicator preferences. Choice rows cycle the displayed setting; integrated switches have one change path. Settings apply across texts, are memory-only, and are labeled session-only. Back restores the Home Settings trigger.
-- `/scripts/:id`: Page titled Sync method with three adjacent actionable rows: BPM, Time and Manual. BPM opens BPM setup; Time opens its duration dial; Manual starts the lyrics view immediately.
-- `/scripts/:id/bpm`: Page titled BPM setup with Set BPM and Tap sync choices. The latter opens the measurement phase directly and computes the arithmetic-mean interval before converting to BPM.
+- `/scripts/:id`: Page titled Sync method with adjacent actionable rows based on type: Song → BPM/Manual; Speech → Manual/Time. Initial focus is the first allowed method. BPM opens BPM setup; Time opens its duration dial; Manual starts the lyrics view immediately.
+- `/scripts/:id/bpm`: Song-only Page titled BPM setup with Set BPM and Tap sync choices. Speech deep links replace this URL with its allowed method-selection route. Tap measurement computes the arithmetic-mean interval before converting to BPM.
 - `/scripts/:id/timing`: toolkit-coordinated dial, tap and Advanced phases share one route. Main controls are Continue, −10, −1, +1, +10, Tap sync and Advanced. BPM changes by whole BPM; time changes by standard-selector stops. Bounds clamp explicit adjustment commands without wraparound. Continue or selecting the dial applies the current value and opens lyrics immediately; tap Confirm does the same after four valid taps. Tap-to-manual adjustment transfers the measured value for fine-tuning. There is no mandatory Ready/Begin or Use once screen.
 - Advanced options have persistent visible labels: exact BPM/seconds, beats per cue, start offset in seconds, and count-in beats/seconds. Fractional beats and decimal durations remain valid. The former default `4` means beats per cue; `0` offset starts at the beginning. Count-in `0` starts immediately. Apply options returns to the dial; Cancel discards those edits; Save default persists locally and opens lyrics after a successful save.
 - `/scripts/:id/perform`: one ScrollView for cue content/progress and a bottom action rail. Manual has Previous, Skip (two cues), Next, Restart, Adjust sync and Exit. Automatic has Pause/Resume, Restart, Adjust sync and Exit, with no manual cue-navigation controls. Adjust sync pauses and reopens method selection; applying a new method or timing preserves the current cue and resets its progress. Re-entry from normal Back/Settings remains paused until an explicit user action. Adjustment navigation replaces entries to avoid growing the nested wizard. Exit returns directly to track selection.
@@ -430,4 +446,18 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - No Live source, secrets or reference repositories changed. No commit, push, deployment, official simulator or physical-hardware testing was performed. Browser test preview servers stop after testing; no persistent preview was started.
 - Authentication, cloud persistence, device pairing and backend security remain unimplemented. Browser storage may be cleared or evicted; export important writing. Backups can be exported; backup import/restore UI is not implemented in this checkpoint.
 - Suggested commit: `feat(studio): add dashboard cue editor and content types`.
-- Next: user reviews and commits Studio before explicitly continuing to checkpoint 6 (Supabase schema and security).
+- Next: Studio was committed/pushed as `6a3dd64`; user-requested Live content-type checkpoint 5a precedes Studio alignment 5b and backend work.
+
+### Checkpoint 5a — Live Song/Speech options and icons
+
+- Implemented the user's final policy, superseding intermediate alternatives: Song has a filled music note and BPM/Manual; Speech has the published filled speech-bubble icon and Manual/Time. Type labels remain visible in track subtitles and use the toolkit's ordinary accessible labels.
+- Promoted `textType: 'song' | 'speech'` into shared Script validation. Missing legacy classification defaults to Speech, invalid supplied types are rejected, and no Timed Text value is accepted. Live original samples are explicitly classified; prose/wrapping samples use Speech. Studio source/tests remain unchanged.
+- Guarded method selection, preset application and playback creation. Disallowed saved modes fall back to permitted choices without deleting inactive presets. Direct speech BPM URLs return to method selection; the timing route always opens the permitted automatic mode for that type, even with stale defaults. Existing current-cue/lifecycle safeguards are retained.
+- Added shared parsing and four Live unit regressions plus six browser scenarios at both viewports (12 checks). Tests cover exact option sets, directional focus, permitted mode switching/current-cue preservation, deep links, stale defaults and preserved presets. Updated existing time-mode scenarios to use speech instead of songs.
+- `npm run ci`: typechecks, lint, all 182 unit tests, coverage, both production builds, all 66 Live browser checks and all 26 unchanged Studio browser checks passed locally. Shared coverage: 99.46% statements, 98.85% branches, 100% functions/lines.
+- Meta's unmodified structure validator passed; `npm audit` found zero vulnerabilities; `git diff --check` passed. Inspected 600 × 600 screenshots showing the actual music note/speech bubbles and Manual/Time ordering. Accessibility checks pass with no violations on exercised screens. Live's existing raw-chunk warning remains visible.
+- Updated the implementation plan and this roadmap with separate Studio follow-up 5b and post-deployment v2 Timed Text: timer icon, SRT imports/manual timestamps and timestamp-driven rendering. No Timed Text code/UI was added.
+- Studio remains on its existing Song/Speech / text wording and all three editor timing tabs until the next separate checkpoint. Studio-to-Live synchronization is still unimplemented; Live uses bundled local samples, not Studio's browser workspace.
+- No commit, push, deployment, official simulator or physical-hardware testing was performed in this checkpoint. The new changes have not run on remote CI. Test preview servers stop after testing.
+- Suggested commit: `feat(live): add song and speech playback options`.
+- Next: user commits Live, then explicitly continues to Studio content-type alignment.

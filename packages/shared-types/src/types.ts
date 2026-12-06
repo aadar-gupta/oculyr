@@ -1,4 +1,5 @@
 export type SyncMode = 'bpm' | 'time' | 'manual'
+export type TextType = 'song' | 'speech'
 
 export interface BpmPreset {
   readonly bpm: number
@@ -52,6 +53,7 @@ export interface Script {
   readonly ownerId: string
   readonly folderId: string | null
   readonly title: string
+  readonly textType: TextType
   readonly description: string
   readonly defaultMode: SyncMode
   readonly presets: SyncPresets

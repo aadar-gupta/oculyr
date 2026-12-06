@@ -9,6 +9,8 @@ import type { LiveSession } from './context'
 import { loadLocalPresets, saveLocalPresets } from './local-presets'
 import { registerOfflineShell } from './offline'
 import { normalizeLivePresets } from './timing-values'
+import { modeForContent, modesForContent } from './content-policy'
+import { findSample } from './samples'
 
 const RENDER_INTERVAL_MS = 100
 
@@ -87,11 +89,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }
 
   function modeFor(script: Script) {
-    return modes[script.id] ?? saved[script.id]?.mode ?? script.defaultMode
+    return modeForContent(script, modes[script.id] ?? saved[script.id]?.mode ?? script.defaultMode)
   }
 
   function applyPreset<M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M], save: boolean) {
     try {
+      if (!modesForContent(script).includes(mode)) throw new Error('This sync method is unavailable for this content type.')
       const presets = normalizeLivePresets({ ...presetsFor(script), [mode]: preset })
       createTimeline(script.cues, mode, presets)
       setDrafts(previous => ({ ...previous, [script.id]: presets }))
@@ -117,7 +120,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   function begin(script: Script, selectedMode?: SyncMode, selectedPresets?: SyncPresets) {
     session?.engine.pause()
-    const mode = selectedMode ?? modeFor(script)
+    const mode = modeForContent(script, selectedMode ?? modeFor(script))
     const presets = normalizeLivePresets(selectedPresets ?? presetsFor(script))
     const engine = session?.scriptId === script.id ? session.engine
       : new PlaybackEngine({ cues: script.cues, mode, presets })
@@ -140,7 +143,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       presetsFor,
       applyPreset,
       modeFor,
-      setMode: (id, mode) => setModes(previous => ({ ...previous, [id]: mode })),
+      setMode: (id, mode) => {
+        const script = findSample(id)
+        if (script) setModes(previous => ({ ...previous, [id]: modeForContent(script, mode) }))
+      },
       display,
       setDisplay: patch => setDisplay(previous => parseDisplayPreferences({ ...previous, ...patch })),
       begin,

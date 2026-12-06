@@ -33,7 +33,7 @@ export async function startManual(page: Page, id = 'first-light') {
 }
 
 export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap = false) {
-  await page.goto('/scripts/first-light')
+  await page.goto(mode === 'time' ? '/scripts/opening-notes' : '/scripts/first-light')
   if (mode === 'time') {
     await page.getByRole('button', { name: /^Time\b/ }).click()
   } else {

@@ -24,14 +24,7 @@ export function TimingPage() {
   const live = useLive()
   const script = findSample(id)
   if (!script) return <MissingPage />
-  const mode = live.modeFor(script)
-  if (mode === 'manual') return (
-    <Page headerText="Manual mode" enableSystemBarInset={false}>
-      <ScrollView insetForHeader tabIndex={0} ariaLabel="Manual timing">
-        <div className="live-copy"><TextView textStyle={TextStyle.BODY2}>Manual playback does not use a timer.</TextView></div>
-      </ScrollView>
-    </Page>
-  )
+  const mode = script.textType === 'song' ? 'bpm' : 'time'
   return <TimingEditor key={`${script.id}:${mode}:${live.preparationId}`} script={script} mode={mode} />
 }
 

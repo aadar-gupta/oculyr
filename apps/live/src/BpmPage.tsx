@@ -1,8 +1,9 @@
 import { ListItem, Page, VerticalList } from '@wearables-ui-toolkit/mrbd'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
 import { findSample } from './samples'
 import { MissingPage } from './MissingPage'
+import { supportsBpm } from './content-policy'
 
 export function BpmPage() {
   const { id } = useParams()
@@ -10,6 +11,7 @@ export function BpmPage() {
   const live = useLive()
   const navigate = useNavigate()
   if (!script) return <MissingPage />
+  if (!supportsBpm(script)) return <Navigate to={`/scripts/${script.id}`} replace />
   return (
     <Page headerText="BPM setup" headerMetadata={script.title} enableSystemBarInset={false}>
       <VerticalList insetForHeader ariaLabel="Choose BPM setup">

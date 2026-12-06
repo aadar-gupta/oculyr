@@ -32,6 +32,7 @@
 - BPM is a local clock, not automatic synchronization to external music.
 - Round application-selected, displayed and saved BPM values to whole numbers. Keep raw tap intervals/averages, fractional beats and decimal time durations precise; do not clamp invalid measurements silently.
 - Live flow: select track → sync method. BPM offers manual adjustment or tap sync; Time opens duration adjustment; Manual opens lyrics immediately. Continue/Confirm opens lyrics directly. Keep Home and the settings cog globally available, and Adjust sync on the performance screen; adjusting sync preserves the current cue.
+- Live content types: Song uses a music-note icon and offers BPM/Manual; Speech uses a speech-bubble icon and offers Manual/Time. Reject unavailable modes at selection/application boundaries and guard direct URLs and stale defaults without deleting independent presets. Timed Text (timer icon, SRT/manual timestamps and timestamp-driven playback) is deferred until post-deployment v2; do not add it to the MVP.
 - Keep timing's main view simple: visible Continue and −10/−1/+1/+10 buttons. Put exact entry, beats per cue, start offset and optional count-in under clearly labeled Advanced options. Studio implementation remains a separate checkpoint.
 
 ## Meta platform

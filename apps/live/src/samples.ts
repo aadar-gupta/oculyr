@@ -4,12 +4,14 @@ import type { Script } from '@oculyr/shared-types'
 const originals = [
   {
     id: 'first-light',
+    textType: 'song',
     title: 'First Light',
     description: 'Original sample lyrics',
     lines: ['Find your rhythm.', '', 'Keep your words in sight.', 'Let the moment carry you.', 'Stay in sync.'],
   },
   {
     id: 'opening-notes',
+    textType: 'speech',
     title: 'Opening Notes',
     description: 'Original sample speech',
     lines: [
@@ -20,6 +22,7 @@ const originals = [
   },
   {
     id: 'long-verse',
+    textType: 'speech',
     title: 'Long Verse',
     description: 'Wrapping and scroll sample',
     lines: [
@@ -39,8 +42,9 @@ export const SAMPLE_SCRIPTS: readonly Script[] = Object.freeze(originals.map(sam
   ownerId: 'local-sample',
   folderId: null,
   title: sample.title,
+  textType: sample.textType,
   description: sample.description,
-  defaultMode: 'bpm',
+  defaultMode: sample.textType === 'song' ? 'bpm' : 'manual',
   presets: createDefaultPresets(),
   display: createDefaultDisplay(),
   favourite: false,

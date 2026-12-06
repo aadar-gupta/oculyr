@@ -78,7 +78,7 @@ test('Time opens its duration editor then directly opens lyrics', async ({ page 
   await openTiming(page, 'time')
   await launch(page)
   await page.clock.fastForward(4100)
-  await expect(page.getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cue 2 of 3', { exact: true })).toBeVisible()
 })
 
 test('Adjust sync allows changing method while preserving the current cue', async ({ page }) => {
@@ -87,7 +87,8 @@ test('Adjust sync allows changing method while preserving the current cue', asyn
   await pressButton(page, 'Next')
   await railAction(page, 'Adjust sync')
   await expect(page.getByRole('heading', { name: 'Sync method, First Light' })).toBeVisible()
-  await page.getByRole('button', { name: /^Time\b/ }).click()
+  await page.getByRole('button', { name: /^BPM\b/ }).click()
+  await page.getByRole('button', { name: 'Set BPM', exact: true }).click()
   await launch(page)
   await expect(page.getByText('Cue 3 of 5', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()

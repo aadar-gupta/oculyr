@@ -188,6 +188,7 @@ export function parseScript(value: unknown): Script {
     ownerId: parseString(data.ownerId, 'script.ownerId'),
     folderId: data.folderId == null ? null : parseString(data.folderId, 'script.folderId'),
     title: parseString(data.title, 'script.title'),
+    textType: data.textType === undefined ? 'speech' : choice(data.textType, 'script.textType', ['song', 'speech']),
     description: parseString(data.description, 'script.description', true),
     defaultMode: parseSyncMode(data.defaultMode),
     presets: parseSyncPresets(data.presets),

@@ -150,6 +150,19 @@ describe('cue and document contracts', () => {
     }).folderId).toBe('folder-1')
   })
 
+  it('preserves song/speech classification and defaults missing legacy metadata to speech', () => {
+    expect(parseScript(document()).textType).toBe('speech')
+    for (const textType of ['song', 'speech']) {
+      const result = parseScript({ ...document(), textType })
+      expect(result.textType).toBe(textType)
+      expect(parseScript(JSON.parse(JSON.stringify(result))).textType).toBe(textType)
+      expect(result.presets).toEqual(document().presets)
+    }
+    for (const textType of [null, '', 'text', 'timed-text', 'lyrics', 'Song', false, 1, {}, []]) {
+      expect(() => parseScript({ ...document(), textType })).toThrow(ValidationError)
+    }
+  })
+
   it('rejects invalid timestamps, required strings and display settings', () => {
     expect(() => parseScript({ ...document(), updatedAt: 'yesterday' })).toThrow()
     expect(() => parseScript({ ...document(), updatedAt: '2026-12-06T00:00:00' })).toThrow()
