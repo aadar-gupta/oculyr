@@ -9,7 +9,7 @@ import { useLive } from './context'
 
 export function SettingsPage() {
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 7 }, () => createLiveMaterial()), [])
+  const materials = useMemo(() => Array.from({ length: 8 }, () => createLiveMaterial()), [])
   const shape = useLiveShape()
   const live = useLive()
   const display = live.display
@@ -34,6 +34,8 @@ export function SettingsPage() {
           onCheckedChange={checked => update({ showCueCounter: checked })} />
         <ListItem material={materials[6]} shapeProvider={shape} title="Timing indicator" showSwitch checked={display.showTiming}
           onCheckedChange={checked => update({ showTiming: checked })} />
+        <ListItem material={materials[7]} shapeProvider={shape} title="Playback status" showSwitch checked={live.showPlaybackStatus}
+          onCheckedChange={live.setShowPlaybackStatus} />
       </VerticalList>
         <div className="live-copy" role="status">
           <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{live.offlineStatus}</TextView>

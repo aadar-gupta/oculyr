@@ -9,6 +9,7 @@ import { useLive } from './context'
 import { LiveButton } from './live-theme'
 import { SAMPLE_SCRIPTS } from './samples'
 import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
+import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
 
 export function BrandMark() {
@@ -30,7 +31,7 @@ export function BrandMark() {
       : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
         : location.pathname.endsWith('/perform') ? ''
           : /^\/scripts\/[^/]+$/.test(location.pathname) ? ''
-          : location.pathname.endsWith('/timing') ? 'TIMING'
+          : location.pathname.endsWith('/timing') ? ''
             : location.pathname.endsWith('/bpm') ? 'BPM SETUP' : 'SYNCHRONIZATION'
   return (
     <div className="live-brand" role="banner" aria-label={BRAND.live}
@@ -48,6 +49,13 @@ export function BrandMark() {
       {context && <TextView as="h1" className="live-context" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{context}</TextView>}
       <div className="live-brand-actions">
         <ButtonGroup alignment="end">
+          {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
+            aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
+            onClick={() => {
+              live.session?.engine.pause()
+              if (location.pathname.endsWith('/controls')) navigate(-1)
+              else navigate(location.pathname.replace(/\/perform$/, '/controls'))
+            }} />}
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon="/settings-cog.svg" initialFocusEligible={false}

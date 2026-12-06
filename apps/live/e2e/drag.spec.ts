@@ -32,14 +32,15 @@ test('initial body opt-in enables relative drag but release never confirms playb
   await capture(page, info.outputPath('drag-adjusted.png'))
   await pressButton(page, 'Continue')
   await expect(page).toHaveURL(/\/perform$/)
-  await expect(page.getByRole('main').getByText('150 BPM', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+  await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('150 BPM')
 })
 
 test('host tap or pinch confirms once through Enter without any preceding drag', async ({ page }) => {
   await openTiming(page)
   await page.getByRole('slider').press('Enter')
   await expect(page).toHaveURL(/\/perform$/)
-  await expect(page.getByRole('main').getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('a later host tap or pinch selects once after a completed pointer drag', async ({ page }) => {
@@ -50,7 +51,7 @@ test('a later host tap or pinch selects once after a completed pointer drag', as
   await page.getByRole('slider').press('Enter')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText('Playing')
-  await expect(page.getByRole('main').getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('vertical movement neither adjusts nor confirms, and directional/select fallback remains usable', async ({ page }) => {
@@ -169,7 +170,7 @@ test('dragging outside the timing surface does not move manual cues', async ({ p
   await page.mouse.down()
   await page.mouse.move(x + cue!.width / 5, y, { steps: 5 })
   await page.mouse.up()
-  await expect(page.getByRole('main').getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
 })

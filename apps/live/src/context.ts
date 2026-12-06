@@ -27,6 +27,8 @@ interface LiveState {
   readonly modeFor: (script: Script) => SyncMode
   readonly setMode: (id: string, mode: SyncMode) => void
   readonly display: DisplayPreferences
+  readonly showPlaybackStatus: boolean
+  readonly setShowPlaybackStatus: (show: boolean) => void
   readonly setDisplay: (patch: Partial<DisplayPreferences>) => void
   readonly begin: (script: Script, mode?: SyncMode, presets?: SyncPresets) => void
   readonly exit: () => void

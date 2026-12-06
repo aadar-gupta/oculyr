@@ -35,7 +35,8 @@ export async function pressButton(page: Page, name: string) {
     if (name === 'Pause') return
   }
   if (new URL(page.url()).pathname.endsWith('/controls')) {
-    target = name === 'Adjust sync' ? 'Switch sync mode' : name === 'Exit' ? 'End performance' : name
+    target = name === 'Adjust sync'
+      ? (await page.getByRole('button', { name: /^Use (BPM|Time|Manual)$/ }).innerText()).trim() : name
   }
   if (new URL(page.url()).pathname.endsWith('/timing')
     && ['Advanced', 'Tap sync', 'Continue'].includes(target)) {

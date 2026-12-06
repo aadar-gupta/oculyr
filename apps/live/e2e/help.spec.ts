@@ -42,9 +42,9 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await capture(page, info.outputPath('bpm-circular-confirm.png'))
   await confirm.press('Enter')
   await expect(page).toHaveURL('/scripts/first-light/perform')
-  await expect(page.getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
-  await expect(page.getByRole('button', { name: /^Adjust tempo\b/ })).toContainText('121 BPM')
+  await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('121 BPM')
 })
 
 test('reading help pauses automatic playback and does not silently resume on dismissal', async ({ page }) => {
@@ -58,7 +58,7 @@ test('reading help pauses automatic playback and does not silently resume on dis
   await page.clock.fastForward(20_000)
   await page.getByRole('button', { name: 'Close help', exact: true }).press('Enter')
   await expect(page.getByRole('status')).toHaveText('Paused')
-  await expect(page.getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await pressButton(page, 'Resume')
   await expect(page.getByRole('status')).toHaveText('Playing')
 })

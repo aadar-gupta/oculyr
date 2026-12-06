@@ -1,0 +1,149 @@
+import AxeBuilder from '@axe-core/playwright'
+import {
+  capture, expect, headerAction, launch, noOverflow, openAdvanced, openTiming,
+  pressButton, selectSyncMode, startManual, test,
+} from './fixtures.js'
+
+test('performance follows all three HUD layouts with persistent eye and global actions', async ({ page }, info) => {
+  await startManual(page)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  const counter = page.getByLabel('Cue 3 of 5', { exact: true })
+  await expect(counter).toHaveText('3 / 5')
+  await expect(page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })).toBeVisible()
+  for (const name of ['Performance menu', 'Help', 'Settings']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+  }
+  for (const layout of ['current-next', 'three-cues', 'single-cue']) {
+    await expect(page.getByTestId('current-cue')).toHaveText('Keep your words in sight.')
+    await expect(page.getByTestId('previous-cue')).toHaveCount(layout === 'three-cues' ? 1 : 0)
+    await expect(page.getByTestId('upcoming-cue')).toHaveCount(layout === 'single-cue' ? 0 : 1)
+    const bounds = await page.getByTestId('current-cue').boundingBox()
+    const viewport = await page.getByRole('region', { name: 'Performance cues' }).boundingBox()
+    expect(bounds!.y + bounds!.height / 2).toBeGreaterThan(viewport!.y + viewport!.height / 4)
+    expect(bounds!.y + bounds!.height / 2).toBeLessThan(viewport!.y + viewport!.height * 3 / 4)
+    await noOverflow(page)
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    await capture(page, info.outputPath(`hud-${layout}.png`))
+    if (layout !== 'single-cue') {
+      await headerAction(page, 'Settings')
+      await page.getByRole('button', { name: /^Layout\b/ }).press('Enter')
+      await page.goBack()
+      await expect(counter).toBeVisible()
+    }
+  }
+})
+
+test('hamburger pauses once and Resume preserves cue and bounded history', async ({ page }, info) => {
+  await page.clock.install()
+  await openTiming(page)
+  await launch(page)
+  await page.clock.fastForward(2100)
+  const historyLength = await page.evaluate(() => history.length)
+  for (let index = 0; index < 3; index++) {
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await expect(page).toHaveURL('/scripts/first-light/controls')
+    await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
+    await expect(page.getByRole('button', { name: /^Resume\b/ })).toContainText('Cue 2 of 5')
+    const menu = page.getByRole('main')
+    await expect(menu.getByRole('button')).toHaveCount(5)
+    for (const name of ['Use Manual', 'Select new text', 'Exit']) {
+      await expect(menu.getByRole('button', { name, exact: true })).toBeVisible()
+    }
+    await expect(menu.getByRole('button', { name: /^Adjust BPM\b/ })).toBeVisible()
+    await expect(menu.getByRole('button', { name: /^Use (BPM|Time)$/ })).toHaveCount(0)
+    await page.clock.fastForward(20_000)
+    if (index === 0) await capture(page, info.outputPath('hud-menu-bpm.png'))
+    await pressButton(page, 'Resume')
+    await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
+  }
+  expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(historyLength + 1)
+})
+
+test('manual menus offer only the content-appropriate inactive automatic mode', async ({ page }) => {
+  for (const [id, automatic] of [['first-light', 'BPM'], ['opening-notes', 'Time']] as const) {
+    await startManual(page, id)
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(4)
+    await expect(page.getByRole('button', { name: /^Adjust\b/ })).toHaveCount(0)
+    await page.getByRole('button', { name: `Use ${automatic}`, exact: true }).press('Enter')
+    await expect(page).toHaveURL(`/scripts/${id}`)
+    await expect(page.getByRole('button', { name: new RegExp(`^${automatic}\\b`) })).toBeFocused()
+    await selectSyncMode(page, automatic)
+    await expect(page).toHaveURL(`/scripts/${id}/${automatic === 'BPM' ? 'bpm' : 'timing'}`)
+  }
+})
+
+test('active BPM and time can be adjusted from the menu without resetting the cue', async ({ page }) => {
+  await page.clock.install()
+  for (const mode of ['bpm', 'time'] as const) {
+    await openTiming(page, mode)
+    await launch(page)
+    await page.clock.fastForward(mode === 'bpm' ? 2100 : 4100)
+    const count = mode === 'bpm' ? 'Cue 2 of 5' : 'Cue 2 of 3'
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await page.getByRole('button', { name: mode === 'bpm' ? /^Adjust BPM\b/ : /^Adjust time\b/ }).press('Enter')
+    await page.getByRole('slider').press('ArrowRight')
+    await launch(page)
+    await expect(page.getByLabel(count, { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await expect(page.getByRole('button', { name: mode === 'bpm' ? /^Adjust BPM\b/ : /^Adjust time\b/ }))
+      .toContainText(mode === 'bpm' ? '121 BPM' : '5 seconds')
+    await page.getByRole('button', { name: 'Use Manual', exact: true }).press('Enter')
+    await selectSyncMode(page, 'Manual')
+    await expect(page.getByLabel(count, { exact: true })).toBeVisible()
+  }
+})
+
+test('Select new text and Exit both stop the old session and return to the library', async ({ page }) => {
+  for (const action of ['Select new text', 'Exit']) {
+    await startManual(page)
+    await page.keyboard.press('ArrowRight')
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await page.getByRole('button', { name: action, exact: true }).press('Enter')
+    await expect(page).toHaveURL('/')
+    await expect(page.getByTestId('selected-track')).toBeFocused()
+    await page.getByTestId('selected-track').press('Enter')
+    await selectSyncMode(page, 'Manual')
+    await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
+  }
+})
+
+test('HUD metadata is optional while status remains available to assistive technology', async ({ page }, info) => {
+  await startManual(page)
+  await headerAction(page, 'Settings')
+  for (const name of ['Progress', 'Cue counter', 'Timing indicator', 'Playback status']) {
+    await page.getByRole('switch', { name, exact: true }).press('Enter')
+  }
+  await page.goBack()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Manual', { exact: true })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Paused')
+  await headerAction(page, 'Settings')
+  for (const name of ['Timing indicator', 'Playback status']) {
+    await page.getByRole('switch', { name, exact: true }).press('Enter')
+  }
+  await page.goBack()
+  await expect(page.getByRole('main').getByText('Manual', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveCSS('clip-path', 'inset(50%)')
+  await expect(page.getByTestId('current-cue')).toBeVisible()
+  await capture(page, info.outputPath('hud-no-metadata.png'))
+})
+
+test('optional countdown presents Get ready and seconds before showing cues', async ({ page }, info) => {
+  await page.clock.install()
+  await openTiming(page)
+  await openAdvanced(page)
+  await page.getByRole('textbox', { name: 'Count in amount', exact: true }).fill('6')
+  await pressButton(page, 'Apply options')
+  await launch(page)
+  await expect(page.getByText('GET READY', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('3 seconds remaining', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await capture(page, info.outputPath('hud-countdown.png'))
+  await page.clock.fastForward(3100)
+  await expect(page.getByText('GET READY', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toBeVisible()
+})

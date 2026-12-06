@@ -27,7 +27,7 @@ test('speech can switch manual to time without losing the current cue', async ({
   await selectSyncMode(page, 'Time')
   await expect(page.getByRole('slider', { name: 'Duration dial' })).toBeFocused()
   await launch(page)
-  await expect(page.getByRole('main').getByText('Cue 2 of 3', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
   await expect(page.getByTestId('performance-surface')).toBeVisible()
 })
 

@@ -11,6 +11,7 @@ import { findSample } from './samples'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { LivePage } from './live-theme'
+import { modesForContent } from './content-policy'
 
 export function PerformanceControls() {
   const { id } = useParams()
@@ -23,7 +24,7 @@ export function PerformanceControls() {
 
 function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }) {
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 6 }, () => createLiveMaterial()), [])
+  const materials = useMemo(() => Array.from({ length: 5 }, () => createLiveMaterial()), [])
   const shape = useLiveShape()
   const navigate = useNavigate()
   const live = useLive()
@@ -45,13 +46,21 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
           if (ended) restart()
           else { engine.resume(); navigate(-1) }
         }} />
-        {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} title={state.mode === 'bpm' ? 'Adjust tempo ' : 'Adjust duration '}
+        {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
           subtitle={state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : `${state.presets.time.durationMs / 1000} seconds`}
           onClick={() => adjust(`/scripts/${script.id}/timing`)} />}
-        <ListItem material={materials[2]} shapeProvider={shape} title="Switch sync mode" onClick={() => adjust(`/scripts/${script.id}`)} />
-        <ListItem material={materials[3]} shapeProvider={shape} title="Display settings" onClick={() => navigate('/settings', { replace: true })} />
-        {!ended && <ListItem material={materials[4]} shapeProvider={shape} title="Restart" onClick={restart} />}
-        <ListItem material={materials[5]} shapeProvider={shape} title="End performance" onClick={() => {
+        {modesForContent(script).filter(mode => mode !== state.mode).map(mode =>
+          <ListItem key={mode} material={materials[2]} shapeProvider={shape}
+            title={`Use ${mode === 'bpm' ? 'BPM' : mode === 'time' ? 'Time' : 'Manual'}`}
+            onClick={() => {
+              live.setMode(script.id, mode)
+              adjust(`/scripts/${script.id}`)
+            }} />)}
+        <ListItem material={materials[3]} shapeProvider={shape} title="Select new text" onClick={() => {
+          live.exit()
+          navigate('/', { replace: true })
+        }} />
+        <ListItem material={materials[4]} shapeProvider={shape} title="Exit" onClick={() => {
           live.exit()
           navigate('/', { replace: true })
         }} />

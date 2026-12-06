@@ -1,14 +1,13 @@
 import { usePageHeaderMeasurement } from './page-layout'
 import { LivePage as Page } from './live-theme'
 import { useContext, useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
 import {
   InputTextView, PageTransition, ScrollView,
   TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  BRAND, MAX_BPM, MAX_DURATION_MS, MIN_BPM, MIN_DURATION_MS,
+  MAX_BPM, MAX_DURATION_MS, MIN_BPM, MIN_DURATION_MS,
   parseNumber, parsePositive, parseSyncPresets,
 } from '@oculyr/shared-types'
 import type { Script } from '@oculyr/shared-types'
@@ -17,13 +16,14 @@ import type { TapMode } from '@oculyr/sync'
 import { useLive } from './context'
 import { findSample } from './samples'
 import { MissingPage } from './MissingPage'
-import { decimalInput, timingInput, timingText } from './timing-values'
+import { decimalInput, timingInput } from './timing-values'
 import { AdvancedActions, DialActions, TapActions } from './TimingActions'
 import { TimingDial } from './TimingDial'
 import { TimingOptions } from './TimingOptions'
 import { HelpContext } from './help-context'
-
-const timingAccent = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
+import { TapFeedback, TimingReadout } from './TimingReadout'
+import { TimingScale } from './TimingScale'
+import { useTimingViewport } from './timing-layout'
 
 export function TimingPage() {
   const { id } = useParams()
@@ -46,6 +46,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   const [beats, setBeats] = useState(String(presets.bpm.beatsPerCue))
   const [offset, setOffset] = useState(String(presets[mode].startOffsetMs / 1000))
   const [stage, setStage] = useState<'dial' | 'tap' | 'advanced' | 'options'>(() => search.get('input') === 'tap' ? 'tap' : 'dial')
+  const { viewportRef, viewportHeight } = useTimingViewport()
   const [countdown, setCountdown] = useState(String(mode === 'bpm' ? presets.bpm.countdownBeats : presets.time.countdownMs / 1000))
   const [advancedBackup, setAdvancedBackup] = useState({ value, exact, beats, offset, countdown })
   const [issue, setIssue] = useState<string | null>(null)
@@ -59,11 +60,6 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   const minimum = mode === 'bpm' ? MIN_BPM : MIN_DURATION_MS
   const maximum = mode === 'bpm' ? MAX_BPM : MAX_DURATION_MS
   const readoutTitle = stage === 'tap' ? 'TAP SYNC' : mode === 'bpm' ? 'TEMPO' : 'CUE DURATION'
-  const readoutText = stage === 'tap'
-    ? tap.measuredValue === null ? 'Waiting for taps' : timingText(tap.measuredValue, mode)
-    : timingText(value, mode)
-  const readoutStyle = stage === 'tap' && tap.measuredValue === null ? TextStyle.BODY2
-    : mode === 'bpm' ? TextStyle.NUMERAL1 : TextStyle.NUMERAL2
 
   useEffect(() => {
     if (!active || stage !== 'tap') return
@@ -143,18 +139,23 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
     <Page ref={pageRef} showHeader={false} headerText={stage === 'tap' ? 'Tap sync' : stage === 'advanced' ? 'Timing options' : 'Timing'}
       headerMetadata={script.title} enableSystemBarInset={false}>
       <div className="live-action-shell">
+        <div className="timing-scroll-frame" ref={viewportRef}>
         <ScrollView insetForHeader headerHeight={headerHeight} tabIndex={0} ariaLabel="Timing controls">
-          <div className="live-copy timing-content">
-            <div className="timing-readout" style={timingAccent}>
-              <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
-                {readoutTitle}
-              </TextView>
-              <TextView as="h2" textStyle={readoutStyle}>
-                {readoutText}
-              </TextView>
-            </div>
+          <div className={stage === 'advanced' ? 'live-copy timing-content' : 'live-copy timing-presentation'}
+            data-testid={stage === 'advanced' ? undefined : 'timing-presentation'}
+            style={{ padding: 'var(--uit-spacing-large)', minBlockSize: stage === 'advanced' ? undefined : viewportHeight }}>
+            <TextView as="h1" className="timing-screen-title" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
+              {readoutTitle}
+            </TextView>
+            <div className={stage === 'advanced' ? 'timing-content' : 'timing-focus'}>
+            <TimingReadout mode={mode} value={stage === 'tap' ? tap.measuredValue : value} compact={stage === 'advanced'} />
             {stage === 'dial' && (
               <>
+                <TimingScale mode={mode} value={value} />
+                <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+                  {mode === 'bpm' ? `${MIN_BPM}–${MAX_BPM} BPM`
+                    : `${MIN_DURATION_MS / 1000} sec–${MAX_DURATION_MS / 60_000} min`}
+                </TextView>
                 <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
                 {(value === minimum || value === maximum) && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
                   {value === minimum ? 'Minimum reached' : 'Maximum reached'}
@@ -199,10 +200,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             )}
             {stage === 'tap' && (
               <>
-                <TextView as="p" textStyle={TextStyle.BODY2}>{tap.tapCount} taps · {tap.stability}</TextView>
-                <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                  {tap.intervalsMs.length} of 8 recent intervals
-                </TextView>
+                <TapFeedback count={tap.tapCount} stability={tap.stability} />
                 {tap.boundary && <TextView as="p" textStyle={TextStyle.BODY2}>
                   {tap.boundary === 'above-maximum' ? 'Above' : 'Below'} permitted range. Reset or adjust manually.
                 </TextView>}
@@ -211,8 +209,10 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             {(issue || live.presetIssue) && <div role="status">
               <TextView as="p" textStyle={TextStyle.BODY2}>{issue ?? live.presetIssue}</TextView>
             </div>}
+            </div>
           </div>
         </ScrollView>
+        </div>
         <div className="live-action-dock">
           {stage === 'dial' && <DialActions mode={mode} confirm={review} options={() => setStage('options')} />}
           {stage === 'advanced' && <AdvancedActions done={finishAdvanced} save={() => apply(true)} cancel={() => {

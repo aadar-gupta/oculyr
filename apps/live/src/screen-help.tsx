@@ -41,7 +41,7 @@ export function useScreenHelp() {
     body = 'Set a tempo, or tap four or more times to measure it. Confirm your tempo with the checkmark.'
   } else if (script && path.endsWith('/controls') && live.session?.scriptId === script.id) {
     title = 'Performance controls'
-    body = 'Pause, resume, restart or finish your performance. Your place is kept when you adjust the tempo or cue duration.'
+    body = 'Resume your performance, choose another text or finish. Change synchronization or adjust the active BPM or cue duration without losing your place.'
   } else if (script && path.endsWith('/perform') && live.session?.scriptId === script.id) {
     title = 'Reading controls'
     body = live.session.engine.getSnapshot().mode === 'manual'

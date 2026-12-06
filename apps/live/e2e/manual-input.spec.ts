@@ -3,17 +3,17 @@ import { expect, launch, openTiming, startManual, test } from './fixtures.js'
 test('held directions advance once and modified keys do not navigate cues', async ({ page }) => {
   await startManual(page)
   await page.keyboard.down('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await page.keyboard.down('ArrowRight')
   await page.keyboard.down('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await page.keyboard.up('ArrowRight')
   await page.keyboard.press('Shift+ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 3 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 3 of 5', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
 })
 
 test('up leaves text for branded navigation and header directions do not change a cue', async ({ page }) => {
@@ -25,11 +25,11 @@ test('up leaves text for branded navigation and header directions do not change 
     return header.evaluate(element => element.contains(document.activeElement))
   }).toBe(true)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 1 of 3', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 3', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByRole('main').getByText('Cue 1 of 3', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 3', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 3', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
 })
 
 test('hidden manual text ignores direction input and resumes only on a later explicit action', async ({ page }) => {
@@ -40,7 +40,7 @@ test('hidden manual text ignores direction input and resumes only on a later exp
   })
   await expect(page.getByRole('status')).toHaveText('Paused')
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.evaluate(() => {
     delete (document as unknown as { hidden?: boolean }).hidden
     document.dispatchEvent(new Event('visibilitychange'))
@@ -49,7 +49,7 @@ test('hidden manual text ignores direction input and resumes only on a later exp
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('status')).toHaveText('Paused')
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('main').getByText('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Playing')
 })
 

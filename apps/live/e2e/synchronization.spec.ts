@@ -32,7 +32,7 @@ test('synchronization centers the selected mode and pages without starting playb
   await capture(page, info.outputPath('synchronization-manual.png'))
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/scripts/first-light/perform')
-  await expect(page.getByText('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('speech duration summary uses the retained preset and Back restores the selected page', async ({ page }, info) => {

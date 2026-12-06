@@ -26,7 +26,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [libraryIndex, setLibraryIndex] = useState(0)
   const [modes, setModes] = useState<Record<string, SyncMode>>({})
   const [display, setDisplay] = useState<DisplayPreferences>(() =>
-    parseDisplayPreferences({ ...createDefaultDisplay(), showTiming: true }))
+    parseDisplayPreferences({ ...createDefaultDisplay(), textSize: 'medium', alignment: 'left', showTiming: false }))
+  const [showPlaybackStatus, setShowPlaybackStatus] = useState(false)
   const [initial] = useState(loadLocalPresets)
   const [saved, setSaved] = useState(initial.records)
   const [drafts, setDrafts] = useState<Record<string, SyncPresets>>({})
@@ -162,6 +163,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (script) setModes(previous => ({ ...previous, [id]: modeForContent(script, mode) }))
       },
       display,
+      showPlaybackStatus,
+      setShowPlaybackStatus,
       setDisplay: patch => setDisplay(previous => parseDisplayPreferences({ ...previous, ...patch })),
       begin,
       exit: () => {

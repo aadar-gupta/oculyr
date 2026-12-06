@@ -1,6 +1,6 @@
 import { usePageHeaderMeasurement } from './page-layout'
 import { timingText } from './timing-values'
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
   ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
@@ -32,6 +32,16 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const live = useLive()
   const navigate = useNavigate()
   const reader = useRef<HTMLDivElement>(null)
+  const [readerHeight, setReaderHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const element = reader.current
+    if (!element) return
+    const measure = () => setReaderHeight(element.clientHeight)
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    measure()
+    return () => observer.disconnect()
+  }, [])
   const selectPressed = useRef(false)
   const active = live.activePath === `/scripts/${script.id}/perform`
   useEffect(() => {
@@ -53,12 +63,14 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const state = useSyncExternalStore(subscribe, snapshot)
   const display = live.display
   const ended = state.status === 'ended'
+  const countingIn = state.countdownRemainingMs > 0
   const manual = state.mode === 'manual'
   const status = ended ? 'Finished' : state.status === 'countdown'
     ? `Count in ${state.countdownBeatsRemaining ?? Math.ceil(state.countdownRemainingMs / 1000)}`
     : state.status === 'paused' ? 'Paused' : 'Playing'
-  const currentStyle = display.textSize === 'small' ? TextStyle.HEADING2
-    : display.textSize === 'medium' ? TextStyle.HEADING1 : TextStyle.DISPLAY1
+  const currentStyle = display.textSize === 'small' ? TextStyle.BODY2_EMPHASIZED
+    : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
+  const countdownStyle = display.textSize === 'small' ? TextStyle.NUMERAL2 : TextStyle.NUMERAL1
   const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
   const cueTheme = display.textColour === 'neural-mint' ? mintTheme : undefined
   const timingLabel = manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM`
@@ -104,24 +116,33 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   return (
-    <Page ref={pageRef} showHeader={false} headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
+    <Page ref={pageRef} showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
       <div className="live-action-shell">
         <div className="performance-text-input" onKeyDownCapture={navigateCue} onKeyUpCapture={selectControls}
           onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">
           <ScrollView ref={reader} tabIndex={0} insetForHeader headerHeight={headerHeight}
             ariaLabel="Performance cues"
             aria-description={manual ? 'Left: previous cue. Right: next cue. Up and down move focus or scroll.' : undefined}>
-            <div className="cue-stack" style={{ textAlign: display.alignment }}>
+            <div className="cue-stack" style={{ textAlign: display.alignment, minBlockSize: readerHeight }}>
               <div className="performance-counter">
-                <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{script.title.toLocaleUpperCase()}</TextView>
-                {display.showCueCounter && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                  Cue {Math.min(state.cueIndex + 1, state.cueCount)} of {state.cueCount}
+                {display.showCueCounter && !countingIn && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
+                  aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
+                  {Math.min(state.cueIndex + 1, state.cueCount)} / {state.cueCount}
                 </TextView>}
               </div>
-              <div className="reading-cues">
+              {countingIn ? <div className="performance-countdown">
+                <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
+                  {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
+                </TextView>
+                <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
+                  aria-label={`${Math.ceil(state.countdownRemainingMs / 1000)} seconds remaining`}>
+                  {Math.ceil(state.countdownRemainingMs / 1000)}
+                </TextView>
+                <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
+              </div> : <div className="reading-cues">
                 {display.layout === 'previous-current-next' && state.previousCue && (
                   <div className="cue-block" data-testid="previous-cue">
-                    <TextView as="p" textStyle={TextStyle.BODY2} textColor={TextColor.SECONDARY}>
+                    <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
                       {state.previousCue.text || 'Pause'}
                     </TextView>
                   </div>
@@ -138,7 +159,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                     </TextView>
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           </ScrollView>
         </div>
@@ -152,7 +173,8 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
               {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
                 {timingLabel}
               </TextView>}
-              <div role="status" aria-live="polite">
+              <div role="status" aria-live="polite"
+                className={live.showPlaybackStatus || ended ? undefined : 'performance-status-announcement'}>
                 <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{status}</TextView>
               </div>
             </div>
