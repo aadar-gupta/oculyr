@@ -1,0 +1,35 @@
+{
+  "name": "oculyr",
+  "version": "1.0.0",
+  "description": "Oculyr is a wearable performance platform that brings your words directly into your line of sight. Synchronize lyrics, scripts and speeches to your rhythm using beat-based, time-based or gesture-controlled playback.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev:studio": "npm run dev -w apps/studio",
+    "dev:live": "npm run dev -w apps/live -- --port 5174",
+    "build:studio": "npm run build -w apps/studio",
+    "build:live": "npm run build -w apps/live",
+    "build": "npm run build:studio && npm run build:live"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aadar-gupta/oculyr.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/aadar-gupta/oculyr/issues"
+  },
+  "homepage": "https://github.com/aadar-gupta/oculyr#readme",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "supabase": "^3.5.0",
+    "vitest": "^5.1.2"
+  }
+}
