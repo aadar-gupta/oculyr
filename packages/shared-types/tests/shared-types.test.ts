@@ -134,6 +134,12 @@ describe('cue and document contracts', () => {
     expect(() => parseCues([cue, { ...cue, id: 'different' }])).toThrow()
   })
 
+  it('rejects sparse cue arrays with a validation error, not an internal TypeError', () => {
+    const sparse = Array.from({ length: 2 }, () => cue)
+    delete sparse[0]
+    expect(() => parseCues(sparse)).toThrow(ValidationError)
+  })
+
   it('parses all document fields and strips unknown fields', () => {
     const result = parseScript({ ...document(), secret: 'not-part-of-the-contract' })
     expect(result).not.toHaveProperty('secret')
@@ -153,5 +159,26 @@ describe('cue and document contracts', () => {
     expect(() => parseDisplayPreferences({ ...createDefaultDisplay(), layout: 'unknown' })).toThrow()
     expect(() => parseDisplayPreferences({ ...createDefaultDisplay(), showTiming: null })).toThrow()
     expect(() => parseDisplayPreferences({ ...createDefaultDisplay(), textColour: 'red' })).toThrow()
+  })
+
+  it.each([
+    '2026-02-29T00:00:00Z',
+    '1900-02-29T00:00:00Z',
+    '2026-04-31T00:00:00Z',
+    '2026-12-06T24:00:00Z',
+    '2026-12-06T23:60:00Z',
+    '2026-12-06T23:59:60Z',
+    '2026-12-06T00:00:00+24:00',
+    '2026-12-06T00:00:00+00:60',
+  ])('rejects invalid calendar or clock components in %s', updatedAt => {
+    expect(() => parseScript({ ...document(), updatedAt })).toThrow(ValidationError)
+  })
+
+  it.each([
+    '2024-02-29T23:59:59.123456Z',
+    '2000-02-29T12:00:00+05:30',
+    '2026-12-06T00:00:00-07:00',
+  ])('preserves valid leap dates, fractional seconds and offsets in %s', updatedAt => {
+    expect(parseScript({ ...document(), updatedAt }).updatedAt).toBe(updatedAt)
   })
 })

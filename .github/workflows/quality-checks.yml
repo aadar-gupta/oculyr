@@ -1,0 +1,126 @@
+name: Typecheck, Lint, Unit Tests and Production Builds
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: TypeScript - Shared Packages and Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Build shared declarations and typecheck package and test sources
+        run: npm run typecheck
+
+  lint:
+    name: ESLint - Packages, Tests, Studio and Live
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Lint shared packages, regression tests and both React applications
+        run: npm run lint
+
+  unit_tests:
+    name: Vitest - Unit Tests and Coverage (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js ${{ matrix.node }} and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Run all unit tests and enforce V8 coverage thresholds
+        run: npm run test:coverage
+      - name: Upload JUnit test results and LCOV coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-node-${{ matrix.node }}
+          path: |
+            test-results/
+            coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  production_builds:
+    name: Vite - ${{ matrix.app }} Typecheck and Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [studio, live]
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Build shared packages and typecheck and bundle Oculyr ${{ matrix.app }}
+        run: npm run build:${{ matrix.app }}
+      - name: Upload Oculyr ${{ matrix.app }} production files for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-production-build
+          path: apps/${{ matrix.app }}/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  required_quality_checks:
+    name: Required Quality Checks
+    if: always()
+    needs: [typecheck, lint, unit_tests, production_builds]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every typecheck, lint, test and build job to succeed
+        env:
+          TYPECHECK_RESULT: ${{ needs.typecheck.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          UNIT_TESTS_RESULT: ${{ needs.unit_tests.result }}
+          BUILDS_RESULT: ${{ needs.production_builds.result }}
+        run: |
+          test "$TYPECHECK_RESULT" = "success"
+          test "$LINT_RESULT" = "success"
+          test "$UNIT_TESTS_RESULT" = "success"
+          test "$BUILDS_RESULT" = "success"

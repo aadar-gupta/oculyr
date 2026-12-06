@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoint 0 is committed. Checkpoint 1 implements shared contracts, Sync, and (at the user's follow-up request) the real unit suite and push/PR CI originally scheduled for later. No Studio/Live application source has changed in this checkpoint. The native mobile guide remains future planning only.
+Checkpoints 0 and 1 are committed. Checkpoint 2 expands adversarial regression coverage, fixes demonstrated validation/progress defects, and names/splits push CI checks at the user's request. Neither frontend's application source has changed. The native mobile guide remains future planning only.
 
 ## Architecture and boundaries
 
@@ -216,7 +216,18 @@ Run accumulated real unit tests, strict package/app typechecks, relevant lint, a
 
 ### Push and pull-request CI
 
-`.github/workflows/ci.yml` runs on every branch push, pull request, and manual dispatch. Ubuntu jobs use Node 24 and 26, install with `npm ci`, and execute `npm run ci`. This pipeline runs package and test typechecks, package/app lint, Vitest with V8 coverage, and both frontend production builds. Concurrency cancels superseded runs; job permissions are read-only. JUnit and LCOV reports are retained as workflow artifacts for 14 days.
+`.github/workflows/quality-checks.yml` is named **Typecheck, Lint, Unit Tests and Production Builds**. It runs on every branch push, pull request, and manual dispatch. Independent Ubuntu jobs expose specific results instead of one opaque CI result:
+
+- **TypeScript - Shared Packages and Tests**: Node 24; `npm run typecheck` builds declarations and validates shared packages, tests and Vitest configuration.
+- **ESLint - Packages, Tests, Studio and Live**: Node 24; `npm run lint` checks package/test and both app sources.
+- **Vitest - Unit Tests and Coverage (Node 24/26)**: two matrix jobs run `npm run test:coverage`, enforcing all configured coverage thresholds. They upload JUnit and LCOV reports even when a test fails.
+- **Vite - studio Typecheck and Production Build**: Node 24; `npm run build:studio` compiles shared packages, typechecks Studio and generates its production bundle.
+- **Vite - live Typecheck and Production Build**: Node 24; `npm run build:live` does the equivalent for Live. Each frontend uploads its own production files for review, not deployment.
+- **Required Quality Checks**: waits for every preceding job/matrix and succeeds only when all results are `success`. Failed, cancelled or skipped dependencies cannot turn into a green aggregate result. This is the single check to select for branch protection after the workflow has run.
+
+Each checking/build job uses `actions/checkout@v4` to retrieve source, `actions/setup-node@v4` for the runtime/npm-download cache, and `npm ci` for a locked install. `actions/upload-artifact@v4` retains reports and separate frontend build outputs for 14 days. The aggregate job uses only shell assertions, not repository code or secrets.
+
+Jobs run in parallel; only the aggregate has dependencies. Concurrency cancels superseded runs and workflow token permissions are read-only. Production bundles are built on Node 24; shared unit behaviour is exercised on both Node 24 and 26. Local `npm run ci` executes the equivalent checks serially on the current runtime.
 
 Local commands:
 
@@ -236,6 +247,7 @@ This configures continuous integration, not automatic external deployment. A rem
 - `@oculyr/shared-types` exports readonly domain entities, script/cue/preset/display parsers, branding, limits, default factories and bounded dial helpers. Parsers accept `unknown`, do not coerce strings into numbers, copy/freeze nested values, and strip unrecognized document fields.
 - IDs in the offline/domain contracts are nonblank strings so local samples/drafts work; database/transport UUID validation and ownership enforcement belong to the backend/API milestone. Folder/setlist/device/profile metadata types do not yet have network response parsers.
 - Cues are ordered by unique numeric `position`; gaps are allowed, duplicate IDs/positions are rejected, and blank text is preserved.
+- Sparse cue arrays produce a domain validation error. Document timestamps require actual calendar dates, 00–23 hours, a timezone, and up to nine fractional-second digits; JavaScript date rollover is not accepted.
 - `createBpmTimeline`, `createTimeTimeline`, and `createTimeline` produce immutable timelines. Overrides apply only to their own mode. `cueIndexAt` returns the next cue at an exact boundary and the cue count at terminal completion.
 - The 600-second cap applies to time-mode duration values, not an arbitrary cap on BPM beat counts. Computed BPM durations and total timelines must remain finite, positive and representable.
 - `PlaybackEngine` accepts cues, optional mode/presets and an optional `Clock` function. `getSnapshot()` is a stable cached read; `subscribe()` returns an unsubscribe function. Listeners are synchronous and should not throw or issue reentrant commands.
@@ -245,6 +257,7 @@ This configures continuous integration, not automatic external deployment. A rem
 - In manual mode, elapsed time never advances a cue. `select` starts/resumes from idle/paused, pauses countdown, advances a playing manual session, or pauses automatic playback. A completed session requires explicit restart/navigation.
 - `switchMode` and active-mode `setPreset` keep the current cue but reset progress/cancel countdown during a session. While idle they apply the selected preset's configured start/countdown instead. Ended state stays ended. Inactive preset updates do not disturb active playback.
 - Manual snapshots have null timed position/duration/cue-progress; cue-count progress is separate from automatic elapsed-time progress. Empty scripts expose index -1 and null cues; starting ends immediately.
+- Completed automatic sessions report exactly 1 for both total and final-cue progress, independent of fractional timeline rounding.
 - `TapMeasurement` supports an injected clock or explicit monotonic timestamps. `tap` reports acceptance/rejection and inactivity resets; `reset` clears history; `confirm` returns validated BPM or milliseconds only after four accepted taps and an in-range result.
 - Tap intervals below 80 ms are rejected as duplicates; non-monotonic/non-finite timestamps are rejected without changing the accepted baseline. Other short/long measurements remain visibly out of range instead of being silently clamped. Resets happen on the first tap after 65 seconds (BPM) or 630 seconds (time).
 - Stability uses the population standard deviation divided by mean interval; at most 10% variation is labeled stable once four taps exist. Unstable in-range measurements can still be confirmed deliberately. The interval window holds at most eight values.
@@ -278,3 +291,17 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 - Push/PR CI is configured for Ubuntu Node 24/26 but has not yet executed remotely. No external deployment, commit, or push was performed.
 - Studio/Live source, backend, authentication, pairing, Playwright, official simulator and physical-hardware testing remain untouched/not implemented in this checkpoint.
 - Next: user reviews and commits checkpoint 1. Checkpoint 2 is a separate regression review checkpoint; do not begin Live without explicit continuation.
+
+### Checkpoint 2 — Adversarial regressions and explicit quality checks
+
+- Added 31 tests (111 total across five suites), including all-BPM terminal progress, fractional countdown boundaries, nonzero clock origins, long time cues, timeline lookup versus a linear oracle, cumulative overflow, invalid-command atomicity, inactive preset isolation, immutable snapshots, gapped cue ordering, exact tap duplicate/reset thresholds, and valid/invalid calendar dates.
+- Ran the new suite before repairs: six failures demonstrated three defect classes. Fixed terminal cue progress slightly below 100%, sparse-array internal errors, and normalization of invalid calendar dates/24-hour rollover.
+- `npm run ci`: passed locally on macOS / Node 26.14.0. All 111 tests, strict package/test checks, lint and both production builds passed.
+- Coverage: 99.46% statements, 98.84% branches, 100% functions, 100% lines; thresholds remain unchanged.
+- Renamed `.github/workflows/ci.yml` to `.github/workflows/quality-checks.yml` and named the workflow **Typecheck, Lint, Unit Tests and Production Builds**.
+- Split checks into explicit parallel TypeScript, ESLint, Node 24/26 Vitest, and separate Studio/Live production-build jobs, plus a fail-closed **Required Quality Checks** aggregate. Test reports and separate app bundles are uploaded as review artifacts, not deployed.
+- Parsed workflow YAML, checked trigger/matrix/dependency structure, and executed the aggregate shell assertions against all 256 combinations of success/failure/cancelled/skipped dependency results. All scenarios behaved as required.
+- The previous checkpoint's GitHub run was in progress when first inspected; no final remote conclusion was verified. The new workflow configuration has not been pushed or run remotely. Branch-protection settings were not changed.
+- No frontend source or unrelated assets were modified; no commit, push, deployment or hardware/simulator test was performed.
+- Suggested commit: `test(sync): harden timing regressions and split CI quality checks`.
+- Next: user reviews and commits checkpoint 2, then explicitly continues to checkpoint 3 (Live local prototype).

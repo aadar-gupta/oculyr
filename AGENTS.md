@@ -61,7 +61,7 @@
 - After every checkpoint run accumulated unit tests, relevant lint/typechecks, and both production builds. Fix regressions before marking work complete.
 - Baseline commands: `npm run build` and `npm run lint --workspaces --if-present`.
 - `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, and both production builds. `npm test` runs Vitest; `npm run test:watch` is available for local development.
-- All automated suites must run on every GitHub push and pull request. Extend `.github/workflows/ci.yml` as browser/backend suites arrive; do not hide missing or failing suites behind optional commands, skipped tests, or placeholders.
+- All automated suites must run on every GitHub push and pull request. Extend `.github/workflows/quality-checks.yml` as browser/backend suites arrive; do not hide missing or failing suites behind optional commands, skipped tests, or placeholders.
 - CI currently covers shared packages and frontend build/lint only. Do not describe unimplemented auth, pairing, browser, simulator, or hardware tests as passing.
 - Minimum shared-package coverage is 90% statements/lines/functions and 85% branches. Improve tests rather than lowering thresholds to make CI pass.
 - Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.

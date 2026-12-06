@@ -132,7 +132,7 @@ export function parseCue(value: unknown): Cue {
 /** Position, not incoming array order, defines the script's cue ordering. */
 export function parseCues(value: unknown): readonly Cue[] {
   if (!Array.isArray(value)) throw new ValidationError('cues', 'expected an array')
-  const cues = value.map(parseCue).sort((a, b) => a.position - b.position)
+  const cues = Array.from(value, parseCue).sort((a, b) => a.position - b.position)
   const ids = new Set<string>()
   const positions = new Set<number>()
   for (const cue of cues) {
@@ -167,8 +167,16 @@ export function createDefaultDisplay(): DisplayPreferences {
 
 function timestamp(value: unknown, field: string): string {
   const result = parseString(value, field)
-  if (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(result) || !Number.isFinite(Date.parse(result))) {
-    throw new ValidationError(field, 'expected an ISO timestamp with timezone')
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(result)
+  if (!match) throw new ValidationError(field, 'expected an ISO timestamp with timezone')
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0
+  // Date.parse alone normalizes invalid dates such as February 30 to March.
+  if (day < 1 || day > daysInMonth || !Number.isFinite(Date.parse(result))) {
+    throw new ValidationError(field, 'expected a valid calendar date')
   }
   return result
 }

@@ -303,7 +303,9 @@ export class PlaybackEngine {
     const index = this.#currentIndex()
     const entry = timeline.mode === 'manual' ? undefined : timeline.entries[index]
     const cueProgress = entry
-      ? Math.min(1, Math.max(0, (this.#positionMs - entry.startMs) / entry.durationMs)) : null
+      ? this.#status === 'ended' ? 1
+        : Math.min(1, Math.max(0, (this.#positionMs - entry.startMs) / entry.durationMs))
+      : null
     const progress = this.#status === 'ended' ? 1
       : timeline.mode === 'manual'
         ? Math.max(0, index) / Math.max(1, this.#cues.length)
