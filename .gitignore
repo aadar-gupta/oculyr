@@ -1,2 +1,7 @@
 .env.local
 node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/

@@ -16,6 +16,10 @@ At inspection, both frontend workspaces are Vite React/TypeScript starters. Stud
 
 Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit exports, and ESM-compatible consumption. The two apps remain independently buildable from the repository root.
 
+### Current progress
+
+Checkpoint 0 is committed. Checkpoint 1 implements shared contracts, Sync, and (at the user's follow-up request) the real unit suite and push/PR CI originally scheduled for later. No Studio/Live application source has changed in this checkpoint. The native mobile guide remains future planning only.
+
 ## Architecture and boundaries
 
 - `apps/studio`: responsive dashboard, routes, themes, editor, library, auth, device management.
@@ -96,13 +100,13 @@ Suggested commit: `docs: establish Oculyr engineering rules and implementation r
 
 Implement `@oculyr/shared-types` and `@oculyr/sync` with runtime validation, reusable limits/branding, selector ordering, mode presets, timeline generation, playback state machine, injected clock, and tap measurement. Define immutable snapshots and subscriptions without UI/network dependencies.
 
-Acceptance: strict package typechecks and both app builds pass; malformed numeric inputs are rejected; fractional beats/decimal durations are preserved; independent presets, overrides, countdown/offset, seek, delayed rendering, mode switches, and terminal states have explicit contracts. Real automated regression coverage follows in checkpoint 2, so do not claim full behavioural verification yet.
+Acceptance: strict package/test typechecks and both app builds pass; malformed numeric inputs are rejected; fractional beats/decimal durations are preserved; independent presets, overrides, countdown/offset, seek, delayed rendering, mode switches, and terminal states have explicit contracts. Per the user's follow-up, include real regression tests and push/PR CI now rather than waiting for later milestones.
 
 Suggested commit: `feat(sync): add shared contracts and deterministic playback engine`
 
 ### 2 — Playback engine regression suite
 
-Wire root Vitest commands and deterministic fake-clock tests. Cover boundaries, selector ordering, decimal durations, tap mean/window/stability/resets, invalid taps, per-cue overrides, exact boundary progression, drift, pause/resume, seeks, mode switching, empty/end cases, countdown and offsets.
+The initial suite and runnable root commands have been brought forward into checkpoint 1. This checkpoint reviews coverage and adds any missing adversarial cases before Live implementation. Cover boundaries, selector ordering, decimal durations, tap mean/window/stability/resets, invalid taps, per-cue overrides, exact boundary progression, drift, pause/resume, seeks, mode switching, empty/end cases, countdown and offsets.
 
 Acceptance: `npm test` executes real tests and fails for regressions; package typechecks, app lint, and both production builds pass.
 
@@ -176,7 +180,7 @@ Suggested commit: `feat(live): connect paired devices and preload performance sc
 
 ### 11 — Production build and deployment preparation
 
-Repository configuration: environment examples without secrets, comprehensive ignore rules, GitHub Actions, security headers, SPA routing, and Cloudflare Pages instructions. Root build commands: Studio `npm run build:studio` → `apps/studio/dist`; Live `npm run build:live` → `apps/live/dist`. Proposed domains `app.oculyr.com` and `live.oculyr.com` are unregistered placeholders until confirmed.
+Repository configuration: environment examples without secrets, comprehensive ignore rules, extensions to the existing GitHub Actions pipeline, security headers, SPA routing, and Cloudflare Pages instructions. Root build commands: Studio `npm run build:studio` → `apps/studio/dist`; Live `npm run build:live` → `apps/live/dist`. Proposed domains `app.oculyr.com` and `live.oculyr.com` are unregistered placeholders until confirmed.
 
 Acceptance: CI uses the root lockfile and runs accumulated checks; both root-triggered builds and direct route loads work; CORS/CSP/callback URLs are documented; security headers allow required toolkit/runtime behaviour. Do separate Studio and Live frontend configuration sub-checkpoints if app files need changes. No Pages projects, domains or external deployments are created.
 
@@ -208,7 +212,43 @@ Suggested commit: `docs: complete deployment security and hardware validation gu
 
 ## Validation policy
 
-Run accumulated real unit tests, strict package/app typechecks, relevant lint, and both production builds after each checkpoint. Initially app builds include TypeScript checks. Introduce dedicated package/typecheck scripts as packages appear. Baseline `npm test` deliberately fails with an npm placeholder and is not a usable suite yet.
+Run accumulated real unit tests, strict package/app typechecks, relevant lint, and both production builds after each checkpoint. App builds include TypeScript checks. The old root placeholder has been replaced with real Vitest commands.
+
+### Push and pull-request CI
+
+`.github/workflows/ci.yml` runs on every branch push, pull request, and manual dispatch. Ubuntu jobs use Node 24 and 26, install with `npm ci`, and execute `npm run ci`. This pipeline runs package and test typechecks, package/app lint, Vitest with V8 coverage, and both frontend production builds. Concurrency cancels superseded runs; job permissions are read-only. JUnit and LCOV reports are retained as workflow artifacts for 14 days.
+
+Local commands:
+
+- `npm test`: all current Vitest suites, no watch mode.
+- `npm run test:watch`: watch shared application/package unit-test sources.
+- `npm run test:coverage`: test and enforce 90% statements/functions/lines and 85% branches.
+- `npm run typecheck`: shared package and test/config typechecks; app TypeScript checks also run in production builds.
+- `npm run lint`: package and both frontend linters.
+- `npm run ci`: the same checks and builds used by the workflow.
+
+Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Browser, backend authorization, simulator and native tests are not implemented yet; add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
+
+This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
+
+## Sync package API and decisions
+
+- `@oculyr/shared-types` exports readonly domain entities, script/cue/preset/display parsers, branding, limits, default factories and bounded dial helpers. Parsers accept `unknown`, do not coerce strings into numbers, copy/freeze nested values, and strip unrecognized document fields.
+- IDs in the offline/domain contracts are nonblank strings so local samples/drafts work; database/transport UUID validation and ownership enforcement belong to the backend/API milestone. Folder/setlist/device/profile metadata types do not yet have network response parsers.
+- Cues are ordered by unique numeric `position`; gaps are allowed, duplicate IDs/positions are rejected, and blank text is preserved.
+- `createBpmTimeline`, `createTimeTimeline`, and `createTimeline` produce immutable timelines. Overrides apply only to their own mode. `cueIndexAt` returns the next cue at an exact boundary and the cue count at terminal completion.
+- The 600-second cap applies to time-mode duration values, not an arbitrary cap on BPM beat counts. Computed BPM durations and total timelines must remain finite, positive and representable.
+- `PlaybackEngine` accepts cues, optional mode/presets and an optional `Clock` function. `getSnapshot()` is a stable cached read; `subscribe()` returns an unsubscribe function. Listeners are synchronous and should not throw or issue reentrant commands.
+- The host calls `tick()` while active. All commands reconcile the injected clock before acting; there are no engine timers, network requests, DOM access or React dependencies.
+- `start` begins/resumes, `pause`/`resume` preserve position and countdown, `restart` reapplies the selected preset's start/countdown, and `stop` returns to idle at that configured start.
+- `next`, `previous`, `seekCue`, and timed `seekPosition` reset the target cue's progress and cancel countdown. Seeking after completion leaves playback paused; previous from completion selects the final cue for replay. Selecting past the final cue ends.
+- In manual mode, elapsed time never advances a cue. `select` starts/resumes from idle/paused, pauses countdown, advances a playing manual session, or pauses automatic playback. A completed session requires explicit restart/navigation.
+- `switchMode` and active-mode `setPreset` keep the current cue but reset progress/cancel countdown during a session. While idle they apply the selected preset's configured start/countdown instead. Ended state stays ended. Inactive preset updates do not disturb active playback.
+- Manual snapshots have null timed position/duration/cue-progress; cue-count progress is separate from automatic elapsed-time progress. Empty scripts expose index -1 and null cues; starting ends immediately.
+- `TapMeasurement` supports an injected clock or explicit monotonic timestamps. `tap` reports acceptance/rejection and inactivity resets; `reset` clears history; `confirm` returns validated BPM or milliseconds only after four accepted taps and an in-range result.
+- Tap intervals below 80 ms are rejected as duplicates; non-monotonic/non-finite timestamps are rejected without changing the accepted baseline. Other short/long measurements remain visibly out of range instead of being silently clamped. Resets happen on the first tap after 65 seconds (BPM) or 630 seconds (time).
+- Stability uses the population standard deviation divided by mean interval; at most 10% variation is labeled stable once four taps exist. Unstable in-range measurements can still be confirmed deliberately. The interval window holds at most eight values.
+- Known limitations: this is local clock synchronization only; lifecycle suspension policy belongs to the app adapter; durable presets require persistence adapters; input deduplication depends on one host activation path, not a gesture SDK or engine debounce.
 
 For Live, apply current official toolkit validation and keyboard/browser quality gates; adapt invocation to the root workspace lockfile without patching dependencies or validators. Browser infrastructure, local Supabase/Docker, and the simulator extension may require explicit local setup; record failures honestly.
 
@@ -225,3 +265,16 @@ No physical-hardware, load/security-audit, production-deployment, or performance
 - Supabase integration, Playwright, official simulator, physical hardware: not run.
 - Changes: engineering rules, detailed milestone plan, optional mobile expansion guide; no app implementation changes.
 - Next: user commits checkpoint 0 and explicitly continues to checkpoint 1.
+
+### Checkpoint 1 — Shared packages, regression tests, and push CI
+
+- Added `@oculyr/shared-types` and `@oculyr/sync`, strict ESM/declaration builds, explicit root tooling, package lint, generated-output exclusions, and a root workspace lockfile update.
+- Added 80 real Vitest tests in four suites, including all integer BPM countdown checks, 1,000 delayed-frame clock assertions and 6,000 seeded command-transition invariant checks.
+- The wider countdown sweep found a floating-point extra-beat display at 43 BPM; corrected it and added the regression sweep to the committed suite.
+- `npm run ci`: passed locally on macOS / Node 26.14.0. Package/test typechecks, all linters, all 80 tests, coverage thresholds, and both production builds passed.
+- Coverage: 99.45% statements, 98.38% branches, 100% functions, 100% lines. These figures cover current shared-package runtime source, not the unimplemented product.
+- Built public-package Node import smoke checks also passed for selectors, validation, overrides, playback, countdown, mode switching, subscriptions and tap bounds.
+- `npm install`: 0 reported vulnerabilities; npm warned about unapproved optional `fsevents` install scripts. No install-script approval was granted.
+- Push/PR CI is configured for Ubuntu Node 24/26 but has not yet executed remotely. No external deployment, commit, or push was performed.
+- Studio/Live source, backend, authentication, pairing, Playwright, official simulator and physical-hardware testing remain untouched/not implemented in this checkpoint.
+- Next: user reviews and commits checkpoint 1. Checkpoint 2 is a separate regression review checkpoint; do not begin Live without explicit continuation.

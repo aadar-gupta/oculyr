@@ -4,11 +4,20 @@
   "description": "Oculyr is a wearable performance platform that brings your words directly into your line of sight. Synchronize lyrics, scripts and speeches to your rhythm using beat-based, time-based or gesture-controlled playback.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "typecheck:tests": "npm run build:packages && tsc -p tsconfig.tests.json",
+    "typecheck": "npm run typecheck:packages && npm run typecheck:tests",
+    "lint": "npm run lint:packages && npm run lint --workspaces --if-present",
+    "ci": "npm run typecheck && npm run lint && npm run test:coverage && npm run build",
     "dev:studio": "npm run dev -w apps/studio",
     "dev:live": "npm run dev -w apps/live -- --port 5174",
-    "build:studio": "npm run build -w apps/studio",
-    "build:live": "npm run build -w apps/live",
+    "build:packages": "npm run build -w @oculyr/shared-types && npm run build -w @oculyr/sync",
+    "typecheck:packages": "npm run build -w @oculyr/shared-types && npm run typecheck -w @oculyr/shared-types && npm run typecheck -w @oculyr/sync",
+    "lint:packages": "eslint packages",
+    "build:studio": "npm run build:packages && npm run build -w apps/studio",
+    "build:live": "npm run build:packages && npm run build -w apps/live",
     "build": "npm run build:studio && npm run build:live"
   },
   "repository": {
@@ -29,7 +38,13 @@
     "packages/*"
   ],
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "^10.15.0",
     "supabase": "^3.5.0",
-    "vitest": "^5.1.2"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "5.1.2"
   }
 }
