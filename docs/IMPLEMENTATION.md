@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0–5 and Live content refinement 5a are committed/pushed (`6a3dd64` and `af5e01a`). Studio alignment 5b is implemented locally and awaiting the user's commit: Song (music note: BPM/Manual) and Speech (speech bubble: Manual/Time), type-appropriate cue overrides, compatible mode normalization and safe preview. Validation passes 185 unit tests, 66 Live browser checks and 34 Studio browser checks. Live source remains unchanged in 5b. Cloud authentication, pairing/persistence, battery optimization and native mobile apps remain deferred; Timed Text belongs to post-deployment v2.
+Checkpoints 0–5, Live content refinement 5a and Studio alignment 5b are committed; Studio alignment was pushed as `18b23b9`. Studio cleanup 5c opens directly to the library and defers dashboard/setlist UI. Database checkpoint 6 is implemented locally and awaits review/commit: schema, RLS/grants, atomic versioned writes, private pairing storage and required database CI. Final CI passes 185 unit tests, 66 Live and 36 Studio browser checks, five database-wrapper safety tests, 237 pgTAP assertions and two concurrent-save races. The hosted project is linked but has not received migrations. Authentication UI/cloud adapters and working pairing remain later checkpoints; Timed Text remains post-deployment v2.
 
 ## Architecture and boundaries
 
@@ -242,6 +242,33 @@ Define validated start/end timestamps, gaps/overlaps, offsets, seeking, pause/re
 
 This is roadmap-only. No Timed Text option, timer icon, SRT parser, timestamp editor or timestamp-playback mode is implemented in the MVP.
 
+## Local database contract and commands
+
+Checkpoint 6 uses Supabase CLI 3.5.0, pinned in the root package/lockfile, and PostgreSQL 17. The authoritative sources are `supabase/config.json`, ordered SQL migrations and `supabase/tests/database/`. UUID database identities are distinct from local sample IDs; a future explicit import/transport adapter must map them. No frontend has been connected to the database by this checkpoint.
+
+Public tables are owner-private profiles, preferences, folders, scripts, script lines, setlists/items and device metadata. The non-exposed `private` schema holds pairing requests and 32-byte credential/proof/code digests. It has no anonymous/authenticated client access. These are schema foundations, not functioning pairing/exchange/rate-limit endpoints.
+
+Scripts store typed scalar columns for every independent mode preset and display preference. Song permits BPM/Manual; Speech permits Manual/Time. Numeric constraints reject non-finite values, underflow and out-of-range timing, while retaining fractional beats and decimal durations. Metadata timestamps/version increments are database-owned. Auth triggers create profiles/preferences safely and migrations backfill existing Auth users.
+
+Application persistence goes through five authenticated RPCs with empty search paths and restricted execution: `save_script`, `save_setlist`, `delete_script`, `delete_setlist`, and `revoke_device`. Save calls take a caller-generated UUID, nullable expected version (`null` creates), and bounded payloads. Script patches use explicitly permitted SQL column names, not a transport-domain object; cue/item arrays are complete ordered replacements with stable UUIDs and contiguous zero-based positions. First committed saves return version 1; updates require the locked current version and return the incremented value. Stale versions raise SQLSTATE `40001`; unauthorized/unavailable records raise `42501`. Clients cannot submit owner IDs, identity changes or server metadata. Maximum collections are 5,000 rows with a 2 MB save payload; individual cue text is limited to 20,000 characters. Transaction failures roll back metadata, ordering, content and versions together.
+
+Composite ownership foreign keys protect indirect references. Folder deletion unfiles scripts. Script deletion removes cues/references, compacts surviving setlist positions and invalidates affected setlist versions. Setlist deletion preserves scripts. Auth deletion cascades owned data. Device issuance and server-owned status remain protected; revocation is idempotent but does not erase already downloaded offline content.
+
+Local commands from the repository root:
+- `npm run db:start`: start the isolated test stack after checking project identity/network configuration.
+- `npm run db:reset`: destructively recreate only the isolated local test database from migrations; do not store important writing in this test database.
+- `npm run db:lint`: inspect public/private SQL functions; warnings/errors fail the check.
+- `npm run test:db`: wrapper safety regressions, local startup/reset/lint, rollback-isolated pgTAP and two-connection compare-and-swap races.
+- `npm run db:stop`: stop only this local Supabase project while preserving its volumes.
+
+The wrapper copies reviewed sources into ignored `test-results/database-local/supabase/`. It never copies root link metadata or private environment files; this prevents a hosted project's cached PostgREST version from controlling local images. Local project `oculyr-local`, API/database ports 55321/55322 and Docker network `oculyr-local-loopback` are fixed. Remote URLs, target overrides and extra flags are refused. Startup credentials are suppressed; other CLI output is redacted.
+
+Docker Desktop may report all-interface VM mappings even when its macOS forwarder listens only on localhost. On macOS the wrapper requires explicit loopback-only `lsof` listeners, successful loopback connections and failed probes to every enumerated non-loopback interface address. Other platforms require loopback Docker mappings plus the reachability probes. Unsafe or unverifiable startup stops this test stack rather than skipping tests.
+
+During validation, Docker Desktop was explicitly configured with its `local-only-port-binding` policy (not merely localhost defaults), then restarted. Actual host listeners and all 21 non-loopback interface addresses were verified before and after reset. This checks the current host; no second-device LAN test is claimed. The preference is machine-local and not part of repository configuration. Source: [Docker settings reference](https://docs.docker.com/desktop/enterprise/hardened-desktop/settings-management/settings-reference/).
+
+Supabase CLI login/link was performed only after the user's explicit request. Link metadata stays ignored under `supabase/.temp/`; no hosted reset, SQL write or migration push occurred. Applying the migrations to the hosted project still requires separate explicit approval.
+
 ## Validation policy
 
 Run accumulated real unit tests, strict package/app typechecks, relevant lint, and both production builds after each checkpoint. App builds include TypeScript checks. The old root placeholder has been replaced with real Vitest commands.
@@ -257,6 +284,7 @@ Run accumulated real unit tests, strict package/app typechecks, relevant lint, a
 - **Vite - live Typecheck and Production Build**: Node 24; `npm run build:live` does the equivalent for Live. Each frontend uploads its own production files for review, not deployment.
 - **Playwright - Live Focus, Playback and Accessibility**: Node 24; installs patched Chromium, runs Meta's unmodified structure checker from a commit-pinned official checkout, builds Live and executes production-browser scenarios at 600 × 600 and 1000 × 800. Uploads HTML/JUnit reports, failure traces and screenshots.
 - **Playwright - Studio Editing, Persistence and Accessibility**: Node 24; installs Chromium, builds Studio and runs production-browser checks at 1440 × 1000 and mobile 390 × 844. Covers classification, editing, timing, collections, autosave/recovery, preview, keyboard use, themes and axe accessibility; uploads reports and screenshots.
+- **Supabase - Migrations, RLS and Concurrent Saves**: Node 24 and Docker; runs `npm run test:db` against isolated local services, then stops that project's containers. This is a required dependency of the fail-closed aggregate.
 - **Required Quality Checks**: waits for every preceding job/matrix and succeeds only when all results are `success`. Failed, cancelled or skipped dependencies cannot turn into a green aggregate result. This is the single check to select for branch protection after the workflow has run.
 
 Each checking/build job uses `actions/checkout@v4` to retrieve source, `actions/setup-node@v4` for the runtime/npm-download cache, and `npm ci` for a locked install. `actions/upload-artifact@v4` retains reports and separate frontend build outputs for 14 days. The aggregate job uses only shell assertions, not repository code or secrets.
@@ -272,11 +300,11 @@ Local commands:
 - `npm run lint`: package and both frontend linters.
 - `npm run test:browser:live`: builds shared packages and Live, then runs the production Playwright suite.
 - `npm run test:browser:studio`: builds shared packages and Studio, then runs its production Playwright suite.
-- `npm run ci`: all current automated tests and builds used by the workflow, including both frontend browser suites. The official structure checker is a separate CI step.
+- `npm run ci`: all current automated tests and builds used by the workflow, including both frontend browser suites and the required local database suite. Docker must be running; the official structure checker is a separate CI step.
 
 Playwright defaults to four workers locally and two when `CI` is set. Override either with a positive integer in `PLAYWRIGHT_WORKERS`, for example `PLAYWRIGHT_WORKERS=6 npm run test:browser:live`. Invalid, fractional, zero, negative or unsafe-integer overrides fail before testing. CLI-native `--workers` remains available. Vitest's automatic worker selection is unchanged.
 
-Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes have browser coverage; backend authorization and native suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
+Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes have browser coverage and the database has role/ownership/transaction security coverage. Auth UI, connected pairing/device API and native integration suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
 
 This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
 
@@ -489,4 +517,20 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - No Live/shared-package source, dependencies, secrets or reference repositories changed. No commit, push, deployment, hardware/simulator testing or persistent preview-server start was performed. Remote CI for these changes remains unverified until the user commits/pushes.
 - Limitations remain browser-local storage and no authentication, cloud synchronization or device pairing. Timed Text/SRT/timestamp playback remains roadmap-only after deployment.
 - Suggested commit: `feat(studio): align song and speech playback options`.
-- Next: user reviews and commits Studio; only after explicit continuation, begin checkpoint 6 (local Supabase schema and security).
+- Next: user committed/pushed Studio as `18b23b9` and approved execution of database checkpoint 6.
+
+### Checkpoint 6 — Local schema, RLS and atomic persistence
+
+- Added isolated Supabase configuration, two migrations, eight public tables and private pairing/credential tables. Added owner-consistent foreign keys, ordering uniqueness, finite/bounded typed timing, Song/Speech mode constraints, protected metadata and safe Auth profile/preferences bootstrap.
+- Added five narrow authenticated RPCs for atomic script/setlist save/delete and device revocation. Saves derive ownership, lock/check versions, bound/validate native JSON types, preserve independent settings and roll back on failure. Script deletion also compacts setlist order and increments affected list versions.
+- Reviewed explicit grants, RLS and security-definer functions/search paths. Ordinary clients cannot directly mutate script/cue/setlist collections, issue devices, forge server status, transfer ownership or read pairing/credential digests.
+- Added three rollback-isolated pgTAP suites with 237 assertions and two deterministic concurrent-write regressions. Covered anonymous/cross-owner denial, forged references, payload/type/numeric boundaries, stale saves/deletes, stable ordering/overrides, rollback, cascades, revocation and signup metadata.
+- Added five Node safety checks and credential-redacting local-only wrappers. Hosted cache isolation fixed an unavailable PostgREST image selection after linking. Added actual host-level network checks because Docker Desktop's VM mapping was not a reliable indicator of localhost exposure.
+- On explicit user request, configured Docker Desktop to localhost-only binding, restarted it, and stopped/deleted the three `phase_3` containers. Their images and volumes were preserved. No other containers were deleted.
+- Final `npm run ci` passed with the hardened runtime: typechecks, lint, 185 Vitest tests, unchanged shared coverage thresholds, both builds, 66 Live and 36 Studio browser checks, five wrapper checks, clean local migration/reset, SQL lint, 237 pgTAP assertions and both concurrency races. Local API/DB were reachable on loopback and refused connections through all 21 non-loopback host interface addresses before/after reset.
+- `npm audit`: zero vulnerabilities. `git diff --check`: passed. Existing Live bundle-size warning and Supabase 3.5.0's explicit-local-flag deprecation notices remain visible. Remote GitHub database CI has not yet been verified.
+- No frontend changes were authored by this backend checkpoint. Concurrent user-directed Studio cleanup was left untouched/separate and is included in the current passing browser baseline. No secrets/private environment files were printed or added to source.
+- The hosted project is linked at the user's request but no migrations or data writes were applied there. Authentication UI, cloud repository adapters, actual pairing/exchange endpoints, rate limiting and device transport remain unimplemented.
+- Test Supabase containers were stopped after validation; local volumes and the dedicated network remain for future tests. No code commit, push, paid resource or deployment was performed.
+- Suggested commit: `feat(db): add ownership schema RLS and atomic persistence`.
+- Next: user reviews/commits database checkpoint 6, then explicitly continues to Studio authentication/cloud persistence. Hosted migration application is a separate approval.

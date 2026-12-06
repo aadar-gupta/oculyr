@@ -1,0 +1,111 @@
+import { spawn } from 'node:child_process'
+import { cp, mkdir, readFile, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { verifyHostPort } from './database-network.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const localRoot = fileURLToPath(new URL('../test-results/database-local/', import.meta.url))
+const config = JSON.parse(await readFile(new URL('../supabase/config.json', import.meta.url), 'utf8'))
+if (config.project_id !== 'oculyr-local' || config.db.port !== 55322 || config.api.port !== 55321) {
+  throw new Error('Refusing database operations: local project identity/ports changed.')
+}
+// No caller-provided URL, flags, remote tokens or private environment files are consumed.
+const action = process.argv[2]
+if (process.argv.length !== 3 || !['start', 'stop', 'reset', 'test', 'lint', 'check'].includes(action)) {
+  throw new Error('Expected exactly one local action: start, stop, reset, test, lint or check.')
+}
+const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'CI']
+  .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]))
+env.NO_COLOR = '1'
+const network = 'oculyr-local-loopback'
+
+async function docker(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('docker', args, { env, stdio: ['ignore','pipe','pipe'] })
+    let output = ''
+    child.stdout.on('data', chunk => { output += chunk })
+    child.stderr.on('data', () => {})
+    child.on('error', reject)
+    child.on('close', code => resolve({ code, output }))
+  })
+}
+async function ensureNetwork() {
+  const result = await docker(['network','inspect',network,'--format','{{json .Options}}'])
+  if (result.code === 0) {
+    if (JSON.parse(result.output)['com.docker.network.bridge.host_binding_ipv4'] !== '127.0.0.1') {
+      throw new Error('Refusing a local network without loopback-only port binding.')
+    }
+  } else {
+    const created = await docker(['network','create','--driver','bridge','--opt',
+      'com.docker.network.bridge.host_binding_ipv4=127.0.0.1',network])
+    if (created.code !== 0) throw new Error('Could not create isolated loopback Docker network.')
+  }
+}
+async function verifyBindings() {
+  try {
+    for (const name of ['supabase_db_oculyr-local','supabase_kong_oculyr-local']) {
+      const result = await docker(['inspect',name,'--format','{{json .NetworkSettings.Ports}}'])
+      if (result.code !== 0) throw new Error('Local test database/API containers are unavailable.')
+      const ports = Object.values(JSON.parse(result.output)).flat().filter(Boolean)
+      if (!ports.length) throw new Error('Local test ports are not published.')
+      for (const port of new Set(ports.map(binding => Number(binding.HostPort)))) {
+        await verifyHostPort(port, ports.filter(binding => Number(binding.HostPort) === port), env)
+      }
+    }
+  } catch (error) {
+    await cli(['stop', '--project-id', 'oculyr-local'], true)
+    throw error
+  }
+}
+
+function redact(text) {
+  return text.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[redacted database URL]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted token]')
+    .replace(/^.*(?:password|secret|token|api.key|publishable|service.role|sb_secret|sb_publishable).*$/gim, '[redacted credential line]')
+}
+
+async function cli(args, quiet = false) {
+  args = [...args, '--workdir', localRoot]
+  if (args[0] !== 'stop') args = [...args, '--network-id', network]
+  const binary = fileURLToPath(new URL('../node_modules/.bin/supabase', import.meta.url))
+  console.log(`Local database: ${args.join(' ')}`)
+  const heartbeat = setInterval(() => console.log('Local database command still running…'), 15_000)
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(binary, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
+      let output = ''
+      child.stdout.on('data', chunk => { output += chunk; if (output.length > 4_000_000) output = output.slice(-2_000_000) })
+      child.stderr.on('data', chunk => { output += chunk; if (output.length > 4_000_000) output = output.slice(-2_000_000) })
+      child.on('error', reject)
+      child.on('close', code => {
+        // Startup prints credentials even on success. Never relay or persist its output.
+        if (!quiet || code !== 0) console.log(redact(output))
+        if (code === 0) resolve()
+        else reject(new Error(`Local database command failed (${code})`))
+      })
+    })
+  } finally { clearInterval(heartbeat) }
+}
+
+// Hosted `supabase link` caches server image versions in the root .temp folder.
+// Local commands use only copied, reviewed sources, never that hosted metadata.
+await mkdir(`${localRoot}/supabase`, { recursive: true })
+for (const name of ['config.json','migrations','tests']) {
+  if (name !== 'config.json') await rm(`${localRoot}/supabase/${name}`, { recursive: true, force: true })
+  await cp(`${root}/supabase/${name}`, `${localRoot}/supabase/${name}`, { recursive: true })
+}
+if (action !== 'stop') await ensureNetwork()
+if (action === 'start') { await cli(['start'], true); await verifyBindings() }
+if (action === 'stop') await cli(['stop', '--project-id', 'oculyr-local'], true)
+if (action === 'reset') { await verifyBindings(); await cli(['db', 'reset', '--local', '--no-seed', '--yes']) }
+if (action === 'test') { await verifyBindings(); await cli(['test', 'db', '--local']) }
+if (action === 'lint') { await verifyBindings(); await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning']) }
+if (action === 'check') {
+  await cli(['start'], true)
+  await verifyBindings()
+  await cli(['db', 'reset', '--local', '--no-seed', '--yes'])
+  await verifyBindings()
+  await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning'])
+  await cli(['test', 'db', '--local'])
+  await import('./database-concurrency.mjs')
+}
