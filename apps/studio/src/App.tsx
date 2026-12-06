@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
-import { Library, Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
+import { Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
 import { BRAND } from '@oculyr/shared-types'
 import { StudioProvider } from './StudioProvider'
 import { useStudio } from './context'
@@ -45,31 +45,26 @@ function Shell() {
   return (
     <div className="studio-app" data-theme={theme} style={palette}>
       <a className="skip-link" href="#studio-main">Skip to content</a>
-      <aside className="studio-sidebar">
-        <Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
-          <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />
-          <span>STUDIO</span>
-        </Link>
-        <p className="sidebar-tagline">{BRAND.tagline}</p>
-        <nav aria-label="Main navigation">
-          <NavLink to="/library"><Library size={19} />Text library<span className="nav-count">{studio.workspace.scripts.length}</span></NavLink>
-          <NavLink to="/settings"><Settings size={19} />Settings</NavLink>
-        </nav>
-        <div className="sidebar-footer"><span className="local-dot" />Local workspace
-          <p>Stored in this browser.<br />Not synced to Oculyr Live.</p></div>
-      </aside>
       <div className="studio-stage">
         <header className="studio-topbar">
-          <div className="workspace-identity"><span className="workspace-avatar">O</span>
-            <span>Your workspace<small>Local prototype</small></span></div>
-          <div className="topbar-actions">
+          <Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
+            <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />
+            <span>STUDIO</span>
+          </Link>
+          <div className="workspace-status">
             <span className={`save-status ${studio.status === 'error' ? 'save-error' : ''}`} role="status" aria-live="polite">
               {saveLabels[studio.status]}
             </span>
+            <small>Stored in this browser · Not synced to Live</small>
+          </div>
+          <div className="topbar-actions">
+            <button className="primary" onClick={create} disabled={studio.blocked}><Plus size={18} />New text</button>
             <button className="icon-button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={toggleTheme}>
               {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
-            <button className="primary" onClick={create} disabled={studio.blocked}><Plus size={18} />New text</button>
+            <NavLink to="/settings" className="icon-button settings-link" aria-label="Settings" title="Settings">
+              <Settings size={20} aria-hidden="true" />
+            </NavLink>
           </div>
         </header>
         {(studio.error || themeIssue) && <div className="workspace-notice" role="alert">

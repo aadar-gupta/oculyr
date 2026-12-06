@@ -24,6 +24,8 @@ Checkpoints 0–5, Live content refinement 5a and Studio alignment 5b are commit
 
 Current Studio scope (user-directed cleanup 5c): open directly to the text library and keep track creation, viewing/editing and local workspace settings. Dashboard and setlist pages/navigation are deferred; their earlier milestone descriptions are historical, not current UI requirements. Preserve existing stored setlists for compatibility rather than deleting user data.
 
+Studio shell refinement 5d removes the left panel entirely. One full-width application shell keeps client-side library/editor/settings routes, with the branded library link at the top left and New text, theme toggle and an accessible icon-only Settings cog at the top right. Local-only save/sync limitations remain visible in the header.
+
 - `apps/studio`: responsive dashboard, routes, themes, editor, library, auth, device management.
 - `apps/live`: official Meta UI Toolkit shell, focus-driven flows, performance rendering and device transport. Avoid loading the full Studio/editor stack.
 - `packages/shared-types`: validated entities/contracts, mode-specific presets, bounds/selectors, display preferences, and centralized Oculyr identity/palette.
@@ -377,6 +379,18 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Record measured trade-offs and regression-test changes before claiming an improvement. No battery-specific code optimization is implemented by this note.
 
 ## Evidence log
+
+### Checkpoint 5d — Studio top-bar navigation
+
+- Removed the left sidebar, its responsive navigation and unused identity/sidebar styles. The library/editor/settings now share a full-width shell; the Oculyr wordmark returns to the library without a document reload.
+- Added the Settings cog as the rightmost top-bar action with an accessible name, tooltip, visible keyboard focus and active-page state. Retained New text, theme switching, save/recovery controls and explicit browser-only/not-synced messaging. Mobile branding/actions share a row with status below.
+- Updated library navigation in browser tests and added desktop/mobile regression coverage for the icon-only cog, right-side placement, keyboard Tab/Enter access, settings accessibility, browser Back, edit preservation and client-side navigation without reload.
+- `npm run ci`: passed strict package/test typechecks, all linters, 185 unit tests and unchanged coverage thresholds, both production builds, 66 unchanged Live browser checks, 38 Studio browser checks, five database-wrapper safety tests, 237 pgTAP assertions and both concurrent-save races. Database execution used only the isolated `oculyr-local` wrapper.
+- `npm run db:stop`: passed after validation, preserving local volumes. `git diff --check`: passed. Inspected desktop dark/mobile light library screenshots and mobile settings with visible cog focus.
+- Existing Live bundle-size warning and Supabase local-flag deprecation notices remain. Studio persistence is still browser-local; authentication/cloud synchronization and pairing are not implemented by this change.
+- No Live/backend source, dependencies or stored-data schemas changed. No commit, push, deployment or hardware/simulator test was performed.
+- Suggested commit: `refactor(studio): replace sidebar with top-bar settings`.
+- Stop for user review and explicit continuation.
 
 ### Checkpoint 5c — Studio library-first cleanup
 

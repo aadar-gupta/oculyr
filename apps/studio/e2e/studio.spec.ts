@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const key = 'oculyr.studio.workspace.v1'
 const saved = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Saved locally')
-const library = (page: Page) => page.getByRole('navigation').getByRole('link', { name: /Text library/ }).click()
+const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
 async function create(page: Page, title: string, type: 'song' | 'speech' = 'speech') {
   await page.getByRole('button', { name: 'New text', exact: true }).click()
   await page.getByLabel('Text title').fill(title)
@@ -29,7 +29,8 @@ test.beforeEach(async ({ page }) => {
 test('library is home and deferred pages redirect without losing saved setlists', async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/)
   await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveText([/Text library/, 'Settings'])
+  await expect(page.locator('.studio-sidebar')).toHaveCount(0)
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
   const setlists = await page.evaluate(key => {
     const now = new Date().toISOString()
     const workspace = {
@@ -43,13 +44,45 @@ test('library is home and deferred pages redirect without losing saved setlists'
     await page.goto(path)
     await expect(page).toHaveURL(/\/library$/)
     await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
-    await expect(page.getByRole('navigation').getByRole('link', { name: /Dashboard|Setlists/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /Dashboard|Setlists/ })).toHaveCount(0)
   }
   await create(page, 'First track')
   await saved(page)
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).setlists, key)).toEqual(setlists)
   await page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'First track', exact: true })).toBeVisible()
+})
+
+test('top-bar settings cog works by keyboard and preserves edits without reloading', async ({ page }, info) => {
+  await create(page, 'Header navigation')
+  await page.evaluate(() => { document.documentElement.dataset.navigationSentinel = 'same-app' })
+  await page.getByLabel('Text description').fill('Keep this draft')
+  const header = page.getByRole('banner')
+  const cog = header.getByRole('link', { name: 'Settings', exact: true })
+  await expect(cog.locator('svg')).toBeVisible()
+  await expect(cog).toHaveText('')
+  const brandBounds = await header.getByRole('link', { name: 'Oculyr Studio library', exact: true }).boundingBox()
+  const cogBounds = await cog.boundingBox()
+  expect(brandBounds).not.toBeNull()
+  expect(cogBounds).not.toBeNull()
+  expect(cogBounds!.x).toBeGreaterThan(brandBounds!.x + brandBounds!.width)
+  expect(cogBounds!.x + cogBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await header.getByRole('button', { name: 'Switch to light theme' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(cog).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Workspace settings', exact: true })).toBeVisible()
+  await expect(cog).toHaveAttribute('aria-current', 'page')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await saved(page)
+  await page.screenshot({ path: info.outputPath('settings-topbar.png'), fullPage: true })
+  await page.goBack()
+  await expect(page.getByLabel('Text description')).toHaveValue('Keep this draft')
+  await expect(cog).not.toHaveAttribute('aria-current', 'page')
+  await library(page)
+  await expect(page.getByRole('heading', { name: 'Header navigation', exact: true })).toBeVisible()
+  expect(await page.locator('html').getAttribute('data-navigation-sentinel')).toBe('same-app')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('tap timing needs four taps and keeps fractional beats while applying whole BPM', async ({ page }) => {

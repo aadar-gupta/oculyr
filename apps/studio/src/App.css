@@ -9,8 +9,6 @@
   --danger: #ffb4b4;
   --mint-surface: color-mix(in srgb, var(--brand-mint) 9%, var(--panel));
   min-height: 100svh;
-  display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
   color: var(--text);
   background: var(--page);
   font-size: 14px;
@@ -49,25 +47,16 @@
 .studio-app .text-action:hover { text-decoration: underline; }
 .skip-link { position: fixed; top: -100px; left: 20px; z-index: 100; padding: 12px 18px; background: var(--brand-mint); color: var(--brand-obsidian) !important; border-radius: 8px; }
 .skip-link:focus { top: 12px; }
-.studio-sidebar { background: var(--brand-obsidian); color: var(--brand-light); padding: 38px 22px 24px; border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; height: 100svh; }
-.studio-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.studio-brand { display: grid; justify-items: start; gap: 5px; flex-shrink: 0; padding: 10px 12px; border-radius: 10px; background: var(--brand-obsidian); }
 .studio-brand img { display: block; width: 148px; height: auto; }
-.studio-brand span { font-size: 10px; letter-spacing: .16em; color: var(--brand-mint); margin-top: 4px; }
-.sidebar-tagline { color: var(--brand-slate); font-size: 12px; padding: 14px 0 36px; }
-.studio-sidebar nav { display: grid; gap: 7px; }
-.studio-sidebar nav a { color: var(--brand-slate); display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid transparent; border-radius: 10px; font-size: 13px; }
-.studio-sidebar nav a:hover { color: var(--brand-light); background: var(--brand-graphite); }
-.studio-sidebar nav a.active { color: var(--brand-mint); background: color-mix(in srgb, var(--brand-mint) 8%, var(--brand-obsidian)); border-color: color-mix(in srgb, var(--brand-mint) 14%, transparent); }
-.nav-count { margin-left: auto; color: var(--brand-slate); font-size: 11px; }
-.sidebar-footer { margin-top: auto; padding: 22px 12px 0; color: var(--brand-light); font-size: 12px; border-top: 1px solid var(--border); }
-.sidebar-footer p { color: var(--brand-slate); font-size: 11px; margin-top: 8px; }
-.local-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-mint); margin-right: 8px; }
+.studio-brand span { font-size: 10px; letter-spacing: .16em; color: var(--brand-mint); }
 .studio-stage { min-width: 0; }
-.studio-topbar { min-height: 90px; padding: 20px 38px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); background: var(--page); }
-.workspace-identity { display: flex; align-items: center; gap: 11px; font-size: 13px; font-weight: 600; }
-.workspace-identity small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; }
-.workspace-avatar { width: 35px; height: 35px; border: 1px solid var(--border); border-radius: 11px; display: grid; place-items: center; color: var(--text); background: var(--panel); }
-.topbar-actions { display: flex; align-items: center; gap: 16px; }
+.studio-topbar { min-height: 90px; padding: 14px 38px; display: flex; align-items: center; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid var(--border); background: var(--page); }
+.workspace-status { margin-left: auto; text-align: right; color: var(--muted); }
+.workspace-status small { display: block; font-size: 10px; }
+.topbar-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.studio-app .settings-link { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+.studio-app .settings-link.active { color: var(--text); background: var(--mint-surface); border-color: var(--border); }
 .save-status { color: var(--muted); font-size: 11px; }
 .save-status.save-error { color: var(--danger); }
 .studio-main { padding: 34px 38px 64px; max-width: 1600px; margin: 0 auto; min-width: 0; }
@@ -178,26 +167,17 @@
   .studio-topbar { padding-inline: 28px; }
 }
 @media (max-width: 960px) {
-  .studio-app { grid-template-columns: 200px minmax(0, 1fr); }
-  .studio-sidebar { padding-inline: 14px; }
   .text-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-grid { grid-template-columns: 1fr; }
-  .workspace-identity { display: none; }
-  .studio-topbar { justify-content: flex-end; }
 }
 @media (max-width: 720px) {
-  .studio-app { display: block; }
-  .studio-sidebar { position: static; height: auto; padding: 20px 18px 12px; }
-  .studio-brand { flex-wrap: nowrap; }
-  .studio-brand img { width: 135px; }
-  .sidebar-tagline, .sidebar-footer { display: none; }
-  .studio-sidebar nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 18px; }
-  .studio-sidebar nav a { flex-direction: column; justify-content: center; gap: 5px; padding: 9px 4px; font-size: 10px; }
-  .nav-count { display: none; }
+  .studio-brand { padding: 8px; }
+  .studio-brand img { width: 108px; }
   .studio-main { padding: 24px 18px 44px; }
-  .studio-topbar { padding: 14px 18px; min-height: 66px; }
-  .topbar-actions { width: 100%; gap: 12px; }
-  .save-status { margin-right: auto; }
+  .studio-topbar { padding: 12px 18px; gap: 12px; }
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .primary { padding-inline: 10px; }
+  .workspace-status { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; text-align: left; }
   .text-grid, .editor-inspector { grid-template-columns: 1fr; }
   .surface { padding: 20px; }
   .page-heading { gap: 18px; }
