@@ -1,0 +1,76 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test as base } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+export const test = base
+export { expect }
+export const saved = (page: Page) => expect(page.locator('[data-workspace="cloud"]')).toHaveAttribute('data-save-state','saved')
+export const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
+export async function password(page: Page, confirmation = false, replacement?: string) {
+  const value = replacement ?? process.env.OCULYR_TEST_PASSWORD
+  if (!value) throw new Error('Local test credentials unavailable')
+  await page.getByLabel('Password', { exact: true }).fill(value).catch(() => { throw new Error('Password field unavailable; value withheld') })
+  if (confirmation) await page.getByLabel('Confirm password', { exact: true }).fill(value)
+    .catch(() => { throw new Error('Confirmation field unavailable; value withheld') })
+}
+export async function emailLink(email: string, recovery = false): Promise<string> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const response = await fetch('http://127.0.0.1:55324/api/v1/messages?limit=100')
+    if (!response.ok) throw new Error('Local test inbox unavailable')
+    const data = await response.json() as { messages?: { ID: string; Subject: string; To?: { Address: string }[] }[] }
+    const message = data.messages?.find(item => item.To?.some(to => to.Address.toLowerCase() === email.toLowerCase())
+      && (recovery ? /reset|recover/i.test(item.Subject) : /confirm/i.test(item.Subject)))
+    if (message) {
+      const detail = await (await fetch(`http://127.0.0.1:55324/api/v1/message/${message.ID}`)).json() as { HTML?: string; Text?: string }
+      const link = (detail.HTML ?? detail.Text ?? '').match(/https?:\/\/127\.0\.0\.1:55321\/auth\/v1\/verify\?[^"'<> \r\n]+/)?.[0]
+      if (link) return link.replaceAll('&amp;','&')
+      throw new Error('Local verification link unavailable; email contents withheld')
+    }
+    await new Promise(resolve => setTimeout(resolve,100))
+  }
+  throw new Error('Local verification email timed out')
+}
+export async function signupPending(page: Page) {
+  const email = `writer-${randomUUID()}@example.invalid`
+  await page.goto('/auth/sign-up')
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await password(page,true)
+  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Check your email', exact: true })).toBeVisible()
+  return email
+}
+export async function signup(page: Page) {
+  const email = await signupPending(page)
+  const link = await emailLink(email)
+  await page.goto(link).catch(() => { throw new Error('Local confirmation navigation failed; link withheld') })
+  await saved(page)
+  return email
+}
+export async function signIn(page: Page, email: string, replacement?: string) {
+  await page.goto('/auth/sign-in')
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await password(page,false,replacement)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await saved(page)
+}
+export async function create(page: Page, title: string, text = 'First\n\nLast') {
+  await page.getByRole('button', { name: 'New text', exact: true }).click()
+  await page.getByLabel('Text title').fill(title)
+  await page.getByLabel('Text title').press('Tab')
+  await page.getByLabel('Lyrics or script', { exact: true }).fill(text)
+  await saved(page)
+  return new URL(page.url()).pathname
+}
+export async function accountRequest(page: Page, path: string, method = 'GET', body?: unknown) {
+  const token = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith('oculyr.studio.auth.') && !key.endsWith('code-verifier'))
+    if (!key) return null
+    return (JSON.parse(localStorage.getItem(key)!) as { access_token?: string }).access_token ?? null
+  })
+  if (!token) throw new Error('Local account request unavailable; session contents withheld')
+  const response = await fetch(`http://127.0.0.1:55321/rest/v1/${path}`, {
+    method, headers: { apikey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  return { status: response.status, data: await response.json() as unknown }
+}

@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
-import type { StudioStore } from './store.js'
+import type { StudioStorePort } from './store.js'
 
-export const StudioContext = createContext<StudioStore | null>(null)
+export const StudioContext = createContext<StudioStorePort | null>(null)
 
 export function useStudio() {
   const store = useContext(StudioContext)

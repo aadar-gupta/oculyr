@@ -195,10 +195,43 @@ jobs:
         if: always()
         run: npm run db:stop
 
+  studio_auth:
+    name: Playwright - Studio Auth and Cloud Isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Install Chromium and Linux dependencies
+        run: npm exec -w apps/studio -- playwright install --with-deps chromium
+      - name: Test real local confirmation, recovery, cloud saves and account isolation
+        run: npm run test:browser:studio:auth
+      - name: Upload sanitized Auth/cloud reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-auth-reports
+          path: |
+            test-results/studio-auth/
+            test-results/studio-auth.xml
+            playwright-report/studio-auth/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Stop isolated local services
+        if: always()
+        run: npm run db:stop
+
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -211,6 +244,7 @@ jobs:
           LIVE_BROWSER_RESULT: ${{ needs.live_browser.result }}
           STUDIO_BROWSER_RESULT: ${{ needs.studio_browser.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
+          STUDIO_AUTH_RESULT: ${{ needs.studio_auth.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
           test "$LINT_RESULT" = "success"
@@ -219,3 +253,4 @@ jobs:
           test "$LIVE_BROWSER_RESULT" = "success"
           test "$STUDIO_BROWSER_RESULT" = "success"
           test "$DATABASE_RESULT" = "success"
+          test "$STUDIO_AUTH_RESULT" = "success"

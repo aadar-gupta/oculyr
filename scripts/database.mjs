@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { cp, mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { verifyHostPort } from './database-network.mjs'
+import { databaseLock } from './database-lock.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const localRoot = fileURLToPath(new URL('../test-results/database-local/', import.meta.url))
@@ -14,7 +15,7 @@ const action = process.argv[2]
 if (process.argv.length !== 3 || !['start', 'stop', 'reset', 'test', 'lint', 'check'].includes(action)) {
   throw new Error('Expected exactly one local action: start, stop, reset, test, lint or check.')
 }
-const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'CI']
+const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'CI', 'OCULYR_DB_LOCK_TOKEN']
   .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]))
 env.NO_COLOR = '1'
 const network = 'oculyr-local-loopback'
@@ -43,7 +44,15 @@ async function ensureNetwork() {
 }
 async function verifyBindings() {
   try {
-    for (const name of ['supabase_db_oculyr-local','supabase_kong_oculyr-local']) {
+    const names = ['supabase_db_oculyr-local','supabase_kong_oculyr-local']
+    if (config.local_smtp.enabled) {
+      const running = await docker(['ps','--format','{{.Names}}'])
+      const mail = ['supabase_mailpit_oculyr-local','supabase_inbucket_oculyr-local']
+        .find(name => running.output.split('\n').includes(name))
+      if (!mail) throw new Error('Local test email container is unavailable.')
+      names.push(mail)
+    }
+    for (const name of names) {
       const result = await docker(['inspect',name,'--format','{{json .NetworkSettings.Ports}}'])
       if (result.code !== 0) throw new Error('Local test database/API containers are unavailable.')
       const ports = Object.values(JSON.parse(result.output)).flat().filter(Boolean)
@@ -89,23 +98,27 @@ async function cli(args, quiet = false) {
 
 // Hosted `supabase link` caches server image versions in the root .temp folder.
 // Local commands use only copied, reviewed sources, never that hosted metadata.
-await mkdir(`${localRoot}/supabase`, { recursive: true })
-for (const name of ['config.json','migrations','tests']) {
-  if (name !== 'config.json') await rm(`${localRoot}/supabase/${name}`, { recursive: true, force: true })
-  await cp(`${root}/supabase/${name}`, `${localRoot}/supabase/${name}`, { recursive: true })
-}
-if (action !== 'stop') await ensureNetwork()
-if (action === 'start') { await cli(['start'], true); await verifyBindings() }
-if (action === 'stop') await cli(['stop', '--project-id', 'oculyr-local'], true)
-if (action === 'reset') { await verifyBindings(); await cli(['db', 'reset', '--local', '--no-seed', '--yes']) }
-if (action === 'test') { await verifyBindings(); await cli(['test', 'db', '--local']) }
-if (action === 'lint') { await verifyBindings(); await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning']) }
-if (action === 'check') {
-  await cli(['start'], true)
-  await verifyBindings()
-  await cli(['db', 'reset', '--local', '--no-seed', '--yes'])
-  await verifyBindings()
-  await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning'])
-  await cli(['test', 'db', '--local'])
-  await import('./database-concurrency.mjs')
-}
+const lock = await databaseLock()
+env.OCULYR_DB_LOCK_TOKEN = lock.token
+try {
+  await mkdir(`${localRoot}/supabase`, { recursive: true })
+  for (const name of ['config.json','migrations','tests']) {
+    if (name !== 'config.json') await rm(`${localRoot}/supabase/${name}`, { recursive: true, force: true })
+    await cp(`${root}/supabase/${name}`, `${localRoot}/supabase/${name}`, { recursive: true })
+  }
+  if (action !== 'stop') await ensureNetwork()
+  if (action === 'start') { await cli(['start'], true); await verifyBindings() }
+  if (action === 'stop') await cli(['stop', '--project-id', 'oculyr-local'], true)
+  if (action === 'reset') { await verifyBindings(); await cli(['db', 'reset', '--local', '--no-seed', '--yes']) }
+  if (action === 'test') { await verifyBindings(); await cli(['test', 'db', '--local']) }
+  if (action === 'lint') { await verifyBindings(); await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning']) }
+  if (action === 'check') {
+    await cli(['start'], true)
+    await verifyBindings()
+    await cli(['db', 'reset', '--local', '--no-seed', '--yes'])
+    await verifyBindings()
+    await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning'])
+    await cli(['test', 'db', '--local'])
+    await import('./database-concurrency.mjs')
+  }
+} finally { await lock.release() }

@@ -1,12 +1,29 @@
-import { emptyWorkspace, parseWorkspace, sampleWorkspace, WORKSPACE_KEY } from './model.js'
+import { emptyWorkspace, LOCAL_OWNER, parseWorkspace, sampleWorkspace, WORKSPACE_KEY } from './model.js'
 import type { Workspace } from './model.js'
+import type { Profile, UserPreferences } from '@oculyr/shared-types'
 
-export type SaveStatus = 'ready' | 'dirty' | 'saving' | 'saved' | 'error' | 'temporary'
+export type SaveStatus = 'ready' | 'dirty' | 'saving' | 'saved' | 'error' | 'temporary' | 'loading'
 export interface StudioSnapshot {
   readonly workspace: Workspace
   readonly status: SaveStatus
   readonly error: string | null
   readonly blocked: boolean
+  readonly profile?: Profile | undefined
+  readonly preferences?: UserPreferences | undefined
+}
+export interface StudioStorePort {
+  readonly owner: string
+  readonly kind: 'local' | 'cloud'
+  getSnapshot(): StudioSnapshot
+  subscribe(listener: () => void): () => void
+  hasUnsavedChanges(): boolean
+  mutate(change: (workspace: Workspace) => Workspace): boolean
+  flush(): Promise<void>
+  reload(): void
+  useTemporaryWorkspace(): void
+  dispose(): void
+  updateProfile?(name: string): Promise<void>
+  updatePreferences?(value: UserPreferences): Promise<void>
 }
 export interface StoragePort {
   getItem(key: string): string | null
@@ -26,6 +43,8 @@ const browserLock = async (work: () => void): Promise<void> => {
 
 /** A cached external store keeps local commands and async save state out of React render callbacks. */
 export class StudioStore {
+  readonly owner = LOCAL_OWNER
+  readonly kind = 'local' as const
   readonly #storage: () => StoragePort
   readonly #lock: (work: () => void) => Promise<void>
   readonly #seed: () => Workspace

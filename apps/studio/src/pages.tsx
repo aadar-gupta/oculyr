@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Folder, Search, Star, Trash2 } from 'lucide-react'
 import { useStudio } from './context'
-import { deleteFolder, deleteText, duplicateText, LOCAL_OWNER, newId, nowIso, TEXT_TYPE_LABELS } from './model'
+import { deleteFolder, deleteText, duplicateText, newId, nowIso, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
+import { AccountSettings } from './AccountSettings'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store } = useStudio()
@@ -73,7 +74,7 @@ export function LibraryPage() {
         </div></div>)}</div> : <EmptyState title="No matching texts">Try another search or create a new text.</EmptyState>}
       {dialog && <NameDialog title={dialog.kind === 'new' ? 'New folder' : 'Rename folder'} initial={dialog.name} onClose={() => setDialog(null)}
         onSubmit={name => store.mutate(state => dialog.kind === 'new'
-          ? { ...state, folders: [...state.folders, { id: newId(), name, ownerId: LOCAL_OWNER, createdAt: nowIso(), updatedAt: nowIso() }] }
+          ? { ...state, folders: [...state.folders, { id: newId(), name, ownerId: store.owner, createdAt: nowIso(), updatedAt: nowIso() }] }
           : { ...state, folders: state.folders.map(item => item.id === dialog.id ? { ...item, name, updatedAt: nowIso() } : item) })} />}
     </>
   )
@@ -85,10 +86,13 @@ export function SettingsPage() {
     <>
       <div className="page-heading"><div><span className="eyebrow">MAKE ROOM FOR YOUR PERFORMANCE</span><h1>Workspace settings</h1></div></div>
       <div className="settings-grid">
-        <section className="surface"><h2>Local workspace</h2><p className="muted">Texts and settings are stored in this browser, not in Supabase or on your glasses. Browser storage can be cleared or evicted. Keep a backup of important writing.</p>
+        <section className="surface"><h2>{store.kind === 'cloud' ? 'Cloud workspace' : 'Local workspace'}</h2>
+          <p className="muted">{store.kind === 'cloud' ? 'Your library is saved to your signed-in account. Pending edits remain in memory until acknowledged by the server. Keep a backup before leaving with save errors.'
+            : 'Texts and settings are stored in this browser, not in Supabase or on your glasses. Browser storage can be cleared or evicted. Keep a backup of important writing.'}</p>
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button>
             <button className="secondary" onClick={() => void store.flush()}>Save now</button></div></section>
-        <section className="surface"><h2>Oculyr Connect</h2><p className="muted">No devices are paired in this local prototype. Authentication, device approval, and cloud synchronization will be implemented in their own checkpoints.</p></section>
+        {store.kind === 'cloud' && <AccountSettings />}
+        <section className="surface"><h2>Oculyr Connect</h2><p className="muted">No devices are paired. Device approval and Live synchronization are not implemented yet.</p></section>
       </div>
     </>
   )

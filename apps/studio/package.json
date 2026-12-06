@@ -7,11 +7,13 @@
     "dev": "vite",
     "typecheck": "tsc -b",
     "test:browser": "playwright test",
+    "test:browser:auth": "playwright test --config playwright.auth.config.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@oculyr/api-client": "0.1.0",
     "@oculyr/shared-types": "0.1.0",
     "@oculyr/sync": "0.1.0",
     "@supabase/supabase-js": "^2.120.0",

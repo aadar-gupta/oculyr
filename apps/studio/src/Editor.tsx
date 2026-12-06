@@ -43,7 +43,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
             }} />
           {titleIssue && <p className="error-copy" role="alert">{titleIssue}</p>}
           <p className="muted type-label"><TextTypeIcon type={script.textType} size={16} />
-            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues · Autosaves in this browser</p>
+            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues · {store.kind === 'cloud' ? 'Autosaves to your account' : 'Autosaves in this browser'}</p>
         </div>
         <div className="editor-heading-actions">
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}

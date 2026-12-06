@@ -59,17 +59,19 @@
 - Device requests never receive a database service key or arbitrary owner access. Derive ownership from verified credentials.
 - Revocation stops future authorized requests; it cannot erase a script already downloaded onto an offline device.
 - Do not persist device bearer credentials in ordinary Web Storage without an explicit threat model and documented limitation.
+- Studio uses the SDK's namespaced user-session storage only; authenticated document content remains account-scoped in memory and is never written to the browser-local workspace key. Keep data clients bound to the verified owner/generation and last server-verified token; ignore stale responses and clear private state on logout/account changes. A cloud failure never silently substitutes local samples.
 
 ## Quality gates
 
 - After every checkpoint run accumulated unit tests, relevant lint/typechecks, and both production builds. Fix regressions before marking work complete.
 - Baseline commands: `npm run build` and `npm run lint --workspaces --if-present`.
-- `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, both production builds, both frontend Playwright suites and the required local database suite. Docker must be running. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
+- `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, both production builds, both frontend local Playwright suites, the required local database suite and real local Studio Auth/cloud browser tests. Docker must be running. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
 - All automated suites must run on every GitHub push and pull request. Extend `.github/workflows/quality-checks.yml` as browser/backend suites arrive; do not hide missing or failing suites behind optional commands, skipped tests, or placeholders.
-- CI covers shared packages, both frontend builds/lint, both local prototypes' production-browser checks and the pinned official Meta structure validator for Live. Do not describe unimplemented auth, pairing, simulator, or hardware tests as passing.
+- CI covers shared packages, both frontend builds/lint, local production-browser checks, database security, real local Studio Auth/cloud flows and the pinned official Meta structure validator for Live. Do not describe unimplemented device pairing/transport, simulator or hardware tests as passing.
 - Minimum shared-package coverage is 90% statements/lines/functions and 85% branches. Improve tests rather than lowering thresholds to make CI pass.
 - Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.
 - Use `npm run test:db` for fresh local migrations, SQL lint, rollback-isolated pgTAP and concurrent-save tests; it resets only `oculyr-local`. The wrapper uses ignored staging sources, excludes hosted link caches, refuses remote URLs/flags, suppresses credentials and verifies network isolation. On macOS, verify actual host listeners and non-loopback reachability rather than VM-side Docker mappings alone. Keep its fail-closed checks enabled; stop the stack with `npm run db:stop`.
+- Use `npm run test:browser:studio` for explicit local/unconfigured Studio checks and `npm run test:browser:studio:auth` for real local signup/confirmation/recovery/cloud isolation checks. Use the wrappers: they serialize database lifecycles and Studio previews, verify local email/network isolation, and suppress credentials. Auth traces/videos/failure screenshots stay disabled; do not upload callback URLs, sessions or headers in debugging artifacts.
 - Add adversarial tests for invalid timing, delayed rendering, duplicate activation, ownership, pairing races/guessing, and revoked credentials.
 - Keep keyboard-only, reduced-motion, screen-reader, empty/error/offline, and save-conflict behaviour testable.
 - Report exact commands/results and blocked prerequisites. No test bypasses, validator modifications, or invented verification evidence.

@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: {
+      '@oculyr/api-client': fileURLToPath(new URL('./packages/api-client/src/index.ts', import.meta.url)),
       '@oculyr/shared-types': fileURLToPath(new URL('./packages/shared-types/src/index.ts', import.meta.url)),
       '@oculyr/sync': fileURLToPath(new URL('./packages/sync/src/index.ts', import.meta.url)),
     },
@@ -11,7 +12,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['{apps,packages}/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/dist-auth/**', '**/e2e/**', '**/e2e-auth/**'],
     reporters: ['default', 'junit'],
     outputFile: { junit: 'test-results/unit.xml' },
     coverage: {

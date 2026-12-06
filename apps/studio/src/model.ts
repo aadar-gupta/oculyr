@@ -67,7 +67,7 @@ function unique<T extends { readonly id: string }>(values: readonly T[], field: 
   if (new Set(values.map(value => value.id)).size !== values.length) throw new Error(`Duplicate ${field} IDs`)
 }
 
-export function parseWorkspace(value: unknown): Workspace {
+export function parseWorkspace(value: unknown, owner: string = LOCAL_OWNER): Workspace {
   const data = parseRecord(value, 'workspace')
   if (data.schema !== 1) throw new Error('Unsupported workspace version')
   if (!Array.isArray(data.scripts) || !Array.isArray(data.folders) || !Array.isArray(data.setlists)) {
@@ -75,9 +75,9 @@ export function parseWorkspace(value: unknown): Workspace {
   }
   const folders = Array.from(data.folders, value => {
     const item = parseRecord(value, 'folder')
-    if (item.ownerId !== LOCAL_OWNER) throw new Error('Unexpected folder owner')
+    if (item.ownerId !== owner) throw new Error('Unexpected folder owner')
     return Object.freeze({
-      id: parseString(item.id, 'folder.id'), ownerId: LOCAL_OWNER,
+      id: parseString(item.id, 'folder.id'), ownerId: owner,
       name: parseString(item.name, 'folder.name').trim(),
       createdAt: timestamp(item.createdAt), updatedAt: timestamp(item.updatedAt),
     })
@@ -89,7 +89,7 @@ export function parseWorkspace(value: unknown): Workspace {
   const folderIds = new Set(folders.map(folder => folder.id))
   const scripts = Array.from(data.scripts, value => {
     const script = parseStudioScript(value)
-    if (script.ownerId !== LOCAL_OWNER) throw new Error('Unexpected text owner')
+    if (script.ownerId !== owner) throw new Error('Unexpected text owner')
     if (script.folderId !== null && !folderIds.has(script.folderId)) throw new Error('Unknown text folder')
     return parseStudioScript({
       ...script, presets: { ...script.presets,
@@ -100,7 +100,7 @@ export function parseWorkspace(value: unknown): Workspace {
   const scriptIds = new Set(scripts.map(script => script.id))
   const setlists = Array.from(data.setlists, value => {
     const item = parseRecord(value, 'setlist')
-    if (item.ownerId !== LOCAL_OWNER || !Array.isArray(item.items)) throw new Error('Invalid setlist')
+    if (item.ownerId !== owner || !Array.isArray(item.items)) throw new Error('Invalid setlist')
     const items = Array.from(item.items, (value, position) => {
       const row = parseRecord(value, 'setlist item')
       const scriptId = parseString(row.scriptId, 'setlist.scriptId')
@@ -110,7 +110,7 @@ export function parseWorkspace(value: unknown): Workspace {
     })
     unique(items, 'setlist item')
     return Object.freeze({
-      id: parseString(item.id, 'setlist.id'), ownerId: LOCAL_OWNER,
+      id: parseString(item.id, 'setlist.id'), ownerId: owner,
       name: parseString(item.name, 'setlist.name').trim(), items: Object.freeze(items),
       createdAt: timestamp(item.createdAt), updatedAt: timestamp(item.updatedAt),
     })
@@ -132,10 +132,10 @@ export function linesFromText(text: string, id: () => string = newId): readonly 
   }))
 }
 
-export function createText(title = 'Untitled text', id = newId(), now = nowIso()): StudioScript {
+export function createText(title = 'Untitled text', id = newId(), now = nowIso(), owner: string = LOCAL_OWNER): StudioScript {
   return parseStudioScript({
     textType: 'speech',
-    id, ownerId: LOCAL_OWNER, folderId: null, title, description: '',
+    id, ownerId: owner, folderId: null, title, description: '',
     defaultMode: 'manual', presets: createDefaultPresets(), display: createDefaultDisplay(),
     favourite: false, cues: linesFromText(''), createdAt: now, updatedAt: now,
     lastPerformedAt: null, version: 0,
