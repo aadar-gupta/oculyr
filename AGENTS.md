@@ -30,6 +30,9 @@
 - One select activation causes one action. Prefer the Toolkit button's single `onClick`; do not attach a second Enter-to-click path or time-based click debounce.
 - Download the complete script before playback. Playback must not depend on cue-by-cue requests or an open network connection.
 - BPM is a local clock, not automatic synchronization to external music.
+- Round application-selected, displayed and saved BPM values to whole numbers. Keep raw tap intervals/averages, fractional beats and decimal time durations precise; do not clamp invalid measurements silently.
+- Live flow: select track → sync method. BPM offers manual adjustment or tap sync; Time opens duration adjustment; Manual opens lyrics immediately. Continue/Confirm opens lyrics directly. Keep Home and the settings cog globally available, and Adjust sync on the performance screen; adjusting sync preserves the current cue.
+- Keep timing's main view simple: visible Continue and −10/−1/+1/+10 buttons. Put exact entry, beats per cue, start offset and optional count-in under clearly labeled Advanced options. Studio implementation remains a separate checkpoint.
 
 ## Meta platform
 

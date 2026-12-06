@@ -20,7 +20,11 @@ describe('local-only sample defaults', () => {
       presets: { ...presets, bpm: { ...presets.bpm, bpm: 87.5 }, time: { ...presets.time, durationMs: 1250 } },
     } }
     expect(saveLocalPresets(records, () => port)).toBe(true)
-    expect(loadLocalPresets(() => port)).toEqual({ records, issue: null })
+    expect(loadLocalPresets(() => port)).toEqual({
+      records: { 'first-light': { ...records['first-light'],
+        presets: { ...records['first-light'].presets, bpm: { ...records['first-light'].presets.bpm, bpm: 88 } },
+      } }, issue: null,
+    })
     expect(port.setItem).toHaveBeenCalledWith(LOCAL_PRESETS_KEY, expect.any(String))
   })
   it.each(['bad JSON', '{}', '{"version":2,"scripts":{}}', 'x'.repeat(100_001)])(

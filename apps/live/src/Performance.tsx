@@ -10,7 +10,7 @@ import type { Script } from '@oculyr/shared-types'
 import type { PlaybackEngine } from '@oculyr/sync'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
-import { StartPage } from './StartPage'
+import { SetupPage } from './SetupPage'
 import { findSample } from './samples'
 
 export function PerformanceRoute() {
@@ -19,8 +19,9 @@ export function PerformanceRoute() {
   const script = findSample(id)
   if (!script) return <MissingPage />
   if (!live.session || live.session.scriptId !== id) {
-    return <StartPage />
+    return <SetupPage />
   }
+
   return <PerformanceScreen script={script} engine={live.session.engine} />
 }
 
@@ -51,6 +52,12 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   function exit() {
     live.exit()
     navigate('/', { replace: true })
+  }
+
+  function moveManual(cues: number) {
+    if (engine.getSnapshot().status === 'paused') engine.resume()
+    if (cues < 0) engine.previous()
+    else for (let i = 0; i < cues; i++) engine.next()
   }
 
   return (
@@ -98,14 +105,18 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
         </ScrollView>
         <div className="live-action-dock">
           <ButtonRail>
-            {manual && <Button title="Previous" disabled={state.cueIndex === 0 && !ended} onClick={() => engine.previous()} />}
-            {manual && <Button title="Skip" disabled={ended} onClick={() => { engine.next(); engine.next() }} />}
-            {manual && <Button ref={primary} data-oculyr-primary="" title="Next" disabled={ended} onClick={() => engine.next()} />}
+            {manual && <Button title="Previous" disabled={state.cueIndex === 0 && !ended} onClick={() => moveManual(-1)} />}
+            {manual && <Button title="Skip" disabled={ended} onClick={() => moveManual(2)} />}
+            {manual && <Button ref={primary} data-oculyr-primary="" title="Next" disabled={ended} onClick={() => moveManual(1)} />}
             {!manual && (
               <Button ref={primary} data-oculyr-primary="" title={state.status === 'paused' ? 'Resume' : 'Pause'}
                 disabled={ended} onClick={() => state.status === 'paused' ? engine.resume() : engine.pause()} />
             )}
             <Button ref={restart} title="Restart" onClick={() => engine.restart()} />
+            <Button title="Adjust sync" onClick={() => {
+              engine.pause()
+              navigate(`/scripts/${script.id}`, { replace: true })
+            }} />
             <Button title="Exit" onClick={exit} />
           </ButtonRail>
         </div>

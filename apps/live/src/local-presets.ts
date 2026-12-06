@@ -2,6 +2,7 @@ import { parseRecord, parseSyncMode, parseSyncPresets } from '@oculyr/shared-typ
 import type { SyncMode, SyncPresets } from '@oculyr/shared-types'
 import { createTimeline } from '@oculyr/sync'
 import { SAMPLE_SCRIPTS } from './samples.js'
+import { normalizeLivePresets } from './timing-values.js'
 
 export const LOCAL_PRESETS_KEY = 'oculyr.live.sample-presets.v1'
 export interface SavedPreset {
@@ -33,7 +34,9 @@ export function loadLocalPresets(access: StorageAccess = browserStorage): {
       if (!Object.hasOwn(data, script.id)) continue
       try {
         const record = parseRecord(data[script.id], 'saved preset')
-        const presets = parseSyncPresets(record.presets)
+        const original = parseSyncPresets(record.presets)
+        const presets = normalizeLivePresets(original)
+        if (presets.bpm.bpm !== original.bpm.bpm) issue = 'Saved BPM values were rounded to whole numbers.'
         const mode = parseSyncMode(record.mode)
         for (const candidate of ['bpm', 'time', 'manual'] as const) {
           createTimeline(script.cues, candidate, presets)
@@ -52,7 +55,7 @@ export function loadLocalPresets(access: StorageAccess = browserStorage): {
 export function saveLocalPresets(records: SavedPresets, access: StorageAccess = browserStorage): boolean {
   try {
     const scripts = Object.fromEntries(Object.entries(records).map(([id, record]) => [
-      id, { mode: parseSyncMode(record.mode), presets: parseSyncPresets(record.presets) },
+      id, { mode: parseSyncMode(record.mode), presets: normalizeLivePresets(record.presets) },
     ]))
     access().setItem(LOCAL_PRESETS_KEY, JSON.stringify({ version: 1, scripts }))
     return true

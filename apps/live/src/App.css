@@ -6,6 +6,11 @@
   min-inline-size: 0;
 }
 
+.live-brand-actions {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+
 .live-brand {
   display: flex;
   align-items: center;

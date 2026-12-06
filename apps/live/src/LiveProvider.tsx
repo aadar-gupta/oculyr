@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDefaultDisplay, parseDisplayPreferences, parseSyncPresets } from '@oculyr/shared-types'
@@ -8,10 +8,9 @@ import { LiveContext } from './context'
 import type { LiveSession } from './context'
 import { loadLocalPresets, saveLocalPresets } from './local-presets'
 import { registerOfflineShell } from './offline'
+import { normalizeLivePresets } from './timing-values'
 
 const RENDER_INTERVAL_MS = 100
-const COUNTDOWN_BEATS = 4
-const COUNTDOWN_MS = 3000
 
 export function LiveProvider({ children }: { children: ReactNode }) {
   const [modes, setModes] = useState<Record<string, SyncMode>>({})
@@ -23,6 +22,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [offlineStatus, setOfflineStatus] = useState('Checking offline support')
   const [session, setSession] = useState<LiveSession | null>(null)
   const [preparationId, setPreparationId] = useState(0)
+  const pendingStarts = useRef(new WeakSet<PlaybackEngine>())
   const location = useLocation()
 
   useEffect(() => {
@@ -38,7 +38,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       engine.pause()
       return
     }
-    if (engine.getSnapshot().status === 'idle') engine.start()
+    if (pendingStarts.current.delete(engine)) {
+      if (engine.getSnapshot().status === 'idle') engine.start()
+      else engine.resume()
+    }
     let timer: ReturnType<typeof setTimeout> | undefined
     function cancel() {
       if (timer !== undefined) clearTimeout(timer)
@@ -89,7 +92,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   function applyPreset<M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M], save: boolean) {
     try {
-      const presets = parseSyncPresets({ ...presetsFor(script), [mode]: preset })
+      const presets = normalizeLivePresets({ ...presetsFor(script), [mode]: preset })
       createTimeline(script.cues, mode, presets)
       setDrafts(previous => ({ ...previous, [script.id]: presets }))
       if (save) {
@@ -112,11 +115,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function begin(script: Script) {
+  function begin(script: Script, selectedMode?: SyncMode, selectedPresets?: SyncPresets) {
     session?.engine.pause()
-    const mode = modeFor(script)
-    const presets = presetsFor(script)
-    const engine = new PlaybackEngine({ cues: script.cues, mode, presets })
+    const mode = selectedMode ?? modeFor(script)
+    const presets = normalizeLivePresets(selectedPresets ?? presetsFor(script))
+    const engine = session?.scriptId === script.id ? session.engine
+      : new PlaybackEngine({ cues: script.cues, mode, presets })
+    if (session?.scriptId === script.id) {
+      engine.setPreset(mode, presets[mode])
+      engine.switchMode(mode)
+    }
+    pendingStarts.current.add(engine)
+    setModes(previous => ({ ...previous, [script.id]: mode }))
     setSession({ scriptId: script.id, engine })
   }
 
@@ -133,18 +143,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setMode: (id, mode) => setModes(previous => ({ ...previous, [id]: mode })),
       display,
       setDisplay: patch => setDisplay(previous => parseDisplayPreferences({ ...previous, ...patch })),
-      countdownFor: script => {
-        const mode = modeFor(script)
-        const presets = presetsFor(script)
-        return mode === 'bpm' ? presets.bpm.countdownBeats > 0 : presets[mode].countdownMs > 0
-      },
-      setCountdown: (script, enabled) => {
-        const mode = modeFor(script)
-        const preset = presetsFor(script)[mode]
-        applyPreset(script, mode, mode === 'bpm'
-          ? { ...preset, countdownBeats: enabled ? COUNTDOWN_BEATS : 0 }
-          : { ...preset, countdownMs: enabled ? COUNTDOWN_MS : 0 }, false)
-      },
       begin,
       exit: () => {
         if (session) {
@@ -156,6 +154,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           })
         }
         setSession(null)
+        setPreparationId(previous => previous + 1)
+      },
+      reset: () => {
+        session?.engine.stop()
+        setSession(null)
+        setDrafts({})
+        setModes({})
         setPreparationId(previous => previous + 1)
       },
     }}>

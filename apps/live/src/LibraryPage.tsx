@@ -1,12 +1,11 @@
-import { Button, ButtonRail, ListItem, Page, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { ListItem, Page, VerticalList } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate } from 'react-router-dom'
 import { SAMPLE_SCRIPTS } from './samples'
 
 export function LibraryPage() {
   const navigate = useNavigate()
   return (
-    <Page headerText="Home" headerMetadata="Local samples" enableSystemBarInset={false}>
-      <div className="live-action-shell">
+    <Page headerText="Select track" headerMetadata="Local samples" enableSystemBarInset={false}>
         <VerticalList insetForHeader ariaLabel="Sample scripts">
           {SAMPLE_SCRIPTS.map((script, index) => (
             <ListItem
@@ -18,10 +17,6 @@ export function LibraryPage() {
             />
           ))}
         </VerticalList>
-        <div className="live-action-dock">
-          <ButtonRail><Button title="Settings" onClick={() => navigate('/settings')} /></ButtonRail>
-        </div>
-      </div>
     </Page>
   )
 }

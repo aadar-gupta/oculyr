@@ -63,7 +63,7 @@ export function offlineShellPlugin(): Plugin {
     configResolved(config) { directory = resolve(config.root, config.build.outDir) },
     async closeBundle() {
       const names = (await readdir(directory, { recursive: true })).filter(name =>
-        name.startsWith('assets/') || ['index.html', 'oculyr.png', 'oculyr-wordmark.webp'].includes(name),
+        name.startsWith('assets/') || ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', 'settings-cog.svg'].includes(name),
       ).filter(name => !name.endsWith('.map')).sort()
       const files: string[] = []
       const hash = createHash('sha256')

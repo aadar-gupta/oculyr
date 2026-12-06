@@ -1,4 +1,7 @@
-import { parseBpm, parseDurationMs, ValidationError } from '@oculyr/shared-types'
+import {
+  MAX_BPM, MIN_BPM, parseBpm, parseDurationMs, parseSyncPresets,
+  stepDurationMs, ValidationError,
+} from '@oculyr/shared-types'
 import type { TapMode } from '@oculyr/sync'
 
 export function decimalInput(text: string, field: string): number {
@@ -10,9 +13,29 @@ export function decimalInput(text: string, field: string): number {
   return value
 }
 
+export function normalizeLivePresets(value: unknown) {
+  const presets = parseSyncPresets(value)
+  return parseSyncPresets({
+    ...presets, bpm: { ...presets.bpm, bpm: Math.round(presets.bpm.bpm) },
+  })
+}
+
+export type TimingStep = -10 | -1 | 1 | 10
+
+export function adjustTiming(value: number, mode: TapMode, delta: TimingStep): number {
+  if (mode === 'bpm') {
+    return Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(parseBpm(value)) + delta))
+  }
+  let next = parseDurationMs(value)
+  for (let i = 0; i < Math.abs(delta); i++) {
+    next = stepDurationMs(next, delta > 0 ? 'next' : 'previous')
+  }
+  return next
+}
+
 export function timingInput(text: string, mode: TapMode): number {
   const value = decimalInput(text, mode === 'bpm' ? 'BPM' : 'Seconds')
-  return mode === 'bpm' ? parseBpm(value) : parseDurationMs(value * 1000)
+  return mode === 'bpm' ? Math.round(parseBpm(value)) : parseDurationMs(value * 1000)
 }
 
 export function timingText(value: number, mode: TapMode): string {
@@ -20,7 +43,7 @@ export function timingText(value: number, mode: TapMode): string {
     const minutes = value / 60_000
     return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
   }
-  return `${new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(mode === 'bpm' ? value : value / 1000)} ${mode === 'bpm' ? 'BPM' : 'seconds'}`
+  return `${new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(mode === 'bpm' ? Math.round(value) : value / 1000)} ${mode === 'bpm' ? 'BPM' : 'seconds'}`
 }
 
 /** Custom decimals sit between standard stops; merely opening the dial never snaps them. */

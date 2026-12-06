@@ -5,7 +5,7 @@ import {
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { LiveProvider } from './LiveProvider'
 import { SettingsPage } from './SettingsPage'
-import { StartPage } from './StartPage'
+import { BpmPage } from './BpmPage'
 import { TimingPage } from './TimingPage'
 import { LibraryPage } from './LibraryPage'
 import { MissingPage } from './MissingPage'
@@ -29,7 +29,7 @@ function LiveApp() {
                       <Route path="/" element={<LibraryPage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/scripts/:id" element={<SetupPage />} />
-                      <Route path="/scripts/:id/start" element={<StartPage />} />
+                      <Route path="/scripts/:id/bpm" element={<BpmPage />} />
                       <Route path="/scripts/:id/timing" element={<TimingPage />} />
                       <Route path="/scripts/:id/perform" element={<PerformanceRoute />} />
                       <Route path="*" element={<MissingPage />} />

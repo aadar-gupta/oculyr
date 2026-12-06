@@ -1,13 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
-import { decimalInput, dialPosition, timingInput, timingText } from '../src/timing-values.js'
+import { adjustTiming, decimalInput, dialPosition, normalizeLivePresets, timingInput, timingText } from '../src/timing-values.js'
+import { createDefaultPresets } from '@oculyr/shared-types'
 
 describe('Live timing values', () => {
   it.each(['', '-1', 'NaN', 'Infinity', '1e3', '1,25', '1.2.3'])('rejects invalid decimal %s', text => {
     expect(() => decimalInput(text, 'value')).toThrow()
   })
+  it.each([
+    [120, -10, 110], [120, -1, 119], [120, 1, 121], [120, 10, 130],
+    [5, -10, 1], [295, 10, 300], [1, -1, 1], [300, 1, 300],
+  ] as const)('adjusts BPM %s by %s to %s', (value, step, expected) => {
+    expect(adjustTiming(value, 'bpm', step)).toBe(expected)
+  })
+  it('uses standard time stops and rounds only BPM in saved presets', () => {
+    expect(adjustTiming(59_000, 'time', 1)).toBe(60_000)
+    expect(adjustTiming(1000, 'time', 10)).toBe(11_000)
+    expect(adjustTiming(600_000, 'time', 10)).toBe(600_000)
+    const defaults = createDefaultPresets()
+    const normalized = normalizeLivePresets({
+      ...defaults, bpm: { ...defaults.bpm, bpm: 87.5, beatsPerCue: 0.5 },
+      time: { ...defaults.time, durationMs: 1234.5 },
+    })
+    expect(normalized.bpm.bpm).toBe(88)
+    expect(normalized.bpm.beatsPerCue).toBe(0.5)
+    expect(normalized.time.durationMs).toBe(1234.5)
+  })
   it('preserves valid fractional input and validates mode bounds in milliseconds', () => {
-    expect(timingInput('120.5', 'bpm')).toBe(120.5)
+    expect(timingInput('120.5', 'bpm')).toBe(121)
     expect(timingInput('1.2345', 'time')).toBe(1234.5)
     expect(timingInput('600', 'time')).toBe(600_000)
     expect(() => timingInput('0.9', 'time')).toThrow()
@@ -21,6 +41,6 @@ describe('Live timing values', () => {
     expect(dialPosition(300, STANDARD_BPM_VALUES)).toBe(299)
     expect(dialPosition(301, STANDARD_BPM_VALUES)).toBe(299)
     expect(timingText(1250, 'time')).toBe('1.25 seconds')
-    expect(timingText(120.5, 'bpm')).toBe('120.5 BPM')
+    expect(timingText(120.5, 'bpm')).toBe('121 BPM')
   })
 })

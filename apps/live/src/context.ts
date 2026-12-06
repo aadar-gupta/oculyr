@@ -19,10 +19,9 @@ interface LiveState {
   readonly setMode: (id: string, mode: SyncMode) => void
   readonly display: DisplayPreferences
   readonly setDisplay: (patch: Partial<DisplayPreferences>) => void
-  readonly countdownFor: (script: Script) => boolean
-  readonly setCountdown: (script: Script, enabled: boolean) => void
-  readonly begin: (script: Script) => void
+  readonly begin: (script: Script, mode?: SyncMode, presets?: SyncPresets) => void
   readonly exit: () => void
+  readonly reset: () => void
 }
 
 export const LiveContext = createContext<LiveState | null>(null)
