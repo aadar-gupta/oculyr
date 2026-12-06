@@ -48,7 +48,10 @@ export async function pressButton(page: Page, name: string) {
       await expect(requested).toBeVisible()
     }
   }
-  const button = page.getByRole('button', { name: target === 'Resume' ? /^Resume\b/ : target, exact: target !== 'Resume' })
+  const stateAction = target === 'Resume' || target === 'Restart'
+  const button = page.getByRole('button', {
+    name: stateAction ? new RegExp(`^${target}\\b`) : target, exact: !stateAction,
+  })
   await button.focus()
   await button.press('Enter')
   if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()

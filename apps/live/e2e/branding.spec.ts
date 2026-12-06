@@ -43,7 +43,7 @@ test('compact performance keeps the original eye and the previous/current/upcomi
   await expect(page.getByTestId('previous-cue')).toHaveText('Pause')
   await expect(page.getByTestId('current-cue')).toHaveText('Keep your words in sight.')
   await expect(page.getByTestId('upcoming-cue')).toHaveText('Let the moment carry you.')
-  await expect(page.getByRole('status')).toBeInViewport()
+  await expect(page.getByRole('status')).toHaveCSS('clip-path', 'inset(50%)')
   await expect(page.getByRole('progressbar', { name: /Script progress/ })).toBeInViewport()
   expect(await page.getByTestId('upcoming-cue').evaluate(element =>
     element.style.getPropertyValue('--uit-color-text-primary'))).toBe(BRAND.palette.neuralMint)

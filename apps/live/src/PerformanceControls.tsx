@@ -18,7 +18,10 @@ export function PerformanceControls() {
   const live = useLive()
   const script = findSample(id)
   if (!script) return <MissingPage />
-  if (!live.session || live.session.scriptId !== id) return <SetupPage />
+  if (!live.session || live.session.scriptId !== id) {
+    if (live.activePath !== `/scripts/${script.id}/controls`) return null
+    return <SetupPage />
+  }
   return <Controls script={script} engine={live.session.engine} />
 }
 

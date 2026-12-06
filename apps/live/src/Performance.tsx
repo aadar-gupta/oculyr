@@ -21,6 +21,7 @@ export function PerformanceRoute() {
   const script = findSample(id)
   if (!script) return <MissingPage />
   if (!live.session || live.session.scriptId !== id) {
+    if (live.activePath !== `/scripts/${script.id}/perform`) return null
     return <SetupPage />
   }
 
@@ -131,7 +132,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                 </TextView>}
               </div>
               {countingIn ? <div className="performance-countdown">
-                <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
+                <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
                   {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
                 </TextView>
                 <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
@@ -148,7 +149,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                   </div>
                 )}
                 <div className="cue-block" style={cueTheme} data-testid="current-cue">
-                  <TextView as="p" textStyle={currentStyle}>
+                  <TextView as="h1" textStyle={currentStyle}>
                     <strong>{state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}</strong>
                   </TextView>
                 </div>

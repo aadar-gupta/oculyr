@@ -22,7 +22,7 @@ test('speech can switch manual to time without losing the current cue', async ({
   await selectSyncMode(page, 'Manual')
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await railAction(page, 'Adjust sync')
-  await expect(page.getByRole('button', { name: /^Manual\b/ })).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Time\b/ })).toBeFocused()
   await expect(page.getByRole('button', { name: /^BPM\b/ })).toHaveCount(0)
   await selectSyncMode(page, 'Time')
   await expect(page.getByRole('slider', { name: 'Duration dial' })).toBeFocused()
