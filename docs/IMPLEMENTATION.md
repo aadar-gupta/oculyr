@@ -1,0 +1,227 @@
+# Oculyr implementation and acceptance plan
+
+## Product and delivery contract
+
+**Oculyr — In sight. In sync.**
+
+Oculyr Studio manages scripts and performances; Oculyr Live displays cues on Meta Ray-Ban Display; Oculyr Sync provides deterministic timing; Oculyr Connect pairs and authorizes devices.
+
+The master project specification is the product requirement. This document maps it to reviewable milestones, not an assertion that the product exists yet. No native companion app is required. Future mobile scope is in [MOBILE.md](MOBILE.md).
+
+After **every checkpoint**, stop so the user can commit. Wait for explicit continuation. Never combine Studio and Live frontend implementation in one checkpoint. Do not automatically commit or push. Larger milestones can be divided further; do not skip acceptance criteria to fit a checkpoint.
+
+## Baseline
+
+At inspection, both frontend workspaces are Vite React/TypeScript starters. Studio has React Router and Lucide installed; both have Supabase JS. The root has npm workspaces, Vitest, and the Supabase CLI. Shared packages, Tailwind, real product screens, backend migrations, browser tests, and CI are not yet implemented.
+
+Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit exports, and ESM-compatible consumption. The two apps remain independently buildable from the repository root.
+
+## Architecture and boundaries
+
+- `apps/studio`: responsive dashboard, routes, themes, editor, library, auth, device management.
+- `apps/live`: official Meta UI Toolkit shell, focus-driven flows, performance rendering and device transport. Avoid loading the full Studio/editor stack.
+- `packages/shared-types`: validated entities/contracts, mode-specific presets, bounds/selectors, display preferences, and centralized Oculyr identity/palette.
+- `packages/sync`: pure timeline generation, playback state transitions, tap measurement, injected clock. No browser or backend coupling.
+- `packages/api-client`: typed repository/transport contracts, validated responses, error/cancellation semantics, separate user and device authorization adapters.
+- `supabase`: SQL migrations, RLS, transactional reorder/save operations, profile bootstrap, Edge Functions, security tests.
+- `docs`: implementation evidence, architecture, test procedures, deployment, mobile roadmap.
+
+Local adapters enable early UI work and must be explicitly labeled. Replace them with authorized persistence later; do not silently fall back to demo data on backend errors.
+
+## Verified Meta sources
+
+Reviewed on 2026-12-06:
+
+- [Requested Meta introduction](https://developers.meta.com/wearables/web-apps/).
+- [Current setup documentation](https://wearables.developer.meta.com/docs/develop/webapps).
+- [Build overview](https://wearables.developer.meta.com/docs/develop/webapps/build/overview/).
+- [Display/layout](https://wearables.developer.meta.com/docs/develop/webapps/build/display-and-layout/).
+- [Input/navigation](https://wearables.developer.meta.com/docs/develop/webapps/build/input-and-navigation/).
+- [Storage/offline](https://wearables.developer.meta.com/docs/develop/webapps/build/storage-and-offline-support/).
+- [Testing and simulator](https://wearables.developer.meta.com/docs/develop/webapps/test/).
+- `~/Developer/reference/meta-wearables-webapp`, revision `1fd6a9f52fbda20ce065f47b7144f019807abc00`: README and AGENTS guidance.
+- `~/Developer/reference/meta-ray-ban-display-ui-toolkit-web`, revision `61e20dcbcd9435d585fa99a5c56c603acbc71988`: README, manifest, and `llm-skills/wearables-ui-toolkit-web/SKILL.md`.
+
+The public Meta documentation MCP is not connected in this session; official pages and local references were used instead. Recheck current guidance at implementation time, especially when runtime or toolkit versions change.
+
+### Confirmed constraints
+
+- Standard arrow-key events drive spatial focus; Enter/select activates the focused control. Use a single semantic click path, not invented pinch events.
+- The toolkit provides focus, materials, typography, and application services through public npm packages. Read task-specific toolkit guidance before authoring Live UI.
+- The display is additive: black adds no light and is not an opaque visual shield. Use the toolkit window-background token and test varied surroundings.
+- Validate at 600 × 600; do not hardcode a 600-pixel application canvas.
+- Back traverses browser history, then reaches the native boundary. The runtime limits `pushState` history to five total entries; use a shallow flow and replace transient wizard state.
+- Continuous pointer drag is optional and requires initial page-level opt-in. Discrete focus/select must work without it.
+- Web Storage supports small string state but can fail or disappear. Service Workers and Cache Storage can support an offline shell after successful online installation and activation.
+- Actual request outcomes, not `navigator.onLine` alone, determine service availability.
+- Reference targets include a 30 Hz panel, fewer than 15 initial requests, and under 300 KB first-load transfer. These are targets, not measured Oculyr device results.
+- Public HTTPS is required for glasses loading. Cloudflare Pages is a supported hosting option; deploying still requires explicit approval.
+
+### Unknowns and release gates
+
+No physical glasses or official simulator extension have been exercised. Display suspension, background clock continuity, storage quotas, device token persistence, actual drag behaviour, long-session battery use, and readable type sizes require runtime/device validation. Do not claim wake-lock or continuous background playback support.
+
+Initial safety policy: pause performance when visibility is lost, suspend rendering/polling, and require an explicit resume after return. Reconcile using monotonic timestamps while active; never imply that a suspended page continued reliably. Confirm this policy in lifecycle tests before release.
+
+Persistent device credentials need a documented browser threat model. Default to in-memory credentials for the first connected prototype; do not silently store bearer secrets in `localStorage`. Durable re-pair avoidance remains a security/design gate until a supported approach is selected.
+
+The official simulator is a separate Chrome extension. A Playwright 600 × 600 viewport does not count as using it. Physical testing requires approved HTTPS hosting, the Meta AI app/runtime prerequisites, and available hardware.
+
+## Playback behaviour contract
+
+- BPM 1–300 inclusive; default 120; default 4 beats per cue; duration = `60000 / bpm * beats`. Beat overrides may be fractional and must be finite and positive.
+- Time values are milliseconds internally. Standard selector order is 1–59 seconds, then 1–10 minutes (no duplicated 60-second entry). Centralize the 600,000 ms maximum.
+- Proposed custom-time minimum is 1,000 ms, consistent with the standard selector; decimal seconds at or above that minimum remain valid. Treat changing this product assumption as an explicit decision.
+- Keep separate presets for each mode, including countdown/start-offset choices. Selecting another mode must not discard existing values.
+- Use absolute cue start/end timestamps and binary search or equivalent deterministic lookup. Reconcile after delayed frames without accumulating interval drift.
+- Explicitly define empty-script, end, restart, seek, pause, resume, countdown, and offset semantics in package APIs/tests. Offsets are nonnegative playback positions into the generated timeline; countdown occurs before the offset position begins.
+- A manual transition never advances a cue because time passed. Switching modes preserves the current cue; document whether fractional cue progress is preserved or reset.
+- Tap input uses an injected monotonic clock, up to eight recent valid intervals, at least four accepted taps, arithmetic interval mean, and an interval-variation stability measure. BPM = `60000 / meanIntervalMs`.
+- Reject duplicate/non-monotonic/impossible intervals without corrupting valid history. BPM inactivity must allow 60-second intervals; time inactivity must allow 600-second intervals plus tolerance. Thresholds and duplicate tolerance must be named/tested constants.
+- Boundary measurements remain visibly out of range until corrected or explicitly accepted at a displayed boundary; no hidden clamping.
+- A single select advances manual mode or pauses/resumes automatic mode. Provide documented directional/focused commands for previous/next/restart and emergency manual switch without hijacking system gestures.
+- Download full selected scripts before performance; preview and playback use the same engine.
+
+## Milestones and commit checkpoints
+
+### 0 — Engineering preparation
+
+Deliver `AGENTS.md`, this plan, and the future mobile guide. Record inspected source revisions, known constraints, baseline checks, and unsupported claims.
+
+Acceptance: no app-source changes, no credentials copied, baseline builds/lint pass, clear separate Studio/Live checkpoints.
+
+Suggested commit: `docs: establish Oculyr engineering rules and implementation roadmap`
+
+### 1 — Shared contracts and Oculyr Sync
+
+Implement `@oculyr/shared-types` and `@oculyr/sync` with runtime validation, reusable limits/branding, selector ordering, mode presets, timeline generation, playback state machine, injected clock, and tap measurement. Define immutable snapshots and subscriptions without UI/network dependencies.
+
+Acceptance: strict package typechecks and both app builds pass; malformed numeric inputs are rejected; fractional beats/decimal durations are preserved; independent presets, overrides, countdown/offset, seek, delayed rendering, mode switches, and terminal states have explicit contracts. Real automated regression coverage follows in checkpoint 2, so do not claim full behavioural verification yet.
+
+Suggested commit: `feat(sync): add shared contracts and deterministic playback engine`
+
+### 2 — Playback engine regression suite
+
+Wire root Vitest commands and deterministic fake-clock tests. Cover boundaries, selector ordering, decimal durations, tap mean/window/stability/resets, invalid taps, per-cue overrides, exact boundary progression, drift, pause/resume, seeks, mode switching, empty/end cases, countdown and offsets.
+
+Acceptance: `npm test` executes real tests and fails for regressions; package typechecks, app lint, and both production builds pass.
+
+Suggested commit: `test(sync): cover timing boundaries and playback transitions`
+
+### 3 — Live local prototype
+
+Change Live only, plus necessary shared contracts/docs. Install public Meta UI packages without checkout aliases. Build shallow library/script/setup/performance routes with clearly labeled samples, manual/automatic playback, three cue layouts, accessible configuration, progress/counters, wrapping, and completion/restart flow.
+
+Acceptance: toolkit structure checks, typecheck/build/lint, browser directional/select/focus tests at 600 × 600 and desktop resizing; one activation produces one action. All performance actions remain reachable, system Back is preserved, no per-cue networking. Report official simulator/hardware checks separately.
+
+Suggested commit: `feat(live): add local wearable performance prototype`
+
+### 4 — Live timing and lifecycle
+
+Implement bounded horizontal BPM/time selectors, discrete fallback, tap-to-sync, counts/stability/reset/confirm/fine-tuning, countdown/start offset, and current-session versus saved-default actions through a local repository. Add cache/storage failure handling and visibility-safe resource cleanup.
+
+Acceptance: 1/300 BPM and 1/600-second selector edges do not wrap; fractional/custom presets are not silently snapped; four-tap confirmation and eight-interval window work; mode defaults survive switches. Test hidden/resume, delayed frames, storage exceptions, missing cache and offline shell where available. Durable credential storage is not implied.
+
+Suggested commit: `feat(live): add timing selectors tap sync and lifecycle safeguards`
+
+### 5 — Studio dashboard and editing
+
+Studio-only checkpoint, split further if needed. Add Tailwind, React Router screens, centralized brand tokens, dark/light themes, dashboard recents/favourites/recent performances/devices/quick-create/search, folder-based library and setlists. Editor supports multiline paste preserving blank cues, cue CRUD/rename/duplicate/delete confirmation, drag reorder with keyboard alternatives, line numbers, per-cue timing, independently saved mode presets, tap tools, autosave status/recovery, and engine-backed preview. Use an explicitly local persistence adapter until checkpoint 7.
+
+Acceptance: responsive and keyboard-only flows work; autosave has dirty/saving/saved/error states and prevents stale writes overwriting newer edits. Ordering survives reload, destructive actions confirm, long/empty scripts work, unavailable connected-device functionality is labeled rather than faked. Tests/builds/lint pass.
+
+Suggested commit: `feat(studio): add dashboard library and cue editor`
+
+### 6 — Supabase schema and security
+
+Create migrations for `profiles`, `scripts`, `script_lines`, `folders`, `setlists`, `setlist_items`, `devices`, `pairing_requests`, and `user_preferences`. Include required script fields, all mode presets, timestamps, display preferences, recent-performance metadata, positive/finite timing constraints, ordering uniqueness, indexes, and appropriate cascades. Define owner-consistent foreign keys and atomic script/reorder persistence.
+
+Acceptance: clean local migration/reset succeeds; RLS positive and negative tests use two unrelated users. Test cross-owner line/folder/setlist references, revoked/anonymous access, ordering transactions, update timestamps, cascades and profile bootstrap. Pairing proof/hash columns cannot be selected by ordinary users. Local Docker/Supabase availability is required; blocked database tests block backend completion.
+
+Suggested commit: `feat(db): add Oculyr schema ownership constraints and RLS`
+
+### 7 — Studio authentication and cloud persistence
+
+Studio only: registration/login/logout, verification-pending handling, recovery/reset routes, account settings, protected routes, and Supabase repository adapter. Keep public config separate from server secrets. Add stale-write/version handling and remote error recovery.
+
+Acceptance: verify email callback and recovery flows against local Supabase; expired/invalid sessions cannot read data; logout clears private UI/cache; independent presets and reordered content round-trip; no service key enters bundles. Tests/builds/lint pass.
+
+Suggested commit: `feat(studio): add Supabase authentication and persistent library`
+
+### 8 — Connect backend and shared client
+
+Implement anonymous pairing initiation with high-entropy device proof and expiring human code, authenticated user approval, credential exchange, owner-scoped wearable endpoints, naming/last-seen/revocation, and `@oculyr/api-client` device transport.
+
+Proposed initial policy: cryptographic 256-bit device credentials/proof, 8-character unambiguous pairing code, 10-minute expiry, bounded polling with backoff and persistent per-source/code/device rate limits. Finalize exact limits with abuse tests; short codes alone are not credentials.
+
+Acceptance: hash credentials at rest, enforce origin/body limits, check credential/device status on every protected request, rotate/exchange atomically once, and never return a service key. Test expiration, guessing/rate limits, approval and exchange races, replay, wrong claimant, unrelated user, forged owner IDs, revocation, redacted logs, and retry behaviour. Edge Functions tests must include real authorization, not only mocks.
+
+Suggested commit: `feat(connect): add secure pairing and authorized device endpoints`
+
+### 9 — Studio Connect management
+
+Studio only: enter/approve code, device names, connected/last-seen status, revoke/remove confirmation, expiration/errors and rate-limit feedback.
+
+Acceptance: signed-out and cross-user approval is denied, consumed/expired codes cannot be reused, revocation is visible and persists; tests/builds/lint pass.
+
+Suggested commit: `feat(studio): add Connect approval and device management`
+
+### 10 — Live pairing and script synchronization
+
+Live only: pairing screen/status, bounded polling cancellation, secure session credential handling, authorized library/setlist download, save-default operation, and full-script readiness before playback.
+
+Acceptance: pairing/expiry/revoke/reconnect work against local backend; script playback makes no cue requests; auth errors never fall back to a different user's cached content; already loaded offline data and revocation limitations are explained. Test session end, unpair cleanup, cache failure and token-loss recovery; tests/builds/lint pass.
+
+Suggested commit: `feat(live): connect paired devices and preload performance scripts`
+
+### 11 — Production build and deployment preparation
+
+Repository configuration: environment examples without secrets, comprehensive ignore rules, GitHub Actions, security headers, SPA routing, and Cloudflare Pages instructions. Root build commands: Studio `npm run build:studio` → `apps/studio/dist`; Live `npm run build:live` → `apps/live/dist`. Proposed domains `app.oculyr.com` and `live.oculyr.com` are unregistered placeholders until confirmed.
+
+Acceptance: CI uses the root lockfile and runs accumulated checks; both root-triggered builds and direct route loads work; CORS/CSP/callback URLs are documented; security headers allow required toolkit/runtime behaviour. Do separate Studio and Live frontend configuration sub-checkpoints if app files need changes. No Pages projects, domains or external deployments are created.
+
+Suggested commit: `chore: prepare CI and Cloudflare Pages deployment configuration`
+
+### 12 — Studio browser integration coverage
+
+Studio-only Playwright tests: auth lifecycle, dashboard/library/editor/setlists, autosave failures, mode settings, device approval/revocation, keyboard alternatives, accessibility, responsive themes. Use isolated local users and deterministic fixtures.
+
+Acceptance: browsers and backend prerequisites are present; tests run, not merely compile. Cross-user and anonymous requests fail; no production credentials are used; full regression/build checks pass.
+
+Suggested commit: `test(studio): cover authenticated editing and device management`
+
+### 13 — Live browser and simulator validation
+
+Live-only Playwright tests: focus/select, dial limits, tap measurement, countdown, all playback modes/layouts, duplicate activation, hidden/resume, long text, error/offline recovery, pairing and revocation. Document and execute the official extension procedure when available.
+
+Acceptance: use production builds; verify no clipped focus/required controls and no cue fetches during performance. Record simulator version/scenes/results if actually run, otherwise leave its validation blocked. Automated browser emulation must not be relabeled simulator or hardware evidence.
+
+Suggested commit: `test(live): cover wearable navigation timing and offline flows`
+
+### 14 — Documentation and release readiness
+
+Complete architecture, local setup, environment, security/pairing protocol, API, testing and Cloudflare deployment guides. Supply physical hardware checklist covering bright/dark surroundings, Neural Band and fallback input, long scripts, suspension, offline/eviction, battery, updates, unpair/revoke and system exit.
+
+Acceptance: clean-install instructions are verified, all automated checks pass or are explicitly blocked, simulator/hardware evidence is distinguished, remaining product/security limitations are visible, and no unsupported device claims are made. Physical acceptance remains a release blocker if hardware is unavailable.
+
+Suggested commit: `docs: complete deployment security and hardware validation guides`
+
+## Validation policy
+
+Run accumulated real unit tests, strict package/app typechecks, relevant lint, and both production builds after each checkpoint. Initially app builds include TypeScript checks. Introduce dedicated package/typecheck scripts as packages appear. Baseline `npm test` deliberately fails with an npm placeholder and is not a usable suite yet.
+
+For Live, apply current official toolkit validation and keyboard/browser quality gates; adapt invocation to the root workspace lockfile without patching dependencies or validators. Browser infrastructure, local Supabase/Docker, and the simulator extension may require explicit local setup; record failures honestly.
+
+No physical-hardware, load/security-audit, production-deployment, or performance claims are supported by a successful desktop build alone.
+
+## Evidence log
+
+### Checkpoint 0
+
+- Research: official pages and both local reference revisions listed above inspected.
+- `npm run build`: passed for Studio and Live, including `tsc -b`.
+- `npm run lint --workspaces --if-present`: passed for both starter apps.
+- Unit tests: not available yet; root test script is still a placeholder.
+- Supabase integration, Playwright, official simulator, physical hardware: not run.
+- Changes: engineering rules, detailed milestone plan, optional mobile expansion guide; no app implementation changes.
+- Next: user commits checkpoint 0 and explicitly continues to checkpoint 1.

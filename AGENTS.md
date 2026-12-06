@@ -1,0 +1,67 @@
+# Oculyr engineering rules
+
+## Delivery workflow
+
+- Read this file and `docs/IMPLEMENTATION.md` before making changes. The user's master specification defines product scope.
+- Work on one checkpoint at a time. Stop after each checkpoint, report validation and remaining limitations, suggest a commit message, and wait for explicit continuation.
+- Keep Studio and Live frontend changes in separate checkpoints, including authentication, pairing, deployment integration, and browser tests. Shared packages/backend may have their own checkpoints.
+- Never commit, amend history, push, deploy, purchase domains, or create paid resources without explicit permission for that action. The user makes milestone commits.
+- Update the implementation evidence log after each checkpoint. Planned, implemented, tested, blocked, and hardware-verified are distinct states.
+- Future iOS/Android apps are optional and documented in `docs/MOBILE.md`; do not scaffold them or make them prerequisites for the web MVP.
+
+## Architecture
+
+- Use npm workspaces and strict TypeScript. Preserve the root lockfile; do not commit dependency directories or build output.
+- `apps/studio`: dashboard, React Router, Tailwind, authentication, editing, device management.
+- `apps/live`: lightweight wearable UI, official Meta UI Toolkit, authorized device API, preloaded performance content.
+- `packages/shared-types`: transport/domain types, runtime validation, timing limits, reusable branding constants.
+- `packages/sync`: framework-independent playback/tap logic. No React, DOM, network, storage, or Supabase dependencies.
+- `packages/api-client`: transport interfaces/adapters and response validation; do not couple shared domain logic to browser storage.
+- `supabase`: migrations, RLS, transactional operations, Edge Functions, and backend security tests.
+- Keep sample/local data explicitly labeled. Never report local demo data as synchronized or authenticated.
+
+## Playback correctness
+
+- Use absolute timelines and an injectable monotonic clock defaulting to `performance.now()`. Timers request updates; they are not the source of elapsed time.
+- Preserve independent BPM, time, and manual settings when switching modes. Keep the current cue during mid-performance mode changes.
+- Centralize BPM bounds 1–300, default 120, default beats per cue 4, and maximum cue duration 600,000 ms. Validate finite numeric inputs; preserve fractional beats and decimal durations.
+- Standard time choices are 1–59 seconds followed by 1–10 whole minutes. Custom dashboard/tap durations must remain within explicitly defined bounds.
+- Tap measurement uses at most eight valid intervals and requires at least four accepted taps. Reject non-monotonic/duplicate input; use separate BPM/time reset thresholds. Show instability and range boundaries instead of silently clamping.
+- One select activation causes one action. Prefer the Toolkit button's single `onClick`; do not attach a second Enter-to-click path or time-based click debounce.
+- Download the complete script before playback. Playback must not depend on cue-by-cue requests or an open network connection.
+- BPM is a local clock, not automatic synchronization to external music.
+
+## Meta platform
+
+- Before wearable changes, read official documentation and relevant toolkit guidance; never invent proprietary events or APIs.
+- Sources: https://developers.meta.com/wearables/web-apps/ and https://wearables.developer.meta.com/docs/develop/webapps/.
+- Reference checkouts live outside this repository at `~/Developer/reference/meta-wearables-webapp` and `~/Developer/reference/meta-ray-ban-display-ui-toolkit-web`. Re-read their relevant skill guidance before UI implementation. Do not copy or mutate reference repositories.
+- Consume published `@wearables-ui-toolkit/mrbd` and, when used, `@wearables-ui-toolkit/icons` public exports. No local checkout aliases, implementation imports, dependency patches, or manually imported toolkit stylesheet.
+- Render inside the Toolkit `App`; use semantic tokens and documented component props. Centralize Oculyr branding without overriding component internals.
+- Validate at 600 × 600 but size from the available viewport. Use the toolkit window-background token, visible focus, high-contrast text, and intentional overflow.
+- Let the Toolkit/browser handle ordinary arrow navigation and select. Preserve system Back and reserved gestures; keep meaningful history within the documented five-entry limit.
+- Continuous drag is optional, must follow official opt-in rules, and must retain discrete directional alternatives.
+- Feature-detect storage/offline capabilities; catch failures and eviction. Stop unnecessary UI updates, polling, and listeners when hidden/unmounted.
+- Do not assume background execution, wake locks, display persistence, secure durable token storage, or continuity through suspension. Record device evidence before claiming support.
+- Never claim the official simulator or physical hardware was tested unless actually used. Browser emulation alone is neither.
+
+## Security
+
+- Never print or commit secrets, private environment files, device credentials, or authorization headers. Never expose database passwords or service-role/secret keys through `VITE_*`.
+- Commit only placeholder environment examples. Keep `node_modules/`, generated output, private env files, and test artifacts ignored.
+- Enforce RLS on every user-owned table, including indirect ownership and owner-consistent cross-table references.
+- Server endpoints must authenticate and authorize each operation. Validate bodies, bound payloads, apply rate limits, redact logs, and use restrictive CORS.
+- Device pairing needs expiring codes, high-entropy secret proof, server-side credential hashes, atomic single-use approval/exchange, persistent rate limits, and revocation checks.
+- Device requests never receive a database service key or arbitrary owner access. Derive ownership from verified credentials.
+- Revocation stops future authorized requests; it cannot erase a script already downloaded onto an offline device.
+- Do not persist device bearer credentials in ordinary Web Storage without an explicit threat model and documented limitation.
+
+## Quality gates
+
+- After every checkpoint run accumulated unit tests, relevant lint/typechecks, and both production builds. Fix regressions before marking work complete.
+- Baseline commands: `npm run build` and `npm run lint --workspaces --if-present`.
+- Root `npm test` is initially a placeholder; introduce real Vitest scripts in checkpoint 2. Do not describe unavailable tests as passing.
+- Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.
+- Add adversarial tests for invalid timing, delayed rendering, duplicate activation, ownership, pairing races/guessing, and revoked credentials.
+- Keep keyboard-only, reduced-motion, screen-reader, empty/error/offline, and save-conflict behaviour testable.
+- Report exact commands/results and blocked prerequisites. No test bypasses, validator modifications, or invented verification evidence.
