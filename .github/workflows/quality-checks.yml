@@ -145,10 +145,40 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  studio_browser:
+    name: Playwright - Studio Editing, Persistence and Accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+      - name: Install Chromium and Linux browser dependencies
+        run: npm exec -w apps/studio -- playwright install --with-deps chromium
+      - name: Build Studio and test production editing, storage and accessibility
+        run: npm run test:browser:studio
+      - name: Upload Studio browser reports, failure traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser-reports
+          path: |
+            test-results/studio/
+            test-results/studio-browser.xml
+            playwright-report/studio/
+          if-no-files-found: ignore
+          retention-days: 14
+
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -159,9 +189,11 @@ jobs:
           UNIT_TESTS_RESULT: ${{ needs.unit_tests.result }}
           BUILDS_RESULT: ${{ needs.production_builds.result }}
           LIVE_BROWSER_RESULT: ${{ needs.live_browser.result }}
+          STUDIO_BROWSER_RESULT: ${{ needs.studio_browser.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
           test "$LINT_RESULT" = "success"
           test "$UNIT_TESTS_RESULT" = "success"
           test "$BUILDS_RESULT" = "success"
           test "$LIVE_BROWSER_RESULT" = "success"
+          test "$STUDIO_BROWSER_RESULT" = "success"

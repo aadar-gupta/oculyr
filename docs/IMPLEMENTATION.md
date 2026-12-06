@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 0–4 are committed. Before Studio, a user-requested Live refinement replaces the old Ready/Begin flow with direct track → sync method → timing/taps → lyrics navigation, whole-number BPMs, explicit Continue, step buttons and global Home/settings controls. Validation currently passes 159 unit tests and 54 browser checks. Studio is still unchanged; battery optimization and native mobile apps remain deferred.
+Checkpoints 0–4 and the user-requested Live flow refinement are committed. Studio checkpoint 5 is implemented locally and awaiting the user's commit: branded dashboard/library/editor/setlists, validated local autosave, preview, and Song versus Speech / text classification. Validation passes 177 unit tests, 54 Live browser checks and 26 Studio browser checks. Cloud authentication, pairing and persistence, battery optimization and native mobile apps remain deferred.
 
 ## Architecture and boundaries
 
@@ -138,6 +138,14 @@ Suggested commit: `feat(live): add timing selectors tap sync and lifecycle safeg
 
 Studio-only checkpoint, split further if needed. Add Tailwind, React Router screens, centralized brand tokens, dark/light themes, dashboard recents/favourites/recent performances/devices/quick-create/search, folder-based library and setlists. Editor supports multiline paste preserving blank cues, cue CRUD/rename/duplicate/delete confirmation, drag reorder with keyboard alternatives, line numbers, per-cue timing, independently saved mode presets, tap tools, autosave status/recovery, and engine-backed preview. Use an explicitly local persistence adapter until checkpoint 7.
 
+Implementation contract: routes are Dashboard, Library, document editor, Setlists and Settings. The local workspace explicitly identifies original sample content and never claims authentication, cloud synchronization or device pairing. Studio consumes shared types/Sync rather than importing Live source or its UI toolkit. Tailwind is integrated through the Vite plugin; reusable theme tokens and the original Oculyr artwork provide dark/light responsive branding.
+
+Data contract: validate every stored workspace and mutation, maintain cue/item IDs through reordering, preserve blank imported lines and keep mode presets independent. Use a versioned local-only storage key, a debounced latest-state autosave queue, and compare the last-read storage snapshot before saving. Where supported, Web Locks serialize cooperating tabs; unsupported browsers retain best-effort optimistic conflict detection. Quota/denial errors retain unsaved memory state and support backup export/retry. Corrupt existing data is not overwritten with samples; the user explicitly chooses a temporary workspace or reload.
+
+Content classification: Studio documents extend shared playback scripts with validated `textType: 'song' | 'speech'` metadata. The editor offers Song and Speech / text; cards display the type and library filtering combines it with search, folders and favourites. Missing legacy types default to Speech / text; explicitly invalid values block loading rather than silently reclassifying data. New documents default to Speech / text. Classification survives autosave, backups, reload and duplication and never changes cues or any independent timing settings. Live and shared playback source are unchanged. Carry this metadata into the future backend schema and transport contract at checkpoint 6.
+
+Validation contract: unit-test model/order/preset/persistence/conflict behavior; add a separate named Studio Playwright CI job covering document CRUD, paste/blank cues, reordering alternatives, folders/setlists, autosave/reload/failure, preview, keyboard-only use, themes, mobile layout and accessibility. Run the existing full Live suite unchanged. Authentication/backend security remain later milestones, not simulated successes.
+
 Acceptance: responsive and keyboard-only flows work; autosave has dirty/saving/saved/error states and prevents stale writes overwriting newer edits. Ordering survives reload, destructive actions confirm, long/empty scripts work, unavailable connected-device functionality is labeled rather than faked. Tests/builds/lint pass.
 
 Suggested commit: `feat(studio): add dashboard library and cue editor`
@@ -230,6 +238,7 @@ Run accumulated real unit tests, strict package/app typechecks, relevant lint, a
 - **Vite - studio Typecheck and Production Build**: Node 24; `npm run build:studio` compiles shared packages, typechecks Studio and generates its production bundle.
 - **Vite - live Typecheck and Production Build**: Node 24; `npm run build:live` does the equivalent for Live. Each frontend uploads its own production files for review, not deployment.
 - **Playwright - Live Focus, Playback and Accessibility**: Node 24; installs patched Chromium, runs Meta's unmodified structure checker from a commit-pinned official checkout, builds Live and executes production-browser scenarios at 600 × 600 and 1000 × 800. Uploads HTML/JUnit reports, failure traces and screenshots.
+- **Playwright - Studio Editing, Persistence and Accessibility**: Node 24; installs Chromium, builds Studio and runs production-browser checks at 1440 × 1000 and mobile 390 × 844. Covers classification, editing, timing, collections, autosave/recovery, preview, keyboard use, themes and axe accessibility; uploads reports and screenshots.
 - **Required Quality Checks**: waits for every preceding job/matrix and succeeds only when all results are `success`. Failed, cancelled or skipped dependencies cannot turn into a green aggregate result. This is the single check to select for branch protection after the workflow has run.
 
 Each checking/build job uses `actions/checkout@v4` to retrieve source, `actions/setup-node@v4` for the runtime/npm-download cache, and `npm ci` for a locked install. `actions/upload-artifact@v4` retains reports and separate frontend build outputs for 14 days. The aggregate job uses only shell assertions, not repository code or secrets.
@@ -244,11 +253,12 @@ Local commands:
 - `npm run typecheck`: shared package and test/config typechecks; app TypeScript checks also run in production builds.
 - `npm run lint`: package and both frontend linters.
 - `npm run test:browser:live`: builds shared packages and Live, then runs the production Playwright suite.
-- `npm run ci`: all current automated tests and builds used by the workflow, including Live browser tests. The official structure checker is a separate CI step.
+- `npm run test:browser:studio`: builds shared packages and Studio, then runs its production Playwright suite.
+- `npm run ci`: all current automated tests and builds used by the workflow, including both frontend browser suites. The official structure checker is a separate CI step.
 
 Playwright defaults to four workers locally and two when `CI` is set. Override either with a positive integer in `PLAYWRIGHT_WORKERS`, for example `PLAYWRIGHT_WORKERS=6 npm run test:browser:live`. Invalid, fractional, zero, negative or unsafe-integer overrides fail before testing. CLI-native `--workers` remains available. Vitest's automatic worker selection is unchanged.
 
-Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Live's local prototype has browser coverage; Studio browser, backend authorization and native suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
+Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes have browser coverage; backend authorization and native suites are not implemented yet. Add every automated suite to CI in its feature checkpoint. Do not count their absence as success. Simulator/physical-device procedures remain explicit manual release gates.
 
 This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
 
@@ -405,3 +415,19 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - No commit, push, deployment, hardware/simulator test or preview restart was performed. Battery-efficiency optimization remains deferred.
 - Suggested commit: `feat(live): streamline sync flow and timing controls`.
 - Next: user reviews and commits this Live-only refinement before resuming Studio.
+
+### Checkpoint 5 — Studio dashboard, editing and local workspace
+
+- Implemented branded responsive Studio navigation, dashboard statistics/recents/favourites, library search and folders, setlist management, dark/light themes, and explicit local-only/device-unavailable messaging. Original artwork remains unchanged; Studio uses derived wordmark/favicon assets.
+- Added cue editing, multiline paste/import preserving blank and trailing lines, stable-ID drag reorder and keyboard alternatives, duplication/deletion, per-cue overrides, independent mode presets, four-tap measurement, display configuration and Oculyr Sync preview. Preview pauses on visibility loss/page exit and releases its update loop when closed; completed rehearsals populate local recents.
+- Added the requested Song versus Speech / text field, editor selection, library labels/filtering, legacy defaulting and strict validation. Classification survives local autosave, reload and duplication without altering timing or cues.
+- Added validated immutable local workspace snapshots and a 350 ms debounced latest-state autosave store. Web Locks serialize cooperating tabs; last-read fingerprint checks prevent stale writes. Quota failures preserve in-memory edits with backup/retry; corrupt records are never overwritten by sample/temporary data. Without Web Locks, cross-tab protection remains best effort.
+- Added 18 Studio unit regressions and 13 production-browser scenarios across desktop/mobile (26 checks), including storage failures/conflicts, classification migration, long imports/drag reorder, empty documents, keyboard focus, themes and axe checks. Fixed a library heading-level violation found by axe. Froze the tap regression clock so action-processing latency does not contaminate the injected 500 ms intervals; six repeated tap checks passed.
+- Final `npm run ci`: passed locally on macOS / Node 26.14.0: strict typechecks, all linters, 177 unit tests, coverage thresholds, both builds, 54 unchanged Live browser checks and 26 Studio browser checks. Shared-package coverage remains 99.46% statements, 98.84% branches, 100% functions/lines; this is not whole-Studio coverage.
+- Added a required named Studio browser job to push/PR CI and to the fail-closed aggregate; parsed workflow YAML and verified its suite command/dependency. The uncommitted workflow has not run on GitHub.
+- Inspected production dashboard/editor screenshots on desktop and mobile; browser checks found no horizontal page overflow and no axe violations on the exercised screens. Screenshot artifacts remain ignored under `test-results/studio/`.
+- `npm audit`: zero vulnerabilities. `git diff --check`: passed. Meta's unmodified Live structure validator: passed. Studio JavaScript is approximately 324 KB minified / 101 KB gzip. The existing Live raw-chunk warning remains visible.
+- No Live source, secrets or reference repositories changed. No commit, push, deployment, official simulator or physical-hardware testing was performed. Browser test preview servers stop after testing; no persistent preview was started.
+- Authentication, cloud persistence, device pairing and backend security remain unimplemented. Browser storage may be cleared or evicted; export important writing. Backups can be exported; backup import/restore UI is not implemented in this checkpoint.
+- Suggested commit: `feat(studio): add dashboard cue editor and content types`.
+- Next: user reviews and commits Studio before explicitly continuing to checkpoint 6 (Supabase schema and security).

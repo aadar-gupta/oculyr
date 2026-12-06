@@ -63,9 +63,9 @@
 
 - After every checkpoint run accumulated unit tests, relevant lint/typechecks, and both production builds. Fix regressions before marking work complete.
 - Baseline commands: `npm run build` and `npm run lint --workspaces --if-present`.
-- `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, both production builds and Live's Playwright tests. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
+- `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, both production builds and both frontend Playwright suites. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
 - All automated suites must run on every GitHub push and pull request. Extend `.github/workflows/quality-checks.yml` as browser/backend suites arrive; do not hide missing or failing suites behind optional commands, skipped tests, or placeholders.
-- CI covers shared packages, both frontend builds/lint, and the Live local prototype's production-browser checks plus the pinned official Meta structure validator. Do not describe unimplemented auth, pairing, Studio browser, simulator, or hardware tests as passing.
+- CI covers shared packages, both frontend builds/lint, both local prototypes' production-browser checks and the pinned official Meta structure validator for Live. Do not describe unimplemented auth, pairing, simulator, or hardware tests as passing.
 - Minimum shared-package coverage is 90% statements/lines/functions and 85% branches. Improve tests rather than lowering thresholds to make CI pass.
 - Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.
 - Add adversarial tests for invalid timing, delayed rendering, duplicate activation, ownership, pairing races/guessing, and revoked credentials.
