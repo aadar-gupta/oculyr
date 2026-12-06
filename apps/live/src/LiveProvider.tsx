@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDefaultDisplay, parseDisplayPreferences, parseSyncPresets } from '@oculyr/shared-types'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import { createTimeline, PlaybackEngine } from '@oculyr/sync'
 import { LiveContext } from './context'
-import type { LiveSession } from './context'
+import type { HeaderTargets, LiveSession } from './context'
 import { loadLocalPresets, saveLocalPresets } from './local-presets'
 import { registerOfflineShell } from './offline'
 import { normalizeLivePresets } from './timing-values'
@@ -15,8 +15,18 @@ import { findSample } from './samples'
 const RENDER_INTERVAL_MS = 100
 
 export function LiveProvider({ children }: { children: ReactNode }) {
+  const headerTargets = useRef<HeaderTargets | null>(null)
+  const registerHeaderTargets = useCallback((targets: HeaderTargets) => {
+    headerTargets.current = targets
+    return () => { if (headerTargets.current === targets) headerTargets.current = null }
+  }, [])
+  const focusHeader = useCallback((target: keyof HeaderTargets) => {
+    headerTargets.current?.[target]?.focus()
+  }, [])
+  const [libraryIndex, setLibraryIndex] = useState(0)
   const [modes, setModes] = useState<Record<string, SyncMode>>({})
-  const [display, setDisplay] = useState<DisplayPreferences>(createDefaultDisplay)
+  const [display, setDisplay] = useState<DisplayPreferences>(() =>
+    parseDisplayPreferences({ ...createDefaultDisplay(), showTiming: true }))
   const [initial] = useState(loadLocalPresets)
   const [saved, setSaved] = useState(initial.records)
   const [drafts, setDrafts] = useState<Record<string, SyncPresets>>({})
@@ -135,6 +145,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   return (
     <LiveContext.Provider value={{
+      registerHeaderTargets,
+      focusHeader,
+      libraryIndex,
+      setLibraryIndex,
       session,
       activePath: location.pathname,
       preparationId,
@@ -163,6 +177,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         setPreparationId(previous => previous + 1)
       },
       reset: () => {
+        setLibraryIndex(0)
         session?.engine.stop()
         setSession(null)
         setDrafts({})

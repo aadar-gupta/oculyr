@@ -1,35 +1,37 @@
 import AxeBuilder from '@axe-core/playwright'
 import {
-  test, expect, capture, headerAction, launch, openAdvanced,
-  openTiming, pressButton, railAction, setExact,
+  test, expect, capture, headerAction, launch, openAdvanced, adjustDial,
+  openTiming, pressButton, railAction, selectSyncMode, setExact,
 } from './fixtures.js'
 
-test('BPM step buttons are -10 -1 +1 +10 and clamp without wrapping', async ({ page }, info) => {
+test('BPM directional adjustment replaces all increment buttons and clamps without wrapping', async ({ page }, info) => {
   await openTiming(page)
   await expect(page.getByRole('textbox')).toHaveCount(0)
-  await pressButton(page, '+10')
+  await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
+  await adjustDial(page, 10)
   await expect(page.getByRole('heading', { name: '130 BPM', exact: true })).toBeVisible()
-  await pressButton(page, '-1')
+  await adjustDial(page, -1)
   await expect(page.getByRole('heading', { name: '129 BPM', exact: true })).toBeVisible()
-  await pressButton(page, '-10')
+  await adjustDial(page, -10)
   await expect(page.getByRole('heading', { name: '119 BPM', exact: true })).toBeVisible()
-  await pressButton(page, '+1')
   await setExact(page, '5')
-  await pressButton(page, '-10')
+  await adjustDial(page, -10)
   await expect(page.getByRole('heading', { name: '1 BPM', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '-1', exact: true })).toBeDisabled()
   await setExact(page, '295')
-  await pressButton(page, '+10')
+  await adjustDial(page, 10)
   await expect(page.getByRole('heading', { name: '300 BPM', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '+10', exact: true })).toBeDisabled()
+  await pressButton(page, 'Options')
+  await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
+  await pressButton(page, 'Done')
   await capture(page, info.outputPath('bpm-dial.png'))
 })
 
-test('Continue is visible and opens lyrics without Use once or Begin', async ({ page }) => {
+test('focused Select confirms timing without a permanent strip of action buttons', async ({ page }) => {
   await openTiming(page)
-  const button = page.getByRole('button', { name: 'Continue', exact: true })
-  await expect(button).toBeInViewport()
-  const bounds = await button.boundingBox()
+  const options = page.getByRole('button', { name: 'Options', exact: true })
+  await expect(options).toBeInViewport()
+  await expect(page.getByRole('button', { name: /^(Continue|-10|-1|\+1|\+10|Advanced)$/ })).toHaveCount(0)
+  const bounds = await options.boundingBox()
   const viewport = page.viewportSize()!
   expect(bounds!.x).toBeGreaterThanOrEqual(-0.01)
   expect(bounds!.y).toBeGreaterThanOrEqual(-0.01)
@@ -49,7 +51,11 @@ test('time adjustment retains decimal values and progresses through standard min
   await page.getByRole('slider').press('ArrowRight')
   await expect(page.getByRole('heading', { name: '2 minutes', exact: true })).toBeVisible()
   await setExact(page, '600')
-  await expect(page.getByRole('button', { name: '+1', exact: true })).toBeDisabled()
+  await page.getByRole('slider').press('ArrowRight')
+  await expect(page.getByRole('heading', { name: '10 minutes', exact: true })).toBeVisible()
+  await pressButton(page, 'Options')
+  await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
+  await pressButton(page, 'Done')
   await setExact(page, '1.2345')
   await openAdvanced(page)
   await expect(page.getByRole('textbox', { name: 'Exact seconds', exact: true })).toHaveValue('1.2345')
@@ -126,7 +132,7 @@ test('tap average displays whole BPM, requires four taps and Confirm opens lyric
   await railAction(page, 'Confirm')
   await page.clock.runFor(1000)
   await expect(page).toHaveURL(/\/perform$/)
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  await expect(page.getByTestId('performance-surface')).toBeVisible()
 })
 
 test('tap measurement can be fine-tuned manually before continuing', async ({ page }) => {
@@ -188,7 +194,7 @@ test('installed public shell cold-loads a track offline after a controlled reloa
   await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   await page.goto('/scripts/first-light')
-  await page.getByRole('button', { name: /^Manual\b/ }).click()
+  await selectSyncMode(page, 'Manual')
   await expect(page.getByTestId('current-cue')).toHaveText('Find your rhythm.')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
 })

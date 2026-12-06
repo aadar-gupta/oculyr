@@ -7,7 +7,16 @@ export interface LiveSession {
   readonly engine: PlaybackEngine
 }
 
+export interface HeaderTargets {
+  readonly home: HTMLElement | null
+  readonly settings: HTMLElement | null
+}
+
 interface LiveState {
+  readonly registerHeaderTargets: (targets: HeaderTargets) => () => void
+  readonly focusHeader: (target: keyof HeaderTargets) => void
+  readonly libraryIndex: number
+  readonly setLibraryIndex: (index: number) => void
   readonly session: LiveSession | null
   readonly activePath: string
   readonly preparationId: number

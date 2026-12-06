@@ -1,22 +1,13 @@
-import { Button, ButtonRail } from '@wearables-ui-toolkit/mrbd'
-import type { TimingStep } from './timing-values'
+import { ButtonRail } from '@wearables-ui-toolkit/mrbd'
+import { LiveButton as Button } from './live-theme'
 
-export function DialActions(props: {
-  minimum: boolean; maximum: boolean
-  adjust: (step: TimingStep) => void
-  confirm: () => void; measure: () => void; advanced: () => void
+export function DialActions({ options, confirm, mode }: {
+  options: () => void; confirm: () => void; mode: 'bpm' | 'time'
 }) {
-  return (
-    <ButtonRail>
-      <Button title="Continue" onClick={props.confirm} />
-      <Button title="-10" disabled={props.minimum} onClick={() => props.adjust(-10)} />
-      <Button title="-1" disabled={props.minimum} onClick={() => props.adjust(-1)} />
-      <Button title="+1" disabled={props.maximum} onClick={() => props.adjust(1)} />
-      <Button title="+10" disabled={props.maximum} onClick={() => props.adjust(10)} />
-      <Button title="Tap sync" onClick={props.measure} />
-      <Button title="Advanced" onClick={props.advanced} />
-    </ButtonRail>
-  )
+  return <ButtonRail>
+    <Button icon="/confirm-check.svg" aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
+    <Button title="Options" icon="/settings-cog.svg" onClick={options} />
+  </ButtonRail>
 }
 
 export function AdvancedActions(props: { done: () => void; cancel: () => void; save: () => void }) {
@@ -37,7 +28,7 @@ export function TapActions(props: {
     <ButtonRail>
       <Button data-oculyr-primary="" title="Tap" onClick={props.tap} />
       <Button title="Reset" onClick={props.reset} />
-      <Button title="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
+      <Button icon="/confirm-check.svg" aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
       <Button title="Adjust manually" onClick={props.adjust} />
     </ButtonRail>
   )

@@ -1,24 +1,33 @@
-import { ListItem, Page, VerticalList } from '@wearables-ui-toolkit/mrbd'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { usePageHeaderMeasurement } from './page-layout'
+import { useMemo } from 'react'
+import { createLiveMaterial, useLiveShape } from './live-material'
+import { LivePage as Page } from './live-theme'
+import { ListItem } from '@wearables-ui-toolkit/mrbd'
+import { VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
 import { findSample } from './samples'
 import { MissingPage } from './MissingPage'
 import { supportsBpm } from './content-policy'
 
 export function BpmPage() {
+  const { pageRef, headerHeight } = usePageHeaderMeasurement()
+  const materials = useMemo(() => Array.from({ length: 2 }, () => createLiveMaterial()), [])
+  const shape = useLiveShape()
   const { id } = useParams()
   const script = findSample(id)
   const live = useLive()
   const navigate = useNavigate()
+  const location = useLocation()
   if (!script) return <MissingPage />
   if (!supportsBpm(script)) return <Navigate to={`/scripts/${script.id}`} replace />
   return (
-    <Page headerText="BPM setup" headerMetadata={script.title} enableSystemBarInset={false}>
-      <VerticalList insetForHeader ariaLabel="Choose BPM setup">
-        <ListItem title="Set BPM" data-oculyr-primary="" onClick={() =>
-          navigate(`/scripts/${script.id}/timing`, { replace: Boolean(live.session) })} />
-        <ListItem title="Tap sync " subtitle="Average BPM from your taps" onClick={() =>
-          navigate(`/scripts/${script.id}/timing?input=tap`, { replace: Boolean(live.session) })} />
+    <Page ref={pageRef} showHeader={false} headerText="BPM setup" headerMetadata={script.title} enableSystemBarInset={false}>
+      <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Choose BPM setup">
+        <ListItem material={materials[0]} shapeProvider={shape} title="Set BPM" data-oculyr-primary="" onClick={() =>
+          navigate(`/scripts/${script.id}/timing`, { replace: Boolean(live.session), state: location.state })} />
+        <ListItem material={materials[1]} shapeProvider={shape} title="Tap sync " onClick={() =>
+          navigate(`/scripts/${script.id}/timing?input=tap`, { replace: Boolean(live.session), state: location.state })} />
       </VerticalList>
     </Page>
   )

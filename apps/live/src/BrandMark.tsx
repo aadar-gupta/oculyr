@@ -1,34 +1,63 @@
-import { Button, ButtonGroup, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { ButtonGroup, InteractableBase, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { BRAND } from '@oculyr/shared-types'
-import homeIcon from '@wearables-ui-toolkit/icons/svg/house__filled.svg'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LIVE_EYE, LIVE_WORDMARK } from './brand-assets'
 import { useLive } from './context'
+import { LiveButton } from './live-theme'
+import { SAMPLE_SCRIPTS } from './samples'
+import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
+import { useScreenHelp } from './screen-help'
 
 export function BrandMark() {
   const live = useLive()
+  const { trigger: helpTrigger, open: helpOpen, toggle: toggleHelp, overlay: helpOverlay } = useScreenHelp()
+  const home = useRef<HTMLAnchorElement>(null)
+  const settings = useRef<ButtonHandle>(null)
+  const registerHeaderTargets = live.registerHeaderTargets
+  useLayoutEffect(() => registerHeaderTargets({
+    home: home.current,
+    settings: settings.current?.getElement() ?? null,
+  }), [registerHeaderTargets])
   const navigate = useNavigate()
   const location = useLocation()
-  const compact = location.pathname.endsWith('/perform')
+  const compact = /\/(perform|controls)$/.test(location.pathname)
   const artwork = compact ? LIVE_EYE : LIVE_WORDMARK
+  const context = location.pathname === '/' ? `${live.libraryIndex + 1}/${SAMPLE_SCRIPTS.length}`
+    : location.pathname === '/settings' ? 'DISPLAY · SESSION ONLY'
+      : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
+        : location.pathname.endsWith('/perform') ? ''
+          : /^\/scripts\/[^/]+$/.test(location.pathname) ? ''
+          : location.pathname.endsWith('/timing') ? 'TIMING'
+            : location.pathname.endsWith('/bpm') ? 'BPM SETUP' : 'SYNCHRONIZATION'
   return (
-    <div className="live-brand" role="banner" aria-label={BRAND.live}>
-      <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
-        width={artwork.intrinsicWidth} height={artwork.intrinsicHeight} alt={BRAND.name} />
-      {!compact && <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>Live</TextView>}
+    <div className="live-brand" role="banner" aria-label={BRAND.live}
+      style={{ '--uit-color-text-accent': BRAND.palette.neuralMint } as CSSProperties}>
+      <div className={compact ? 'live-identity-compact' : 'live-identity'}>
+        <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
+          initialFocusEligible={false} onClick={() => live.reset()}>
+          <div className="live-identity-content">
+          <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
+            width={artwork.intrinsicWidth} height={artwork.intrinsicHeight} alt={BRAND.name} />
+          {!compact && <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>Live</TextView>}
+          </div>
+        </InteractableBase>
+      </div>
+      {context && <TextView as="h1" className="live-context" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{context}</TextView>}
       <div className="live-brand-actions">
-        <ButtonGroup>
-          <Button title="Home" icon={homeIcon} initialFocusEligible={false} onClick={() => {
-            live.reset()
-            navigate('/', { replace: true })
-          }} />
-          <Button title="Settings" icon="/settings-cog.svg" initialFocusEligible={false}
+        <ButtonGroup alignment="end">
+          <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
+            aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
+          <LiveButton ref={settings} aria-label="Settings" icon="/settings-cog.svg" initialFocusEligible={false}
             disabled={location.pathname === '/settings'} onClick={() => {
               live.session?.engine.pause()
               navigate('/settings')
             }} />
         </ButtonGroup>
       </div>
+      {helpOverlay}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { BRAND } from '@oculyr/shared-types'
-import { capture, expect, headerAction, openAdvanced, openTiming, test } from './fixtures.js'
+import { capture, expect, headerAction, openAdvanced, openTiming, selectSyncMode, test } from './fixtures.js'
 
 test('full Live branding stays visible across navigation, timing, settings and missing screens', async ({ page }, info) => {
   for (const [name, route] of [
@@ -16,7 +16,7 @@ test('full Live branding stays visible across navigation, timing, settings and m
     await expect(logo).toHaveAttribute('src', '/oculyr-wordmark.webp')
     await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     await expect(banner.getByText('Live', { exact: true })).toBeVisible()
-    await expect(banner.getByRole('button', { name: 'Home', exact: true })).toBeVisible()
+    await expect(banner.getByRole('link', { name: 'Oculyr Live Home', exact: true })).toBeVisible()
     await expect(banner.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     await capture(page, info.outputPath(`branded-${name}.png`))
   }
@@ -32,7 +32,7 @@ test('compact performance keeps the original eye and the previous/current/upcomi
   await page.getByRole('button', { name: /^Layout\b/ }).click()
   await headerAction(page, 'Home')
   await page.getByRole('button', { name: /^First Light\b/ }).click()
-  await page.getByRole('button', { name: /^Manual\b/ }).click()
+  await selectSyncMode(page, 'Manual')
   const text = page.getByRole('region', { name: 'Performance cues' })
   await text.press('ArrowRight')
   await text.press('ArrowRight')

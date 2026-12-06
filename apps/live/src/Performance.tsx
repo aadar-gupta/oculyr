@@ -1,9 +1,10 @@
+import { usePageHeaderMeasurement } from './page-layout'
+import { timingText } from './timing-values'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { ComponentRef, CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import {
-  Button, ButtonRail, Page, ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
+  ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
-import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BRAND } from '@oculyr/shared-types'
 import type { Script } from '@oculyr/shared-types'
@@ -12,6 +13,7 @@ import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { findSample } from './samples'
+import { LivePage as Page } from './live-theme'
 
 export function PerformanceRoute() {
   const { id } = useParams()
@@ -26,11 +28,26 @@ export function PerformanceRoute() {
 }
 
 function PerformanceScreen({ script, engine }: { script: Script; engine: PlaybackEngine }) {
+  const { pageRef, headerHeight } = usePageHeaderMeasurement()
   const live = useLive()
   const navigate = useNavigate()
-  const primary = useRef<ButtonHandle>(null)
-  const cues = useRef<ComponentRef<typeof ScrollView>>(null)
-  const restart = useRef<ButtonHandle>(null)
+  const reader = useRef<HTMLDivElement>(null)
+  const selectPressed = useRef(false)
+  const active = live.activePath === `/scripts/${script.id}/perform`
+  useEffect(() => {
+    selectPressed.current = false
+    if (!active) return
+    reader.current?.focus()
+    function cancelSelect() { selectPressed.current = false }
+    function visibilityChanged() { if (document.hidden) cancelSelect() }
+    document.addEventListener('visibilitychange', visibilityChanged)
+    window.addEventListener('pagehide', cancelSelect)
+    return () => {
+      document.removeEventListener('visibilitychange', visibilityChanged)
+      window.removeEventListener('pagehide', cancelSelect)
+      cancelSelect()
+    }
+  }, [active])
   const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
   const snapshot = useCallback(() => engine.getSnapshot(), [engine])
   const state = useSyncExternalStore(subscribe, snapshot)
@@ -40,21 +57,16 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const status = ended ? 'Finished' : state.status === 'countdown'
     ? `Count in ${state.countdownBeatsRemaining ?? Math.ceil(state.countdownRemainingMs / 1000)}`
     : state.status === 'paused' ? 'Paused' : 'Playing'
-  const currentStyle = display.textSize === 'small' ? TextStyle.BODY1
-    : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
+  const currentStyle = display.textSize === 'small' ? TextStyle.HEADING2
+    : display.textSize === 'medium' ? TextStyle.HEADING1 : TextStyle.DISPLAY1
   const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
   const cueTheme = display.textColour === 'neural-mint' ? mintTheme : undefined
-  const timingLabel = manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : 'Timed'
+  const timingLabel = manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM`
+    : `${timingText(state.presets.time.durationMs, 'time')} / cue`
 
-  useEffect(() => {
-    if (ended) restart.current?.getElement()?.focus()
-    else if (manual) cues.current?.focus()
-    else primary.current?.getElement()?.focus()
-  }, [ended, manual])
-
-  function exit() {
-    live.exit()
-    navigate('/', { replace: true })
+  function openControls() {
+    engine.pause()
+    navigate(`/scripts/${script.id}/controls`)
   }
 
   function moveManual(direction: -1 | 1) {
@@ -66,26 +78,44 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   function navigateCue(event: KeyboardEvent<HTMLDivElement>) {
-    if (!manual || document.hidden || live.activePath !== `/scripts/${script.id}/perform`
-      || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-      || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+    if (!active || document.hidden || event.target !== reader.current
+      || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) selectPressed.current = true
+      return
+    }
+    if (!manual || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
     event.preventDefault()
     event.stopPropagation()
     if (event.repeat || (ended && event.key === 'ArrowRight')) return
     moveManual(event.key === 'ArrowLeft' ? -1 : 1)
   }
 
+  function selectControls(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const accepted = selectPressed.current
+    selectPressed.current = false
+    if (!accepted) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (active && !document.hidden && event.target === reader.current) openControls()
+  }
+
   return (
-    <Page headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
+    <Page ref={pageRef} showHeader={false} headerText={script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
       <div className="live-action-shell">
-        <div className="performance-text-input" onKeyDownCapture={navigateCue}>
-          <ScrollView ref={cues} data-oculyr-primary={manual ? '' : undefined}
-            insetForHeader tabIndex={0} ariaLabel="Performance cues"
+        <div className="performance-text-input" onKeyDownCapture={navigateCue} onKeyUpCapture={selectControls}
+          onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">
+          <ScrollView ref={reader} tabIndex={0} insetForHeader headerHeight={headerHeight}
+            ariaLabel="Performance cues"
             aria-description={manual ? 'Left: previous cue. Right: next cue. Up and down move focus or scroll.' : undefined}>
             <div className="cue-stack" style={{ textAlign: display.alignment }}>
               <div className="performance-counter">
+                <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{script.title.toLocaleUpperCase()}</TextView>
                 {display.showCueCounter && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                  Cue {state.cueIndex + 1} of {state.cueCount}
+                  Cue {Math.min(state.cueIndex + 1, state.cueCount)} of {state.cueCount}
                 </TextView>}
               </div>
               <div className="reading-cues">
@@ -98,7 +128,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                 )}
                 <div className="cue-block" style={cueTheme} data-testid="current-cue">
                   <TextView as="p" textStyle={currentStyle}>
-                    {state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
+                    <strong>{state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}</strong>
                   </TextView>
                 </div>
                 {display.layout !== 'current' && state.nextCue && (
@@ -122,26 +152,11 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
               {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
                 {timingLabel}
               </TextView>}
-              {display.showTiming && !manual && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
-                {Math.round((state.cueProgress ?? 0) * 100)}% cue
-              </TextView>}
               <div role="status" aria-live="polite">
                 <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{status}</TextView>
               </div>
             </div>
           </div>
-          <ButtonRail>
-            {!manual && (
-              <Button ref={primary} data-oculyr-primary="" title={state.status === 'paused' ? 'Resume' : 'Pause'}
-                disabled={ended} onClick={() => state.status === 'paused' ? engine.resume() : engine.pause()} />
-            )}
-            <Button ref={restart} title="Restart" onClick={() => engine.restart()} />
-            <Button title="Adjust sync" onClick={() => {
-              engine.pause()
-              navigate(`/scripts/${script.id}`, { replace: true })
-            }} />
-            <Button title="Exit" onClick={exit} />
-          </ButtonRail>
         </div>
       </div>
     </Page>

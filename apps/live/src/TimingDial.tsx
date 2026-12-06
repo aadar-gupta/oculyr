@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { IsolatedControl } from '@wearables-ui-toolkit/mrbd'
 import type { TapMode } from '@oculyr/sync'
 import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
+import { useLiveMaterial, useLiveShape } from './live-material'
 import { TimingDrag } from './timing-drag'
 import { adjustTiming, dialPosition, timingText } from './timing-values'
 
@@ -12,8 +13,12 @@ export function TimingDial({ mode, value, active, change, confirm }: {
   change: (value: number) => void
   confirm: () => void
 }) {
+  const material = useLiveMaterial()
+  const shape = useLiveShape()
   const surface = useRef<HTMLDivElement>(null)
   const drag = useRef(new TimingDrag())
+  const latestValue = useRef(value)
+  const releasedDirection = useRef<-1 | 1 | null>(null)
   const choices = mode === 'bpm' ? STANDARD_BPM_VALUES : STANDARD_DURATION_VALUES_MS
   const position = dialPosition(value, choices)
 
@@ -74,7 +79,10 @@ export function TimingDial({ mode, value, active, change, confirm }: {
       onPointerDownCapture={event => {
         if (!active || document.hidden || !event.isPrimary || event.button !== 0) return
         drag.current.begin(event.pointerId, event.clientX, event.clientY,
-          event.currentTarget.getBoundingClientRect().width, value, mode)
+          event.currentTarget.getBoundingClientRect().width, latestValue.current, mode)
+      }}
+      onKeyUpCapture={event => {
+        releasedDirection.current = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : null
       }}
       onPointerMoveCapture={event => {
         if (!active || document.hidden || drag.current.pointerId !== event.pointerId) return
@@ -83,7 +91,10 @@ export function TimingDial({ mode, value, active, change, confirm }: {
         if (next.recognized) {
           event.preventDefault()
           if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId)
-          if (next.value !== null && next.value !== value) change(next.value)
+          if (next.value !== null && next.value !== latestValue.current) {
+            latestValue.current = next.value
+            change(next.value)
+          }
         }
       }}
       onPointerUpCapture={event => {
@@ -101,13 +112,19 @@ export function TimingDial({ mode, value, active, change, confirm }: {
           event.stopPropagation()
         }
       }}>
-      <IsolatedControl data-oculyr-primary=""
+      <IsolatedControl data-oculyr-primary="" material={material} shapeProvider={shape} width="100%"
         value={position} minimumValue={0} maximumValue={choices.length - 1}
         incrementPercentage={1 / (choices.length - 1)} animated={false}
         role="slider"
         aria-label={mode === 'bpm' ? 'BPM dial' : 'Duration dial'} aria-valuetext={timingText(value, mode)}
         onValueChanged={next => {
-          if (active && next !== position) change(adjustTiming(value, mode, next > position ? 1 : -1))
+          const direction = releasedDirection.current ?? (next === position ? null : next > position ? 1 : -1)
+          releasedDirection.current = null
+          if (active && direction !== null) {
+            const selected = adjustTiming(latestValue.current, mode, direction)
+            latestValue.current = selected
+            change(selected)
+          }
         }}
         onClick={() => { if (active && !document.hidden) confirm() }} />
     </div>

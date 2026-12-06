@@ -12,21 +12,67 @@ export const test = base.extend<{ runtimeErrors: string[] }>({
 })
 export { expect }
 
+export async function selectSyncMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
+  const current = page.getByRole('main').locator('[data-oculyr-primary]')
+  await expect(current).toHaveAttribute('data-sync-mode', /^(BPM|Manual|Time)$/)
+  const selected = await current.getAttribute('data-sync-mode')
+  if (selected !== mode) {
+    const order = new URL(page.url()).pathname.includes('first-light') ? ['BPM', 'Manual'] : ['Manual', 'Time']
+    expect(order).toContain(mode)
+    await current.press(order.indexOf(mode) > order.indexOf(selected!) ? 'ArrowRight' : 'ArrowLeft')
+  }
+  const target = page.getByRole('button', { name: new RegExp(`^${mode}\\b`) })
+  await expect(target).toBeFocused()
+  await target.press('Enter')
+}
+
 export async function pressButton(page: Page, name: string) {
-  const button = page.getByRole('button', { name, exact: true })
+  let target = name
+  if (new URL(page.url()).pathname.endsWith('/perform') && ['Pause', 'Resume', 'Restart', 'Adjust sync', 'Exit'].includes(name)) {
+    await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+    await expect(page).toHaveURL(/\/controls$/)
+    await expect(page.getByRole('region', { name: 'Performance controls', exact: true })).toBeVisible()
+    if (name === 'Pause') return
+  }
+  if (new URL(page.url()).pathname.endsWith('/controls')) {
+    target = name === 'Adjust sync' ? 'Switch sync mode' : name === 'Exit' ? 'End performance' : name
+  }
+  if (new URL(page.url()).pathname.endsWith('/timing')
+    && ['Advanced', 'Tap sync', 'Continue'].includes(target)) {
+    const requested = page.getByRole('button', { name: target, exact: true })
+    const options = page.getByRole('button', { name: 'Options', exact: true })
+    await expect(requested.or(options)).toBeVisible()
+    if (!await requested.isVisible()) {
+      await options.press('Enter')
+      await expect(requested).toBeVisible()
+    }
+  }
+  const button = page.getByRole('button', { name: target === 'Resume' ? /^Resume\b/ : target, exact: target !== 'Resume' })
   await button.focus()
   await button.press('Enter')
+  if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()
+  if (['Resume', 'Restart'].includes(target) && new URL(page.url()).pathname.includes('/scripts/')) {
+    await expect(page).toHaveURL(/\/perform$/)
+    await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  }
+}
+
+export async function adjustDial(page: Page, steps: number) {
+  const dial = page.getByRole('slider')
+  for (let index = 0; index < Math.abs(steps); index++) await dial.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft')
 }
 
 export async function headerAction(page: Page, name: 'Home' | 'Settings') {
-  const button = page.getByRole('banner').getByRole('button', { name, exact: true })
+  const header = page.getByRole('banner')
+  const button = name === 'Home' ? header.getByRole('link', { name: 'Oculyr Live Home', exact: true })
+    : header.getByRole('button', { name: 'Settings', exact: true })
   await button.focus()
   await button.press('Enter')
 }
 
 export async function startManual(page: Page, id = 'first-light') {
   await page.goto(`/scripts/${id}`)
-  await page.getByRole('button', { name: /^Manual\b/ }).click()
+  await selectSyncMode(page, 'Manual')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText('Playing')
   await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
@@ -35,9 +81,9 @@ export async function startManual(page: Page, id = 'first-light') {
 export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap = false) {
   await page.goto(mode === 'time' ? '/scripts/opening-notes' : '/scripts/first-light')
   if (mode === 'time') {
-    await page.getByRole('button', { name: /^Time\b/ }).click()
+    await selectSyncMode(page, 'Time')
   } else {
-    await page.getByRole('button', { name: /^BPM\b/ }).click()
+    await selectSyncMode(page, 'BPM')
     await page.getByRole('button', { name: tap ? /^Tap sync\b/ : /^Set BPM$/ }).click()
   }
   await expect(tap ? page.getByRole('button', { name: 'Tap', exact: true }) : page.getByRole('slider')).toBeFocused()
@@ -58,12 +104,14 @@ export async function setExact(page: Page, value: string) {
 }
 
 export async function launch(page: Page) {
-  await pressButton(page, 'Continue')
+  if (await page.getByRole('slider').isVisible()) await page.getByRole('slider').press('Enter')
+  else await pressButton(page, 'Continue')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText(/^(Playing|Count in)/)
 }
 
 export async function railAction(page: Page, name: string, direction: 'ArrowLeft' | 'ArrowRight' = 'ArrowRight') {
+  if (new URL(page.url()).pathname.endsWith('/perform')) return pressButton(page, name)
   const action = page.getByRole('main').getByRole('button', { name, exact: true })
   await expect.poll(async () => {
     if (await action.evaluate(element => element === document.activeElement)) return true
@@ -82,7 +130,7 @@ export async function railAction(page: Page, name: string, direction: 'ArrowLeft
 }
 
 export async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => ({
+  await expect.poll(() => page.evaluate(() => ({
     width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
     height: document.documentElement.clientHeight, scrollHeight: document.documentElement.scrollHeight,
   }))).toEqual({

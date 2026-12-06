@@ -1,0 +1,28 @@
+import AxeBuilder from '@axe-core/playwright'
+import { capture, expect, noOverflow, test } from './fixtures.js'
+
+test('library uses on-demand guidance, neighboring track surfaces and a compact fraction', async ({ page }, info) => {
+  await page.goto('/')
+  const selected = page.getByTestId('selected-track')
+  await expect(selected).toBeFocused()
+  await expect(page.getByRole('heading', { name: '1/3', exact: true })).toBeVisible()
+  const next = page.getByTestId('library-next-preview')
+  await expect(next).toContainText('Opening Notes')
+  await expect(next).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText(/Swipe up\/down to browse/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(1)
+  await capture(page, info.outputPath('library-quiet-guide-first.png'))
+  await noOverflow(page)
+  await page.keyboard.press('ArrowDown')
+  await expect(selected).toContainText('Opening Notes')
+  await expect(selected).toBeFocused()
+  await expect(page.getByRole('heading', { name: '2/3', exact: true })).toBeVisible()
+  await expect(page.getByTestId('library-previous-preview')).toContainText('First Light')
+  await expect(page.getByTestId('library-next-preview')).toContainText('Long Verse')
+  await expect(page.getByTestId('library-previous-preview')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('library-next-preview')).toBeInViewport({ ratio: 1 })
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await capture(page, info.outputPath('library-quiet-guide-middle.png'))
+  await noOverflow(page)
+})
