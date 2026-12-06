@@ -22,6 +22,8 @@ Checkpoints 0–5 and Live content refinement 5a are committed/pushed (`6a3dd64`
 
 ## Architecture and boundaries
 
+Current Studio scope (user-directed cleanup 5c): open directly to the text library and keep track creation, viewing/editing and local workspace settings. Dashboard and setlist pages/navigation are deferred; their earlier milestone descriptions are historical, not current UI requirements. Preserve existing stored setlists for compatibility rather than deleting user data.
+
 - `apps/studio`: responsive dashboard, routes, themes, editor, library, auth, device management.
 - `apps/live`: official Meta UI Toolkit shell, focus-driven flows, performance rendering and device transport. Avoid loading the full Studio/editor stack.
 - `packages/shared-types`: validated entities/contracts, mode-specific presets, bounds/selectors, display preferences, and centralized Oculyr identity/palette.
@@ -347,6 +349,18 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Record measured trade-offs and regression-test changes before claiming an improvement. No battery-specific code optimization is implemented by this note.
 
 ## Evidence log
+
+### Checkpoint 5c — Studio library-first cleanup
+
+- Removed Studio's dashboard and setlist page implementations, navigation and unused styles. Root, `/dashboard` and `/setlists` replace-redirect to `/library`; branding and not-found navigation return to the library.
+- Kept the library and editor, track creation, Song/Speech timing, preview, search/folders/favourites, local persistence/recovery and workspace settings. Mobile navigation now has two entries. Existing workspace schema and stored setlists remain intact; browser coverage verifies preservation through a track creation/save.
+- Updated browser regressions to cover the library-first flow and preserve folder, rehearsal persistence, track CRUD and accessibility checks. Theme contrast measurement waits for actual CSS animations to finish rather than sampling the transition between dark/light backgrounds; no axe rules or thresholds are disabled.
+- `npm run ci`: package/test typechecks, lint, all 185 unit tests, coverage thresholds, both production builds and all 66 unchanged Live browser checks passed. Initial Studio run passed 34/36; two theme-transition contrast checks failed and were corrected as described above. The concurrently added database stage was not reached.
+- Final `npm run test:browser:studio`: build and all 36 desktop/mobile browser checks passed. Final `npm run typecheck`, `npm run lint` and `git diff --check` passed. Inspected desktop dark and mobile light library screenshots.
+- Live source and backend files were not changed by this cleanup. Concurrent edits to root scripts/CI and untracked backend files belong to separate work; database checks were not run for this frontend checkpoint. The existing Live chunk-size warning remains.
+- Track persistence remains browser-local, not cloud synchronization. No commit, push, deployment, simulator/hardware testing or persistent development server was started.
+- Suggested commit: `refactor(studio): focus workspace on track library and editing`.
+- Stop here for user review and explicit continuation.
 
 ### Checkpoint 0
 

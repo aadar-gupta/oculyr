@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Library, ListMusic, Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Library, Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
 import { BRAND } from '@oculyr/shared-types'
 import { StudioProvider } from './StudioProvider'
 import { useStudio } from './context'
 import { createText } from './model'
 import { downloadBackup } from './backup'
-import { CollectionsPage, Dashboard, LibraryPage, SettingsPage } from './pages'
+import { LibraryPage, SettingsPage } from './pages'
 import { Editor } from './Editor'
 import './App.css'
 
@@ -46,15 +46,13 @@ function Shell() {
     <div className="studio-app" data-theme={theme} style={palette}>
       <a className="skip-link" href="#studio-main">Skip to content</a>
       <aside className="studio-sidebar">
-        <Link to="/" className="studio-brand" aria-label="Oculyr Studio dashboard">
+        <Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
           <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />
           <span>STUDIO</span>
         </Link>
         <p className="sidebar-tagline">{BRAND.tagline}</p>
         <nav aria-label="Main navigation">
-          <NavLink to="/" end><LayoutDashboard size={19} />Dashboard</NavLink>
           <NavLink to="/library"><Library size={19} />Text library<span className="nav-count">{studio.workspace.scripts.length}</span></NavLink>
-          <NavLink to="/setlists"><ListMusic size={19} />Setlists</NavLink>
           <NavLink to="/settings"><Settings size={19} />Settings</NavLink>
         </nav>
         <div className="sidebar-footer"><span className="local-dot" />Local workspace
@@ -91,12 +89,13 @@ function Shell() {
           {studio.blocked
             ? <div className="empty-state"><h1>Your stored data has not been changed.</h1><p className="muted">Reload it, or explicitly start a temporary workspace using the controls above.</p></div>
             : <Routes>
-              <Route path="/" element={<Dashboard onCreate={create} />} />
+              <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={<LibraryPage />} />
-              <Route path="/setlists" element={<CollectionsPage />} />
+              <Route path="/setlists" element={<Navigate to="/library" replace />} />
+              <Route path="/dashboard" element={<Navigate to="/library" replace />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/scripts/:id" element={<Editor />} />
-              <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/">Return to your dashboard</Link></div>} />
+              <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/library">Return to your library</Link></div>} />
             </Routes>}
         </main>
       </div>

@@ -26,6 +26,32 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('library is home and deferred pages redirect without losing saved setlists', async ({ page }) => {
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveText([/Text library/, 'Settings'])
+  const setlists = await page.evaluate(key => {
+    const now = new Date().toISOString()
+    const workspace = {
+      schema: 1, revision: 0, scripts: [], folders: [],
+      setlists: [{ id: 'saved-setlist', ownerId: 'studio-local', name: 'Keep for later', items: [], createdAt: now, updatedAt: now }],
+    }
+    localStorage.setItem(key, JSON.stringify(workspace))
+    return workspace.setlists
+  }, key)
+  for (const path of ['/setlists', '/dashboard']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/library$/)
+    await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation').getByRole('link', { name: /Dashboard|Setlists/ })).toHaveCount(0)
+  }
+  await create(page, 'First track')
+  await saved(page)
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).setlists, key)).toEqual(setlists)
+  await page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'First track', exact: true })).toBeVisible()
+})
+
 test('tap timing needs four taps and keeps fractional beats while applying whole BPM', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-06T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-06T12:01:00Z'))
@@ -245,7 +271,7 @@ test('multiline paste preserves blanks, keyboard cue actions keep ordering after
   await expect(page.locator('.cue-input')).toHaveCount(3)
 })
 
-test('folders, favourites and setlists support rename, ordering and safe removal', async ({ page }) => {
+test('folders and favourites support rename and safe removal', async ({ page }) => {
   await library(page)
   await page.getByRole('button', { name: 'New folder', exact: true }).click()
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Show')
@@ -259,23 +285,10 @@ test('folders, favourites and setlists support rename, ordering and safe removal
   await page.getByRole('button', { name: 'Rename folder Show' }).click()
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Tour')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('navigation').getByRole('link', { name: 'Setlists', exact: true }).click()
-  await page.getByRole('button', { name: 'New setlist', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Opening')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByLabel('Add text to Opening').selectOption('sample-first-light')
-  await page.getByLabel('Add text to Opening').selectOption('sample-opening-notes')
-  await page.getByRole('button', { name: 'Move setlist item 2 up' }).click()
-  await expect(page.locator('.setlist-items a')).toHaveText(['Opening Notes', 'First Light'])
-  await saved(page)
-  await page.reload()
-  await expect(page.locator('.setlist-items a')).toHaveText(['Opening Notes', 'First Light'])
-  await page.getByRole('button', { name: 'Remove setlist item 1', exact: true }).click()
-  await expect(page.locator('.setlist-items a')).toHaveText(['First Light'])
-  await library(page)
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Delete folder Tour' }).click()
   await page.getByLabel('Filter by folder').selectOption('none')
+  await page.getByRole('button', { name: 'Favourites', exact: true }).click()
   await expect(page.locator('.text-card')).toHaveCount(3)
 })
 
@@ -311,8 +324,10 @@ test('mode presets remain independent, numeric validation and manual preview wor
   await page.getByRole('button', { name: 'Next cue', exact: true }).click()
   await expect(page.locator('.preview-status')).toHaveText('Finished')
   await page.getByRole('button', { name: 'Close dialog' }).click()
-  await page.getByRole('navigation').getByRole('link', { name: 'Dashboard', exact: true }).click()
-  await expect(page.locator('.recent-row')).toHaveText('Rehearsal')
+  await library(page)
+  await expect(page.getByRole('heading', { name: 'Rehearsal', exact: true })).toBeVisible()
+  await saved(page)
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].lastPerformedAt, key)).toBeTruthy()
 })
 
 test('quota failure retains edits, backup exports and retry really saves', async ({ page }) => {
@@ -392,9 +407,12 @@ test('legacy records default to speech and malformed types block loading safely'
 test('themes, responsive layout and primary screens pass accessibility checks', async ({ page }, testInfo) => {
   for (const theme of ['dark', 'light']) {
     await expect(page.locator('.studio-app')).toHaveAttribute('data-theme', theme)
+    await page.evaluate(async () => {
+      await Promise.all(document.getAnimations().map(animation => animation.finished))
+    })
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`dashboard-${theme}.png`), fullPage: true })
+    await page.screenshot({ path: testInfo.outputPath(`library-${theme}.png`), fullPage: true })
     if (theme === 'dark') await page.getByRole('button', { name: 'Switch to light theme' }).click()
   }
   await page.reload()
