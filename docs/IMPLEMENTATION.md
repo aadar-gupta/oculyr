@@ -436,6 +436,18 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Live refinement — Finished restart and rightmost menu
+
+- Added a visible Restart button in the performance bottom dock only after the engine reaches Finished. Active reading remains button-free. Restart uses the existing engine restart/start commands, keeps presets/count-in/offset semantics, restores reading focus before the button unmounts, and does not navigate or grow history. The existing completed-session menu Restart remains available.
+- Reordered header actions to Help (`?`), Settings, then Performance menu from left to right, with the hamburger at the far right. The original eye/Home target remains on the left; non-performance screens keep their existing Help/Settings pair.
+- Added four browser scenarios at both viewports (eight checks): exact DOM/visual/directional header order on reading and controls; Manual, BPM and Time completion/restart; no Restart during active playback; full idle/focused button bounds; one activation, cue reset, subsequent progression, focus restoration, unchanged URL/history and completion accessibility.
+- The first browser run stopped six new checks on floating-point intersection ratios of `0.9999998807907104` against exactly 1. Replaced that assertion with viewport intersection plus all four actual rectangle edges, allowing only 0.01 CSS pixel numerical error, both idle and focused. No viewport threshold or accessibility rule was disabled.
+- Final `npm run ci` passed strict typechecks, lint, all 243 unit tests with unchanged coverage thresholds, both production builds, all 158 Live checks, all 40 Studio checks, nine database-runner checks, SQL lint, 237 pgTAP assertions, concurrent-save checks and all 22 local Studio Auth/cloud checks. Meta's unchanged structure validator also passed.
+- Coverage remains 99.47% statements, 98.51% branches, 99.23% functions and 100% lines for configured shared runtime sources, not whole-app coverage. Existing chunk-size and Supabase local-flag warnings remain visible.
+- Inspected completed BPM/Restart screenshots at 600 × 600 and 1000 × 800 under `test-results/live/performance-hud-bpm-comple-f7ab9-rts-once-without-navigation-*/`. Browser validation is not official simulator or physical-device evidence.
+- No Studio/backend/shared-engine source changes, staging, commit, push, deployment or hosted database operations were performed. Stop for the user's review and commit.
+- Suggested commit: `fix(live): show finished restart and move menu right`.
+
 ### Live refinement — Reference-aligned performance HUD and hamburger menu
 
 - Followed the supplied Single cue, Current + next and Three cues references. Reading defaults to left-aligned medium text, with an upper-left `current / total` fraction, vertically centered cue stack and bottom progress. Previous text is smaller/secondary, the current cue is bold and the upcoming cue is mint. Removed the always-visible track title from reading; the original eye remains visible in the persistent header.

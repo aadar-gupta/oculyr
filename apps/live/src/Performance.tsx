@@ -3,7 +3,7 @@ import { timingText } from './timing-values'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
-  ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
+  ButtonRail, ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BRAND } from '@oculyr/shared-types'
@@ -13,7 +13,7 @@ import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { findSample } from './samples'
-import { LivePage as Page } from './live-theme'
+import { LiveButton, LivePage as Page } from './live-theme'
 
 export function PerformanceRoute() {
   const { id } = useParams()
@@ -80,6 +80,13 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   function openControls() {
     engine.pause()
     navigate(`/scripts/${script.id}/controls`)
+  }
+
+  function restart() {
+    if (!active || document.hidden || engine.getSnapshot().status !== 'ended') return
+    reader.current?.focus({ preventScroll: true })
+    engine.restart()
+    engine.start()
   }
 
   function moveManual(direction: -1 | 1) {
@@ -180,6 +187,9 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
               </div>
             </div>
           </div>
+          {ended && <ButtonRail>
+            <LiveButton title="Restart" initialFocusEligible={false} onClick={restart} />
+          </ButtonRail>}
         </div>
       </div>
     </Page>

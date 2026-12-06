@@ -34,6 +34,79 @@ test('performance follows all three HUD layouts with persistent eye and global a
   }
 })
 
+test('header actions are Help, Settings, Menu in visual and directional order', async ({ page }) => {
+  await startManual(page)
+  for (const menuOpen of [false, true]) {
+    if (menuOpen) await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('button')).toHaveCount(3)
+    const names = ['Help', 'Settings', 'Performance menu']
+    const buttons = header.getByRole('button')
+    for (let index = 0; index < names.length; index++) {
+      await expect(buttons.nth(index)).toHaveAccessibleName(names[index]!)
+      await expect(buttons.nth(index)).toBeInViewport({ ratio: 1 })
+      if (index > 0) {
+        const previous = await buttons.nth(index - 1).boundingBox()
+        const current = await buttons.nth(index).boundingBox()
+        expect(current!.x).toBeGreaterThan(previous!.x + previous!.width)
+      }
+    }
+    await buttons.nth(0).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(buttons.nth(1)).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(buttons.nth(2)).toBeFocused()
+  }
+})
+
+for (const mode of ['manual', 'bpm', 'time'] as const) {
+  test(`${mode} completion shows an on-screen Restart which starts once without navigation`, async ({ page }, info) => {
+    await page.clock.install()
+    if (mode === 'manual') await startManual(page)
+    else { await openTiming(page, mode); await launch(page) }
+    const restart = page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })
+    await expect(restart).toHaveCount(0)
+    if (mode === 'manual') {
+      for (let index = 0; index < 5; index++) {
+        await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+      }
+    } else await page.clock.fastForward(60_000)
+    await expect(page.getByRole('status')).toHaveText('Finished')
+    await expect(restart).toBeInViewport()
+    const assertRestartBounds = async () => {
+      await expect.poll(async () => {
+        const bounds = await restart.boundingBox()
+        const viewport = page.viewportSize()!
+        return bounds !== null && bounds.x >= -0.01 && bounds.y >= -0.01
+          && bounds.x + bounds.width <= viewport.width + 0.01
+          && bounds.y + bounds.height <= viewport.height + 0.01
+      }).toBe(true)
+    }
+    await assertRestartBounds()
+    await expect(restart).toBeEnabled()
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    await capture(page, info.outputPath(`finished-${mode}-restart.png`))
+    const url = page.url()
+    const historyLength = await page.evaluate(() => history.length)
+    await restart.focus()
+    await assertRestartBounds()
+    await page.keyboard.press('Enter')
+    await expect(restart).toHaveCount(0)
+    await expect(page).toHaveURL(url)
+    expect(await page.evaluate(() => history.length)).toBe(historyLength)
+    await expect(page.getByRole('status')).toHaveText('Playing')
+    await expect(page.getByLabel(mode === 'time' ? 'Cue 1 of 3' : 'Cue 1 of 5', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+    if (mode === 'manual') {
+      await page.keyboard.press('ArrowRight')
+      await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
+    } else {
+      await page.clock.fastForward(mode === 'bpm' ? 2100 : 4100)
+      await expect(page.getByLabel(mode === 'bpm' ? 'Cue 2 of 5' : 'Cue 2 of 3', { exact: true })).toBeVisible()
+    }
+  })
+}
+
 test('hamburger pauses once and Resume preserves cue and bounded history', async ({ page }, info) => {
   await page.clock.install()
   await openTiming(page)

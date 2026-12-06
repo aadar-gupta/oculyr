@@ -49,13 +49,6 @@ export function BrandMark() {
       {context && <TextView as="h1" className="live-context" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{context}</TextView>}
       <div className="live-brand-actions">
         <ButtonGroup alignment="end">
-          {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
-            aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
-            onClick={() => {
-              live.session?.engine.pause()
-              if (location.pathname.endsWith('/controls')) navigate(-1)
-              else navigate(location.pathname.replace(/\/perform$/, '/controls'))
-            }} />}
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon="/settings-cog.svg" initialFocusEligible={false}
@@ -63,6 +56,13 @@ export function BrandMark() {
               live.session?.engine.pause()
               navigate('/settings')
             }} />
+          {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
+            aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
+            onClick={() => {
+              live.session?.engine.pause()
+              if (location.pathname.endsWith('/controls')) navigate(-1)
+              else navigate(location.pathname.replace(/\/perform$/, '/controls'))
+            }} />}
         </ButtonGroup>
       </div>
       {helpOverlay}
