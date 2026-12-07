@@ -3,6 +3,7 @@ import {
   presetPatch, randomCode, randomSecret, readJson, record, secret, text, uuid,
 } from './core.ts'
 import { handoffRequest } from './handoff.ts'
+import { offerRequest } from './offers.ts'
 
 export interface ConnectDependencies {
   rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>
@@ -57,7 +58,9 @@ export function createConnectHandler(account: boolean, deps: ConnectDependencies
         return auth.slice(7)
       }
       let result: unknown
-      if (path === '/handoffs' || path.startsWith('/handoffs/')) {
+      if (path === '/offers' || path.startsWith('/offers/')) {
+        result = await offerRequest(account, request, path, deps)
+      } else if (path === '/handoffs' || path.startsWith('/handoffs/')) {
         result = await handoffRequest(account, request, path, deps)
       } else if (account) {
         await ingress('account')

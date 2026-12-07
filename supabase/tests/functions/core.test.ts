@@ -135,3 +135,52 @@ Deno.test('handoff HTTP routes expose only bounded proof and verified-account op
   check(limited.status === 429 && limited.headers.get('retry-after') === '17')
   check(limited.headers.get('access-control-expose-headers') === 'Retry-After')
 })
+
+Deno.test('Studio-issued offers require verified owner authority and distinguish QR capabilities from public codes', async () => {
+  let blocked = false
+  let limited = false
+  const calls: { name: string; args: Record<string, unknown> }[] = []
+  const info = { id: owner, scriptId: owner, version: 1, state: 'ready', expiresAt: '2030-01-01T00:00:00Z' }
+  const deps = {
+    key: cryptoKey, origins: new Set([origin]),
+    user: () => { if (blocked) throw new HttpError(403, 'verified_account_required'); return Promise.resolve(owner) },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      if (name === 'offer_budget') return Promise.resolve(limited ? 19 : 0)
+      if (name === 'offer_claim') return Promise.resolve({ requestId: owner, script: {}, cues: [] })
+      return Promise.resolve(info)
+    },
+  }
+  const receiver = createConnectHandler(false, deps); const account = createConnectHandler(true, deps)
+  const issue = (body: unknown, token = 'verified-test-token', suffix = '') => new Request('http://127.0.0.1/functions/v1/connect-account/offers' + suffix, {
+    method: 'POST', headers: { origin, 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body),
+  })
+  const body = { id: owner, scriptId: owner, expectedVersion: 1, claimHash: 'ab'.repeat(32) }
+  check((await account(issue(body, ''))).status === 401)
+  blocked = true; check((await account(issue(body))).status === 403); blocked = false
+  check((await account(issue({ ...body, ownerId: owner }))).status === 400)
+  check((await account(issue({ ...body, snapshot: {} }))).status === 400)
+  check((await account(issue({ ...body, expectedVersion: '1' }))).status === 400)
+  const created = await account(issue(body))
+  check(created.status === 200 && created.headers.get('cache-control') === 'no-store')
+  const result = await created.json()
+  check(result.capability === undefined && result.snapshot === undefined)
+  check(calls.filter(call => call.name === 'offer_create').at(-1)?.args.p_owner === owner)
+  check((await account(issue({}, 'verified-test-token', '/' + owner + '/status'))).status === 200)
+  check((await account(issue({}, 'verified-test-token', '/' + owner + '/cancel'))).status === 200)
+  check((await receiver(request('/offers', body))).status === 404)
+  for (const capability of ['ABCDEF23', 'oculyr_device_v1_' + 'A'.repeat(43), 'oculyr_claim_v1_' + 'B'.repeat(43)]) {
+    check((await receiver(request(`/offers/${owner}/claim`, { capability }))).status === 400)
+  }
+  const capability = 'oculyr_claim_v1_' + 'A'.repeat(43)
+  check((await receiver(request(`/offers/${owner}/claim`, { capability, ownerId: owner }))).status === 400)
+  check((await receiver(request(`/offers/${owner}/claim?cursor=${owner}`, { capability }))).status === 400)
+  check((await receiver(request(`/offers/${owner}/claim`, { capability }))).status === 200)
+  const claim = calls.filter(call => call.name === 'offer_claim').at(-1)!
+  check(claim.args.p_claim_hash === await digest('offer-claim:v1:' + capability))
+  check(claim.args.p_claim_hash !== capability, 'Raw capability reached SQL')
+  limited = true
+  const rate = await receiver(request(`/offers/${owner}/claim`, { capability }))
+  check(rate.status === 429 && rate.headers.get('retry-after') === '19')
+  check(rate.headers.get('access-control-expose-headers') === 'Retry-After')
+})

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { readFile, readdir, rm } from 'node:fs/promises'
 import { databaseLock, studioTestLock } from './database-lock.mjs'
 import { startLocalConnect } from './connect-runtime.mjs'
+import { hasSecrets, redactSecrets } from './secret-redaction.mjs'
 
 if (process.argv.length !== 2) throw new Error('Auth browser tests accept no remote targets or extra flags.')
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -20,9 +21,7 @@ function run(binary, args, capture = false) {
     child.on('error', reject)
     child.on('close', code => {
       if (!capture) {
-        let safe = output
-        for (const value of protectedValues) if (value) safe = safe.replaceAll(value, '[redacted]')
-        console.log(safe.replace(/oculyr_device_v1_[A-Za-z0-9_-]{43}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted credential]'))
+        console.log(redactSecrets(output, protectedValues))
       }
       if (code === 0) resolve(output)
       else reject(new Error('Local Auth browser command failed; sensitive output withheld.'))
@@ -43,8 +42,7 @@ async function scanReports(path) {
     return
   }
   const content = await readFile(path, 'utf8').catch(() => '')
-  if (protectedValues.some(value => value && content.includes(value))
-    || /oculyr_device_v1_[A-Za-z0-9_-]{43}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(content)) {
+  if (hasSecrets(content, protectedValues)) {
     for (const report of reports) await rm(`${root}/${report}`, { recursive: true, force: true })
     throw new Error('Unsafe credential-bearing Auth/Connect reports were suppressed.')
   }

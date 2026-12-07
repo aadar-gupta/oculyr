@@ -19,7 +19,7 @@
 - `packages/api-client`: transport interfaces/adapters and response validation; do not couple shared domain logic to browser storage.
 - `supabase`: migrations, RLS, transactional operations, Edge Functions, and backend security tests.
 - Keep sample/local data explicitly labeled. Never report local demo data as synchronized or authenticated.
-- Session direction supersedes permanent device pairing: Studio owns saved texts/settings; Live receives one reviewed saved snapshot, not a library or continuing account credential. Deliver backend/shared handoff (10a), Studio send (10b), Live receive/player (10c), then legacy device retirement (10d) as separate checkpoints.
+- Latest approved direction is Studio-generated session QR → Live scans to receive on supporting phone/desktop browsers. Studio owns saved texts/settings; Live receives one reviewed snapshot, not a library or continuing account credential. Deliver QR-offer backend/shared foundation, Studio QR generator, Live scanner/player and obsolete protocol retirement as separate checkpoints. Receiver-first 10a/10b remain temporary compatibility, not the requested final QR UX.
 
 ## Playback correctness
 
@@ -49,7 +49,7 @@
 - Let the Toolkit/browser handle ordinary arrow navigation and select. Preserve system Back and reserved gestures; keep meaningful history within the documented five-entry limit.
 - Continuous drag is optional, must follow official opt-in rules, and must retain discrete directional alternatives.
 - Feature-detect storage/offline capabilities; catch failures and eviction. Stop unnecessary UI updates, polling, and listeners when hidden/unmounted.
-- Meta's published web-app build capability guide lists camera access as unsupported on glasses. Camera QR scanning may run only in supporting browsers after an explicit action; keep a camera-free code fallback and never claim a desktop camera fixture proves glasses scanning. Do not treat Meta's native app-install QR recognition as a web-app camera API.
+- Meta's published web-app build capability guide lists camera access as unsupported on glasses. The selected Studio-QR → Live-camera flow targets supporting phone/desktop browsers, with a local payload-paste fallback; useful camera-free glasses loading needs its own reviewed UX. Never claim a desktop camera fixture proves glasses scanning or treat native app-install QR recognition as a web-app camera API.
 - Do not assume background execution, wake locks, display persistence, secure durable token storage, or continuity through suspension. Record device evidence before claiming support.
 - Never claim the official simulator or physical hardware was tested unless actually used. Browser emulation alone is neither.
 
@@ -59,7 +59,9 @@
 - Commit only placeholder environment examples. Keep `node_modules/`, generated output, private env files, and test artifacts ignored.
 - Enforce RLS on every user-owned table, including indirect ownership and owner-consistent cross-table references.
 - Server endpoints must authenticate and authorize each operation. Validate bodies, bound payloads, apply rate limits, redact logs, and use restrictive CORS.
-- New session handoffs use ten-minute, single-use requests with a private 256-bit proof and purpose-separated hashed human code. A QR is only a versioned request locator, never an encrypted text ID treated as authorization. Verified Studio attaches exactly one owner/version-checked immutable snapshot; atomic consume returns it once and clears stored payload/proof/code authority. No device row or continuing bearer is issued.
+- Studio-issued `oculyr-text:1` offer QRs intentionally carry a random 256-bit, single-use bearer claim capability for one owner/version-checked immutable snapshot, expiring after ten minutes. Anyone who copies it can claim first before expiry/cancellation; warn explicitly in the generator. Store only its purpose-separated digest server-side; never use an encrypted text ID as authorization. Atomic claim clears payload/digest authority; no device row or continuing credential is issued.
+- Keep QR claim capabilities in private memory only, clear local copies on expiry/disposal/logout/known terminal status, never put them in URLs/logs/caches/artifacts, and recognize `oculyr_claim_v1_` in redaction. Hide/forget is not cancellation; owner cancellation returns the actual terminal state, including already claimed. Lost claim responses require a new QR, never automatic replay. Uncertain issuance exposes only a safe offer ID for owner status/cancellation, never a recovered secret.
+- The earlier `oculyr-session:1` receiver-first QR remains only a public request locator and must never authorize the new offer claim API. Preserve protocol separation while both remain tested before explicit retirement.
 - Do not automatically replay an uncertain consume response; create a fresh handoff. Keep handoff proofs and private snapshots out of ordinary storage, caches, logs, URLs and test artifacts. Local session ending cannot erase references already copied elsewhere or remotely recall an offline reader. Studio cancellation affects only an undelivered handoff.
 - Handoff quotas commit separately from operations and remain independent of the temporary legacy device budgets. Expiry revokes access immediately; bounded cleanup on request traffic is not a scheduled retention/erasure guarantee.
 - Until retirement, legacy device pairing retains expiring codes, high-entropy secret proof, server-side credential hashes, atomic single-use approval/exchange, persistent rate limits, and revocation checks.

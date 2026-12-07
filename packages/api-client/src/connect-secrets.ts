@@ -1,8 +1,11 @@
 import { ConnectError } from './connect-http.js'
 
-export async function proofSecret() {
-  const proof = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+export function randomProof() {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
     .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+}
+export async function proofSecret() {
+  const proof = randomProof()
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proof))
   return { proof, proofHash: Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('') }
 }

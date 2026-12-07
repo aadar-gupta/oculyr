@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { databaseLock } from './database-lock.mjs'
 
 const config=JSON.parse(await readFile(new URL('../supabase/config.json',import.meta.url),'utf8'))
@@ -75,6 +76,13 @@ async function handoff(code,proof){
   const id=result.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
   assert.ok(id,'Handoff request identity missing')
   handoffs.push(id)
+  return id
+}
+const issueOffer=(id,claim)=>`select public.offer_create('${actor}','${id}','${script}',
+  (select version from public.scripts where id='${script}'),${hash(claim)})`
+async function offer(claim){
+  const id=randomUUID()
+  await success(issueOffer(id,claim)+';')
   return id
 }
 try {
@@ -157,6 +165,36 @@ try {
   await success(`update private.session_handoffs set expires_at=clock_timestamp()+interval '2 seconds' where id='${blocked}';`)
   await contended(`select id from public.scripts where id='${script}' for update`,attach(blocked,'b9')+';','P0410',2100)
   console.log('PASS: attachment rechecks expiry after waiting for the saved-script lock.')
+  const qrSnapshot=randomUUID()
+  await contended(issueOffer(qrSnapshot,'c1'),
+    `begin;update public.scripts set title='QR after' where id='${script}';
+      update public.script_lines set text='QR after' where id='${cue}';commit;`,'success')
+  assert.match(await success(`select public.offer_claim('${qrSnapshot}',${hash('c1')})->'cues'->0->>'text';`),/Handoff after/)
+  console.log('PASS: Studio-issued QR freezes a coherent snapshot before later saves.')
+  const competing=await offer('c2')
+  await contended(`select public.offer_claim('${competing}',${hash('c2')})`,
+    `select public.offer_claim('${competing}',${hash('c2')});`,'P0002')
+  console.log('PASS: competing QR claims have exactly one snapshot recipient.')
+  const revokeQr=await offer('c3')
+  await contended(`select public.offer_account('${actor}','${revokeQr}','cancel')`,
+    `select public.offer_claim('${revokeQr}',${hash('c3')});`,'P0002')
+  console.log('PASS: a claim waiting behind QR cancellation receives no text.')
+  const claimedQr=await offer('c4')
+  const lateCancel=await contended(`select public.offer_claim('${claimedQr}',${hash('c4')})`,
+    `select public.offer_account('${actor}','${claimedQr}','cancel');`,'success')
+  assert.match(lateCancel.loser,/"state": "claimed"/)
+  console.log('PASS: cancellation waiting behind a claim reports claimed, not recalled.')
+  const expiredQr=await offer('c5')
+  await contended(`update private.session_offers set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${expiredQr}'`,
+    `select public.offer_claim('${expiredQr}',${hash('c5')});`,'P0410',250)
+  console.log('PASS: QR claim rechecks expiry after its protected lock wait.')
+  const staleQr=randomUUID()
+  await contended(`update public.scripts set title='Saved while issuing' where id='${script}'`,
+    issueOffer(staleQr,'c6')+';','40001')
+  console.log('PASS: QR issuance waiting behind a newer Studio version rejects stale review.')
+  for(const claim of ['d1','d2','d3','d4']) await offer(claim)
+  await contended(issueOffer(randomUUID(),'d5'),issueOffer(randomUUID(),'d6')+';','P0429')
+  console.log('PASS: concurrent QR issuance cannot exceed pending snapshot capacity.')
 } finally {
   try {
     await success(`delete from auth.users where id in ('${actor}','${other}');

@@ -29,10 +29,11 @@ export async function runtime(account: boolean) {
       const { data, error } = await client.rpc(name, args)
       if (error) {
         const status = ({ '28000': 401, '42501': 403, P0002: 404, '40001': 409,
-          P0410: 410, '22023': 400, '22P02': 400, '23514': 400, '23502': 400,
+          P0410: 410, P0429: 429, '22023': 400, '22P02': 400, '23514': 400, '23502': 400,
           '23505': 409, '54000': 413 } as Record<string, number>)[error.code] ?? 503
         throw new HttpError(status, status === 401 ? 'unauthorized' : status === 409 ? 'conflict'
-          : status === 410 ? 'expired' : status === 400 ? 'invalid_request' : 'unavailable')
+          : status === 410 ? 'expired' : status === 429 ? 'rate_limited' : status === 400 ? 'invalid_request' : 'unavailable',
+          status === 429 ? 60 : 0)
       }
       return data as unknown
     },

@@ -4,6 +4,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { databaseLock } from './database-lock.mjs'
 import { startLocalConnect } from './connect-runtime.mjs'
+import { hasSecrets, redactSecrets } from './secret-redaction.mjs'
 
 if (process.argv.length !== 2) throw new Error('Connect tests accept no remote targets or extra flags.')
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -12,10 +13,7 @@ const env = Object.fromEntries(['PATH','HOME','TMPDIR','DOCKER_HOST','DOCKER_CON
   .filter(key => process.env[key] !== undefined).map(key => [key,process.env[key]]))
 const secrets = []
 function redact(text) {
-  for (const value of secrets) if (value) text = text.replaceAll(value,'[redacted]')
-  return text.replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[redacted token]')
-    .replace(/oculyr_device_v1_[A-Za-z0-9_-]{43}/g,'[redacted device credential]')
-    .replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi,'[redacted database URL]')
+  return redactSecrets(text,secrets)
     .replace(/^.*(?:authorization|service.role|sb_secret|password).*$/gim,'[redacted credential line]')
 }
 function run(binary,args,{ capture=false }={}) {
@@ -39,6 +37,7 @@ let runtime
 let expirySeeded=false
 const reportFile=`${root}/test-results/connect.xml`
 const expiredId='99999999-9999-4999-8999-999999999991'
+const expiredOfferOwner='99999999-9999-4999-8999-999999999992'
 const localSql=text=>run('docker',['exec','supabase_db_oculyr-local','psql','-X','-U','postgres',
   '-d','postgres','-v','ON_ERROR_STOP=1','-c',text],{capture:true})
 try {
@@ -59,12 +58,17 @@ try {
   env.OCULYR_CONNECT_EXPIRED_PROOF = randomBytes(32).toString('base64url')
   secrets.push(env.OCULYR_CONNECT_PASSWORD,env.OCULYR_CONNECT_EXPIRED_PROOF)
   const expiredHash=createHash('sha256').update(env.OCULYR_CONNECT_EXPIRED_PROOF).digest('hex')
+  const expiredOfferHash=createHash('sha256').update('offer-claim:v1:oculyr_claim_v1_'+env.OCULYR_CONNECT_EXPIRED_PROOF).digest('hex')
   await localSql(`insert into private.pairing_requests(id,code_hash,proof_hash,created_at,expires_at)
     values ('${expiredId}',decode(repeat('d1',32),'hex'),decode('${expiredHash}','hex'),
       clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');
     insert into private.session_handoffs(id,code_hash,proof_hash,created_at,expires_at)
     values ('${expiredId}',decode(repeat('d2',32),'hex'),decode('${expiredHash}','hex'),
-      clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');`)
+      clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');
+    insert into auth.users(id,email_confirmed_at) values ('${expiredOfferOwner}',clock_timestamp());
+    insert into private.session_offers(id,owner_id,script_id,script_version,claim_hash,snapshot,created_at,expires_at)
+      values ('${expiredId}','${expiredOfferOwner}','99999999-9999-4999-8999-999999999993',0,decode('${expiredOfferHash}','hex'),
+      '{"requestId":"${expiredId}","script":{},"cues":[]}',clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');`)
   expirySeeded=true
   runtime = await startLocalConnect(env)
   secrets.push(runtime.hashKey)
@@ -79,8 +83,7 @@ try {
   } finally {
     const report=await readFile(reportFile,'utf8').catch(()=>null)
     const protectedValues=[env.OCULYR_CONNECT_SERVICE_KEY,env.OCULYR_CONNECT_PASSWORD,env.OCULYR_CONNECT_EXPIRED_PROOF,runtime.hashKey]
-    if(report && (protectedValues.some(value=>value && report.includes(value))
-      || /oculyr_device_v1_[A-Za-z0-9_-]{43}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(report))) {
+    if(report && hasSecrets(report,protectedValues)) {
       await rm(reportFile,{force:true})
       throw new Error('Unsafe credential-bearing Connect report was suppressed.')
     }
@@ -90,7 +93,8 @@ try {
     try {
       await runtime?.stop()
       if(expirySeeded) await localSql(`delete from private.pairing_requests where id='${expiredId}';
-        delete from private.session_handoffs where id='${expiredId}';`)
+        delete from private.session_handoffs where id='${expiredId}';
+        delete from auth.users where id='${expiredOfferOwner}';`)
     } finally { await run(process.execPath,['scripts/database.mjs','stop']) }
   } finally {
     await lock.release()
