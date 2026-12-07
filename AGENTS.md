@@ -12,7 +12,7 @@
 ## Architecture
 
 - Use npm workspaces and strict TypeScript. Preserve the root lockfile; do not commit dependency directories or build output.
-- `apps/studio`: dashboard, React Router, Tailwind, authentication, editing, device management.
+- `apps/studio`: text library/editor, React Router, Tailwind, authentication/account settings, and subsequent device management. Dashboard and setlists are retired.
 - `apps/live`: lightweight wearable UI, official Meta UI Toolkit, authorized device API, preloaded performance content.
 - `packages/shared-types`: transport/domain types, runtime validation, timing limits, reusable branding constants.
 - `packages/sync`: framework-independent playback/tap logic. No React, DOM, network, storage, or Supabase dependencies.
@@ -56,21 +56,25 @@
 - Enforce RLS on every user-owned table, including indirect ownership and owner-consistent cross-table references.
 - Server endpoints must authenticate and authorize each operation. Validate bodies, bound payloads, apply rate limits, redact logs, and use restrictive CORS.
 - Device pairing needs expiring codes, high-entropy secret proof, server-side credential hashes, atomic single-use approval/exchange, persistent rate limits, and revocation checks.
+- Connect account routes retain gateway JWT verification and verify the user with Auth. Only the device/proof function disables gateway JWT checks, and every protected operation still authorizes through service-only SQL transactions. Decoding a JWT in the client is an owner-binding check, not server authentication.
+- Device quotas follow the stable device ID, not a rotating credential hash. Failed attempts consume separately committed PostgreSQL budgets. Never trust caller-supplied forwarded-IP headers; the current implementation deliberately uses a conservative shared source bucket until ingress provenance is established.
 - Device requests never receive a database service key or arbitrary owner access. Derive ownership from verified credentials.
 - Revocation stops future authorized requests; it cannot erase a script already downloaded onto an offline device.
 - Do not persist device bearer credentials in ordinary Web Storage without an explicit threat model and documented limitation.
+- Connect proofs/credentials remain in memory; do not automatically replay exchange or rotation after an uncertain response. Lost credentials require re-pairing. Keep downloaded private content and one-time credentials out of caches, logs, URLs and test artifacts.
 - Studio uses the SDK's namespaced user-session storage only; authenticated document content remains account-scoped in memory and is never written to the browser-local workspace key. Keep data clients bound to the verified owner/generation and last server-verified token; ignore stale responses and clear private state on logout/account changes. A cloud failure never silently substitutes local samples.
 
 ## Quality gates
 
 - After every checkpoint run accumulated unit tests, relevant lint/typechecks, and both production builds. Fix regressions before marking work complete.
 - Baseline commands: `npm run build` and `npm run lint --workspaces --if-present`.
-- `npm run ci` runs strict package/test typechecks, package/app lint, Vitest coverage, both production builds, both frontend local Playwright suites, the required local database suite and real local Studio Auth/cloud browser tests. Docker must be running. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
+- `npm run ci` runs strict package/test/Deno typechecks, package/app/Edge lint, Vitest coverage, both production builds, both frontend local Playwright suites, the required local database suite, real Studio Auth/cloud checks and real Connect HTTP tests. Docker and Deno 2.9.0 are required. Install Chromium with `npm exec -w apps/live -- playwright install chromium` before local browser checks. `npm test` runs Vitest; `npm run test:watch` is available for local development.
 - All automated suites must run on every GitHub push and pull request. Extend `.github/workflows/quality-checks.yml` as browser/backend suites arrive; do not hide missing or failing suites behind optional commands, skipped tests, or placeholders.
 - CI covers shared packages, both frontend builds/lint, local production-browser checks, database security, real local Studio Auth/cloud flows and the pinned official Meta structure validator for Live. Do not describe unimplemented device pairing/transport, simulator or hardware tests as passing.
 - Minimum shared-package coverage is 90% statements/lines/functions and 85% branches. Improve tests rather than lowering thresholds to make CI pass.
 - Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.
 - Use `npm run test:db` for fresh local migrations, SQL lint, rollback-isolated pgTAP and concurrent-save tests; it resets only `oculyr-local`. The wrapper uses ignored staging sources, excludes hosted link caches, refuses remote URLs/flags, suppresses credentials and verifies network isolation. On macOS, verify actual host listeners and non-loopback reachability rather than VM-side Docker mappings alone. Keep its fail-closed checks enabled; stop the stack with `npm run db:stop`.
+- Use `npm run test:connect` for the real local Edge Runtime/Auth/Postgres pairing and device lifecycle. It shares the database lock, stages an explicit function source roster, privately injects generated test configuration, checks runtime bindings and scans the selected JUnit report for credentials. Never substitute mocks for this gate, disable account JWT verification to fix a test, or upload raw runtime/status/env files.
 - Use `npm run test:browser:studio` for explicit local/unconfigured Studio checks and `npm run test:browser:studio:auth` for real local signup/confirmation/recovery/cloud isolation checks. Use the wrappers: they serialize database lifecycles and Studio previews, verify local email/network isolation, and suppress credentials. Auth traces/videos/failure screenshots stay disabled; do not upload callback URLs, sessions or headers in debugging artifacts.
 - Add adversarial tests for invalid timing, delayed rendering, duplicate activation, ownership, pairing races/guessing, and revoked credentials.
 - Keep keyboard-only, reduced-motion, screen-reader, empty/error/offline, and save-conflict behaviour testable.
