@@ -81,6 +81,7 @@ Deno.test('HTTP boundary enforces origins, proof shape, budgets, fields and safe
   budget=7
   const limited=await handler(request('/pairings',{proofHash:'ab'.repeat(32),name:'Display'}))
   check(limited.status===429 && limited.headers.get('retry-after')==='7')
+  check(limited.headers.get('access-control-expose-headers')==='Retry-After')
   await limited.body?.cancel()
   budget=0
   const failed=await handler(request('/device',{}, {authorization:'Bearer oculyr_device_v1_'+'A'.repeat(43)},'GET'))

@@ -20,6 +20,7 @@ export function createConnectHandler(account: boolean, deps: ConnectDependencies
       if (origin !== null) {
         if (!deps.origins.has(origin)) throw new HttpError(403, 'origin_denied')
         headers.set('Access-Control-Allow-Origin', origin)
+        headers.set('Access-Control-Expose-Headers', 'Retry-After')
       }
       if (request.method === 'OPTIONS') {
         const wanted = (request.headers.get('access-control-request-headers') ?? '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean)

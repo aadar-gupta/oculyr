@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { MessageCircle, Music2, X } from 'lucide-react'
 import type { TextType } from '@oculyr/shared-types'
 import { useStudio } from './context'
@@ -9,14 +9,17 @@ export function TextTypeIcon({ type, size = 20 }: { type: TextType; size?: numbe
     : <MessageCircle size={size} aria-hidden="true" data-text-type="speech" />
 }
 
-export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; returnFocus?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
     const element = ref.current!
     if (!element.open) element.showModal()
-    return () => { if (element.open) element.close() }
-  }, [])
+    return () => {
+      if (element.open) element.close()
+      props.returnFocus?.current?.focus()
+    }
+  }, [props.returnFocus])
   return (
     <dialog ref={ref} className={`studio-dialog ${props.wide ? 'wide-dialog' : ''}`}
       aria-labelledby={titleId} onClose={() => { if (!ref.current?.open) props.onClose() }}>

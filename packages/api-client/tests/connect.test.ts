@@ -38,10 +38,23 @@ function mock() {
   return {fetch,options,client:new ConnectClient(options,()=>clock),
     setClock:(value:number)=>{clock=value},
     handle:(next:typeof handler)=>{handler=next},
-    account:(getter:()=>string|null=()=>token())=>new AccountConnectClient(options,owner,getter)}
+    account:(getter:()=>string|null|Promise<string|null>=()=>token())=>new AccountConnectClient(options,owner,getter)}
 }
 afterEach(()=>vi.useRealTimers())
 describe('memory-only Connect clients',()=>{
+  it('awaits verified tokens, rejects failed verification and closes before delayed tokens can send requests',async()=>{
+    const m=mock()
+    expect((await m.account(async()=>token()).devices()).items).toHaveLength(1)
+    const count=m.fetch.mock.calls.length
+    await expect(m.account(()=>Promise.reject(new Error('verification failed'))).devices()).rejects.toMatchObject({kind:'auth'})
+    await expect(m.account(async()=>token(id(2))).devices()).rejects.toMatchObject({kind:'auth'})
+    let release:(value:string)=>void=()=>{}
+    const client=m.account(()=>new Promise<string>(resolve=>{release=resolve}))
+    const pending=client.devices()
+    client.close();release(token())
+    await expect(pending).rejects.toMatchObject({kind:'cancelled'})
+    expect(m.fetch.mock.calls).toHaveLength(count)
+  })
   it('creates proof-only initiation, enforces polling spacing and consumes exchange once',async()=>{
     const m=mock()
     const pending=await m.client.startPairing('Display')

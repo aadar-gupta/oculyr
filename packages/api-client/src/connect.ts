@@ -197,17 +197,17 @@ export class DeviceSession {
 
 export class AccountConnectClient {
   readonly #http: ConnectHttp
-  readonly #token: () => string | null
+  readonly #token: () => string | null | Promise<string | null>
   readonly #owner: string
   readonly #lifetime = new AbortController()
-  constructor(options: ConnectOptions, owner: string, verifiedToken: () => string | null) {
+  constructor(options: ConnectOptions, owner: string, verifiedToken: () => string | null | Promise<string | null>) {
     this.#http = new ConnectHttp(options); this.#owner = id(owner); this.#token = verifiedToken
   }
   close() { this.#lifetime.abort() }
   async #call(path: string, body: unknown, signal?: AbortSignal, method?: 'PATCH') {
     let token: string
     try {
-      const value = this.#token()
+      const value = await this.#token()
       if (!value || value.length > 8192) throw new Error()
       const claims = JSON.parse(atob(value.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { sub?: unknown; role?: unknown; is_anonymous?: unknown }
       if (uuid(claims.sub).toLowerCase() !== this.#owner || claims.role !== 'authenticated' || claims.is_anonymous === true) throw new Error()

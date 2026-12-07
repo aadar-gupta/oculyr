@@ -7,6 +7,7 @@ import type { StudioScript } from './model'
 import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
 import { AccountSettings } from './AccountSettings'
+import { ConnectSettings } from './ConnectSettings'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store } = useStudio()
@@ -92,7 +93,7 @@ export function SettingsPage() {
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button>
             <button className="secondary" onClick={() => void store.flush()}>Save now</button></div></section>
         {store.kind === 'cloud' && <AccountSettings />}
-        <section className="surface"><h2>Oculyr Connect</h2><p className="muted">No devices are paired. Device approval and Live synchronization are not implemented yet.</p></section>
+        <ConnectSettings />
       </div>
     </>
   )

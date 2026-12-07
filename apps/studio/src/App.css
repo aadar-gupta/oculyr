@@ -30,7 +30,7 @@
 .studio-app h2 { font-size: 20px; line-height: 1.4; font-weight: 620; letter-spacing: -.02em; }
 .studio-app h3 { font-size: 17px; font-weight: 600; line-height: 1.5; }
 .studio-app a { color: inherit; text-decoration: none; }
-.studio-app button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; transition: background .15s, border-color .15s; }
+.studio-app button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; transition: border-color .15s; }
 .studio-app button:disabled { opacity: .45; }
 .studio-app :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .primary, .secondary { padding: 10px 15px; min-height: 40px; font-size: 13px; font-weight: 650; border: 1px solid transparent; white-space: nowrap; }
@@ -87,6 +87,11 @@
 .surface { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-soft); padding: 24px; }
 .surface > h2 { margin-bottom: 14px; }
 .surface > .muted { font-size: 13px; line-height: 1.8; }
+.connect-settings { grid-column: 1 / -1; }
+.connect-settings > p { margin-top: 12px; }
+.connect-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+.connect-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; padding: 0; list-style: none; margin: 18px 0; }
+.connect-devices > li { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
 .library-toolbar { display: flex; gap: 14px; align-items: end; margin-bottom: 20px; flex-wrap: wrap; }
 .search-field { display: flex; align-items: center; gap: 12px; min-width: 180px; flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0 13px; color: var(--muted); }
 .studio-app .search-field input { border: 0; background: transparent; padding: 12px 0; width: 100%; }
