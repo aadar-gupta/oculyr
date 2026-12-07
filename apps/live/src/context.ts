@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import type { PlaybackEngine } from '@oculyr/sync'
+import type { ReceiverSnapshot } from './receiver-store'
 
 export interface LiveSession {
   readonly scriptId: string
@@ -15,15 +16,21 @@ export interface HeaderTargets {
 interface LiveState {
   readonly registerHeaderTargets: (targets: HeaderTargets) => () => void
   readonly focusHeader: (target: keyof HeaderTargets) => void
-  readonly libraryIndex: number
-  readonly setLibraryIndex: (index: number) => void
+  readonly receive: ReceiverSnapshot
+  readonly receiveAvailable: boolean
+  readonly receiveIssue: string | null
+  readonly receiveText: (payload: string) => Promise<boolean>
+  readonly cancelReceive: () => void
+  readonly interruptReceive: () => void
+  readonly receiveInterrupt: number
+  readonly scriptFor: (id: string | undefined) => Script | undefined
   readonly session: LiveSession | null
   readonly activePath: string
   readonly preparationId: number
   readonly presetIssue: string | null
   readonly offlineStatus: string
   readonly presetsFor: (script: Script) => SyncPresets
-  readonly applyPreset: <M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M], save: boolean) => boolean
+  readonly applyPreset: <M extends SyncMode>(script: Script, mode: M, preset: SyncPresets[M]) => boolean
   readonly modeFor: (script: Script) => SyncMode
   readonly setMode: (id: string, mode: SyncMode) => void
   readonly display: DisplayPreferences
@@ -31,8 +38,8 @@ interface LiveState {
   readonly setShowPlaybackStatus: (show: boolean) => void
   readonly setDisplay: (patch: Partial<DisplayPreferences>) => void
   readonly begin: (script: Script, mode?: SyncMode, presets?: SyncPresets) => void
-  readonly exit: () => void
-  readonly reset: () => void
+  readonly endSession: () => void
+  readonly goHome: () => void
 }
 
 export const LiveContext = createContext<LiveState | null>(null)

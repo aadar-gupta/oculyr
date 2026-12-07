@@ -1,21 +1,19 @@
+import { receiveSample } from './fixtures.js'
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import {
   test, expect, capture, headerAction, launch, noOverflow,
   openAdvanced, openTiming, pressButton, railAction, selectSyncMode, startManual,
 } from './fixtures.js'
 
-test('select a track then choose a sync method with keyboard focus restored on Back', async ({ page }, info) => {
-  await page.goto('/')
-  await expect(page.getByRole('main', { name: 'Select track, Local samples' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^First Light\b/ })).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('button', { name: /^Opening Notes\b/ })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('main', { name: 'Synchronization, Opening Notes' })).toBeVisible()
-  await page.goBack()
-  await expect(page.getByRole('button', { name: /^Opening Notes\b/ })).toBeFocused()
+test('a received text selects synchronization and Home preserves it', async ({ page }, info) => {
+  await receiveSample(page)
+  await expect(page.getByRole('main', { name: 'Synchronization, First Light' })).toBeVisible()
+  await headerAction(page, 'Home')
+  await expect(page.getByRole('main', { name: 'Session ready', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open text', exact: true })).toBeVisible()
   await noOverflow(page)
-  await capture(page, info.outputPath('tracks.png'))
+  await capture(page, info.outputPath('session-ready.png'))
 })
 
 test('Manual opens focused lyrics with directional navigation and no Previous/Next buttons', async ({ page }, info) => {
@@ -37,7 +35,7 @@ test('Manual opens focused lyrics with directional navigation and no Previous/Ne
 })
 
 test('two right inputs advance two cues and final-cue navigation does not wrap', async ({ page }) => {
-  await startManual(page, 'opening-notes')
+  await startManual(page, '22222222-2222-4222-8222-222222222222')
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowRight')
@@ -61,7 +59,7 @@ test('two right inputs advance two cues and final-cue navigation does not wrap',
 })
 
 test('BPM offers Set BPM and Tap sync and Continue directly opens automatic lyrics', async ({ page }) => {
-  await page.goto('/scripts/first-light')
+  await visitLive(page, '/scripts/11111111-1111-4111-8111-111111111111')
   await selectSyncMode(page, 'BPM')
   await expect(page.getByRole('button', { name: 'Set BPM', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Tap sync\b/ })).toBeVisible()
@@ -109,63 +107,55 @@ test('Adjust sync allows changing method while preserving the current cue', asyn
   await expect(page.getByTestId('performance-surface')).toBeVisible()
 })
 
-test('Home and settings cog are available throughout the app and Home starts over', async ({ page }) => {
+test('Home and settings remain available and preserve the current session cue', async ({ page }) => {
   await startManual(page)
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await headerAction(page, 'Settings')
   await expect(page).toHaveURL('/settings')
-  await expect(page.getByRole('main', { name: 'Settings, Session only' })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
-  await expect(page.getByRole('status')).toHaveText('Playing')
   await headerAction(page, 'Home')
-  await expect(page).toHaveURL('/')
-  await page.getByRole('button', { name: /^First Light\b/ }).click()
+  await expect(page.getByRole('main', { name: 'Session ready', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Open text', exact: true }).click()
   await selectSyncMode(page, 'Manual')
-  await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 3 of 5', { exact: true })).toBeVisible()
 })
 
-test('global settings apply the three-cue layout to selected tracks', async ({ page }) => {
-  await page.goto('/')
+test('Live settings apply the three-cue layout to the received text', async ({ page }) => {
+  await receiveSample(page)
   await headerAction(page, 'Settings')
   await page.getByRole('button', { name: /^Layout\b/ }).click()
   await headerAction(page, 'Home')
-  await page.getByRole('button', { name: /^First Light\b/ }).click()
+  await page.getByRole('button', { name: 'Open text', exact: true }).click()
   await selectSyncMode(page, 'Manual')
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await expect(page.getByTestId('previous-cue')).toHaveText('Find your rhythm.')
   await expect(page.getByTestId('upcoming-cue')).toHaveText('Keep your words in sight.')
 })
 
-test('Exit returns directly to track selection', async ({ page }) => {
+test('End session returns to idle receive without a text library', async ({ page }) => {
   await startManual(page)
-  await railAction(page, 'Exit')
+  await railAction(page, 'End session')
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('main', { name: 'Select track, Local samples' })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
 })
 
-test('horizontal navigation leaves the vertical track browser for Home and settings', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: /^First Light\b/ })).toBeFocused()
-  await page.keyboard.press('ArrowRight')
+test('directional navigation reaches global controls from receive', async ({ page }) => {
+  await visitLive(page, '/')
   const header = page.getByRole('banner')
-  await expect.poll(() => header.evaluate(element => element.contains(document.activeElement))).toBe(true)
-  const settings = header.getByRole('button', { name: 'Settings', exact: true })
-  if (!await settings.evaluate(element => element === document.activeElement)) await page.keyboard.press('ArrowRight')
-  await expect(settings).toBeFocused()
-  const home = header.getByRole('link', { name: 'Oculyr Live Home', exact: true })
   await expect.poll(async () => {
-    if (await home.evaluate(element => element === document.activeElement)) return true
-    await page.keyboard.press('ArrowLeft')
-    return home.evaluate(element => element === document.activeElement)
+    if (await header.evaluate(element => element.contains(document.activeElement))) return true
+    await page.keyboard.press('ArrowUp')
+    return header.evaluate(element => element.contains(document.activeElement))
   }).toBe(true)
+  const settings = header.getByRole('button', { name: 'Settings', exact: true })
   await expect.poll(async () => {
     if (await settings.evaluate(element => element === document.activeElement)) return true
     await page.keyboard.press('ArrowRight')
     return settings.evaluate(element => element === document.activeElement)
   }).toBe(true)
-  await expect(settings).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/settings')
 })
@@ -198,7 +188,7 @@ test('optional advanced count-in does not add a mandatory launch screen', async 
 })
 
 test('long cues wrap and an already-loaded script keeps working offline', async ({ page, context }, info) => {
-  await startManual(page, 'long-verse')
+  await startManual(page, '33333333-3333-4333-8333-333333333333')
   await noOverflow(page)
   expect(await page.getByRole('region', { name: 'Performance cues' })
     .evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
@@ -211,12 +201,12 @@ test('long cues wrap and an already-loaded script keeps working offline', async 
 
 test('method, settings, timing and lyrics surfaces pass accessibility checks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
+  await visitLive(page, '/')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await headerAction(page, 'Settings')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await headerAction(page, 'Home')
-  await page.getByRole('button', { name: /^First Light\b/ }).click()
+  await receiveSample(page)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await selectSyncMode(page, 'Manual')
   await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()

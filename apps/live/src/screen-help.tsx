@@ -4,7 +4,6 @@ import { useLocation } from 'react-router-dom'
 import { HelpContext } from './help-context'
 import { useLive } from './context'
 import { HelpPopup } from './HelpPopup'
-import { findSample } from './samples'
 
 export function useScreenHelp() {
   const live = useLive()
@@ -15,17 +14,22 @@ export function useScreenHelp() {
   const restore = useRef(false)
   const open = openFor === location.key
   const path = location.pathname
-  const script = findSample(path.split('/')[2])
+  const script = live.scriptFor(path.split('/')[2])
   const stage = timing.path === path ? timing.stage : location.search.includes('input=tap') ? 'tap' : 'dial'
-  let title = 'Track library'
-  let body = 'Swipe up or down to choose a track, then select to open it. Neighboring cards preview the previous and next tracks. The fraction shows your position. The Oculyr logo returns Home.'
+  let title = live.receive.script ? 'Current session' : 'Receive text'
+  let body = live.receive.script
+    ? 'Open the received text to choose synchronization. Home preserves it. End session stops playback and clears this text and its adjustments. Reloading or closing loses the session.'
+    : 'Generate a QR from the saved text in Studio. Start camera scans locally in supporting browsers; camera access is unsupported inside glasses web apps. Paste QR accepts the payload locally, never an arbitrary URL. A used or uncertain QR needs replacement.'
   if (path === '/settings') {
     title = 'Display settings'
     body = 'Choose how your cues appear: arrangement, size, alignment, colour and indicators. Changes last for this session and do not change your saved tracks.'
+  } else if (path === '/receive/paste') {
+    title = 'Paste QR'
+    body = 'Paste a Studio text QR payload and receive once. The payload is cleared before loading. Interrupted or uncertain delivery needs a fresh Studio QR. No account or library connection is created.'
   } else if (script && path.endsWith('/timing')) {
     if (stage === 'advanced') {
       title = 'Timing options'
-      body = 'Enter exact BPM or seconds. BPM rounds to a whole number; beats per cue may be fractional. Start offset skips into the text; zero starts at the beginning. Count-in is optional. Apply options keeps changes for this performance; Save default also saves the local preset.'
+      body = 'Enter exact BPM or seconds. BPM rounds to a whole number; beats per cue may be fractional. Start offset skips into the text; zero starts at the beginning. Count-in is optional. All changes stay in this session and are cleared by End session.'
     } else if (stage === 'tap') {
       title = 'Tap sync'
       body = 'Tap steadily at least four times. Your latest taps determine the average tempo or duration. Confirm a valid result with the checkmark, or reset and try again.'
@@ -41,7 +45,7 @@ export function useScreenHelp() {
     body = 'Set a tempo, or tap four or more times to measure it. Confirm your tempo with the checkmark.'
   } else if (script && path.endsWith('/controls') && live.session?.scriptId === script.id) {
     title = 'Performance controls'
-    body = 'Resume your performance, choose another text or finish. Change synchronization or adjust the active BPM or cue duration without losing your place.'
+    body = 'Resume or restart the performance, change synchronization without losing your cue, or End session to stop and clear the received text. Studio cannot remotely erase an offline session.'
   } else if (script && path.endsWith('/perform') && live.session?.scriptId === script.id) {
     title = 'Reading controls'
     body = live.session.engine.getSnapshot().mode === 'manual'
@@ -53,8 +57,8 @@ export function useScreenHelp() {
       ? 'Swipe left or right to choose BPM or Manual, then select to confirm. BPM opens tempo setup. Manual opens the text immediately and lets you advance cues yourself.'
       : 'Swipe left or right to choose Manual or Time, then select to confirm. Manual opens the text immediately. Time opens the duration-per-cue dial.'
   } else if (path !== '/') {
-    title = 'Unavailable track'
-    body = 'This track or page is unavailable. Select the Oculyr logo to return to the local track library.'
+    title = 'Unavailable text'
+    body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to receive a fresh Studio QR.'
   }
 
   function close() {
@@ -74,7 +78,7 @@ export function useScreenHelp() {
     open,
     toggle: () => {
       if (open) close()
-      else { live.session?.engine.pause(); setOpenFor(location.key) }
+      else { live.interruptReceive(); live.session?.engine.pause(); setOpenFor(location.key) }
     },
     overlay: <HelpPopup open={open} title={title} body={body} close={close} />,
   }

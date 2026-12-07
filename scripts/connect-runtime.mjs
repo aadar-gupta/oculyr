@@ -10,7 +10,7 @@ export async function createRuntimeEnvironment() {
   const file = join(directory, 'runtime.env')
   const hashKey = randomBytes(32).toString('hex')
   try {
-    await writeFile(file, `CONNECT_HASH_KEY=${hashKey}\nCONNECT_ALLOWED_ORIGINS=http://127.0.0.1:4174,http://127.0.0.1:4176\n`, { mode: 0o600 })
+    await writeFile(file, `CONNECT_HASH_KEY=${hashKey}\nCONNECT_ALLOWED_ORIGINS=http://127.0.0.1:4174,http://127.0.0.1:4176,http://127.0.0.1:4177\n`, { mode: 0o600 })
   } catch (error) {
     await rm(directory, { recursive: true, force: true })
     throw error

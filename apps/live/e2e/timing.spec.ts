@@ -1,7 +1,8 @@
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import {
-  test, expect, capture, headerAction, launch, openAdvanced, adjustDial,
-  openTiming, pressButton, railAction, selectSyncMode, setExact,
+  test, expect, capture, launch, openAdvanced, adjustDial,
+  openTiming, pressButton, railAction, setExact,
 } from './fixtures.js'
 
 test('BPM directional adjustment replaces all increment buttons and clamps without wrapping', async ({ page }, info) => {
@@ -61,44 +62,34 @@ test('time adjustment retains decimal values and progresses through standard min
   await expect(page.getByRole('textbox', { name: 'Exact seconds', exact: true })).toHaveValue('1.2345')
 })
 
-test('advanced fields have visible labels and BPM rounds while fractional beats survive', async ({ page }) => {
+test('advanced fields round BPM and preserve fractional beats without Save default', async ({ page }) => {
   await openTiming(page)
   await openAdvanced(page)
   await expect(page.getByText('BEATS PER CUE', { exact: true })).toBeVisible()
   await expect(page.getByText('START OFFSET IN SECONDS', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Exact BPM', exact: true }).fill('90.5')
   await page.getByRole('textbox', { name: 'Beats per cue', exact: true }).fill('0.5')
-  await pressButton(page, 'Save default')
-  await expect(page).toHaveURL(/\/perform$/)
-  await headerAction(page, 'Home')
-  await openTiming(page)
+  await expect(page.getByRole('button', { name: 'Save default', exact: true })).toHaveCount(0)
+  await pressButton(page, 'Apply options')
   await expect(page.getByRole('heading', { name: '91 BPM', exact: true })).toBeVisible()
   await openAdvanced(page)
   await expect(page.getByRole('textbox', { name: 'Beats per cue', exact: true })).toHaveValue('0.5')
 })
 
-test('Save default persists independent modes while Continue remains temporary', async ({ page }) => {
+test('timing adjustments are discarded by End session and never saved in browser storage', async ({ page }) => {
   await openTiming(page)
   await setExact(page, '101')
   await launch(page)
-  await railAction(page, 'Exit')
+  await railAction(page, 'End session')
   await openTiming(page)
   await expect(page.getByRole('heading', { name: '120 BPM', exact: true })).toBeVisible()
-  await setExact(page, '93.7')
-  await openAdvanced(page)
-  await pressButton(page, 'Save default')
-  await headerAction(page, 'Home')
+  expect(await page.evaluate(() => localStorage.getItem('oculyr.live.sample-presets.v1'))).toBeNull()
   await openTiming(page, 'time')
   await setExact(page, '1.2345')
-  await openAdvanced(page)
-  await pressButton(page, 'Save default')
-  await headerAction(page, 'Home')
-  await openTiming(page)
-  await expect(page.getByRole('heading', { name: '94 BPM', exact: true })).toBeVisible()
-  await headerAction(page, 'Home')
+  await launch(page)
+  await railAction(page, 'End session')
   await openTiming(page, 'time')
-  await openAdvanced(page)
-  await expect(page.getByRole('textbox', { name: 'Exact seconds', exact: true })).toHaveValue('1.2345')
+  await expect(page.getByRole('heading', { name: '4 seconds', exact: true })).toBeVisible()
 })
 
 test('invalid values and offsets are rejected without losing the editable fields', async ({ page }) => {
@@ -173,31 +164,33 @@ test('time taps allow several-minute intervals and retain out-of-range feedback'
   await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled()
 })
 
-test('storage failures stay visible and Continue can still play without claiming a save', async ({ page }) => {
+test('received timing and playback do not require Web Storage', async ({ page }) => {
   await page.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new DOMException('Denied', 'SecurityError') }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
   })
   await openTiming(page)
   await setExact(page, '99')
   await openAdvanced(page)
-  await pressButton(page, 'Save default')
-  await expect(page.getByRole('status')).toContainText('Not saved')
+  await expect(page.getByRole('button', { name: 'Save default', exact: true })).toHaveCount(0)
   await pressButton(page, 'Apply options')
   await launch(page)
   await expect(page.getByTestId('current-cue')).toBeVisible()
 })
 
-test('installed public shell cold-loads a track offline after a controlled reload', async ({ page, context }) => {
-  await page.goto('/')
+test('offline shell cold-loads receive but cannot restore a lost private session', async ({ page, context }) => {
+  await visitLive(page, '/')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await page.waitForLoadState('networkidle')
   await context.setOffline(true)
-  await page.goto('/scripts/first-light')
-  await selectSyncMode(page, 'Manual')
-  await expect(page.getByTestId('current-cue')).toHaveText('Find your rhythm.')
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
+  await page.goto('/scripts/11111111-1111-4111-8111-111111111111')
+  await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
 })
 
 test('timing and labeled advanced options pass accessibility checks', async ({ page }) => {

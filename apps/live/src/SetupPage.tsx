@@ -14,14 +14,14 @@ import previousIcon from './assets/sync-chevron.svg'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
-import { findSample } from './samples'
+import { boundedNavigation } from './live-navigation'
 import { modesForContent } from './content-policy'
 import { timingText } from './timing-values'
 
 export function SetupPage({ focusTarget: focusTargetRef }: { focusTarget?: RefObject<HTMLDivElement | null> }) {
   const { id } = useParams()
   const live = useLive()
-  const script = findSample(id)
+  const script = live.scriptFor(id)
   if (!script) return <MissingPage />
   const modes = modesForContent(script)
   const index = modes.indexOf(live.modeFor(script))
@@ -67,11 +67,11 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
     if (mode === 'manual') {
       live.begin(script, 'manual')
       if (location.state?.returnToPerformance) navigate(-1)
-      else navigate(`/scripts/${script.id}/perform`, { replace: Boolean(live.session) })
+      else navigate(`/scripts/${script.id}/perform`, boundedNavigation(Boolean(live.session)))
     } else {
       live.setMode(script.id, mode)
       navigate(`/scripts/${script.id}/${mode === 'bpm' ? 'bpm' : 'timing'}`, {
-        replace: Boolean(live.session), state: location.state,
+        ...boundedNavigation(Boolean(live.session)), state: location.state,
       })
     }
   }

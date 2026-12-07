@@ -1,9 +1,10 @@
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { BRAND, createDefaultPresets } from '@oculyr/shared-types'
-import { capture, expect, headerAction, noOverflow, selectSyncMode, test } from './fixtures.js'
+import { capture, expect, headerAction, noOverflow, receiveSample, selectSyncMode, test } from './fixtures.js'
 
 test('synchronization centers the selected mode and pages without starting playback or adding history', async ({ page }, info) => {
-  await page.goto('/scripts/first-light')
+  await visitLive(page, '/scripts/11111111-1111-4111-8111-111111111111')
   const bpm = page.getByRole('button', { name: /^BPM\b/ })
   await expect(bpm).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Synchronization', exact: true })).toBeVisible()
@@ -23,7 +24,7 @@ test('synchronization centers the selected mode and pages without starting playb
   const manual = page.getByRole('button', { name: /^Manual\b/ })
   await expect(manual).toBeFocused()
   await expect(page.getByLabel('Manual, 2 of 2', { exact: true })).toBeVisible()
-  await expect(page).toHaveURL('/scripts/first-light')
+  await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111')
   await page.keyboard.press('ArrowRight')
   await expect(manual).toBeFocused()
   expect(await page.evaluate(() => history.length)).toBe(historyLength)
@@ -31,18 +32,15 @@ test('synchronization centers the selected mode and pages without starting playb
   await noOverflow(page)
   await capture(page, info.outputPath('synchronization-manual.png'))
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL('/scripts/first-light/perform')
+  await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/perform')
   await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('speech duration summary uses the retained preset and Back restores the selected page', async ({ page }, info) => {
   const presets = createDefaultPresets()
-  await page.addInitScript(presets => {
-    localStorage.setItem('oculyr.live.sample-presets.v1', JSON.stringify({
-      version: 1, scripts: { 'opening-notes': { mode: 'time', presets } },
-    }))
-  }, { ...presets, time: { ...presets.time, durationMs: 1234.5 } })
-  await page.goto('/scripts/opening-notes')
+  await receiveSample(page, '22222222-2222-4222-8222-222222222222', {
+    defaultMode: 'time', presets: { ...presets, time: { ...presets.time, durationMs: 1234.5 } },
+  })
   const time = page.getByRole('button', { name: /^Time\b/ })
   await expect(time).toBeFocused()
   await expect(time).toHaveAccessibleName('Time 1.235 seconds per cue')
@@ -63,7 +61,7 @@ test('speech duration summary uses the retained preset and Back restores the sel
 
 test('reduced-motion mode paging keeps focus visible and global controls reachable', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/scripts/opening-notes')
+  await visitLive(page, '/scripts/22222222-2222-4222-8222-222222222222')
   const manual = page.getByRole('button', { name: /^Manual\b/ })
   await expect(manual).toBeFocused()
   for (let index = 0; index < 3; index++) {

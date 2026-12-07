@@ -6,6 +6,35 @@
   min-inline-size: 0;
 }
 
+.receive-content {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--uit-spacing-medium);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.receive-camera {
+  display: grid;
+  place-items: center;
+  inline-size: 60%;
+  aspect-ratio: 1;
+  border: var(--uit-spacing-2xs) solid var(--uit-color-border-primary);
+  min-inline-size: 0;
+  position: relative;
+}
+
+.receive-video {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.receive-video[hidden] {
+  display: none;
+}
+
 .timing-scroll-frame {
   block-size: 100%;
   min-block-size: 0;

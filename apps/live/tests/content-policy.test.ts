@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultDisplay, createDefaultPresets, parseScript } from '@oculyr/shared-types'
 import { modeForContent, modesForContent, supportsBpm } from '../src/content-policy.js'
-import { SAMPLE_SCRIPTS } from '../src/samples.js'
+import { SAMPLE_SCRIPTS } from './sample-scripts.js'
 
 describe('Live content policy', () => {
   it('offers BPM/manual for songs and rejects stale time selection', () => {
@@ -30,7 +30,7 @@ describe('Live content policy', () => {
     expect(modeForContent(legacy, legacy.defaultMode)).toBe('manual')
     expect(legacy.presets).toEqual(createDefaultPresets())
   })
-  it('classifies bundled samples and defaults speech to manual', () => {
+  it('classifies synthetic regression texts and defaults speech to manual', () => {
     expect(SAMPLE_SCRIPTS.map(script => [script.id, script.textType, script.defaultMode])).toEqual([
       ['first-light', 'song', 'bpm'], ['opening-notes', 'speech', 'manual'], ['long-verse', 'speech', 'manual'],
     ])

@@ -240,6 +240,40 @@ jobs:
         if: always()
         run: npm run db:stop
 
+  live_sessions:
+    name: Playwright - Private Live Sessions and One-time Claims
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 and cache npm downloads
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Install Chromium and Linux dependencies
+        run: npm exec -w apps/live -- playwright install --with-deps chromium
+      - name: Test local private Live claims, playback and cleanup
+        run: npm run test:browser:live:session
+      - name: Independently validate metadata-only Live reports after success or failure
+        id: live_session_artifacts
+        if: always()
+        run: node scripts/secret-redaction.mjs --scan-live-session-reports
+      - name: Upload only structurally validated Live-session XML
+        if: always() && steps.live_session_artifacts.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-session-reports
+          path: test-results/live-session.xml
+          retention-days: 14
+          if-no-files-found: error
+      - name: Stop isolated local services
+        if: always()
+        run: npm run db:stop
+
   connect:
     name: Connect - Studio QR Offers and Transitional Authorization
     runs-on: ubuntu-latest
@@ -275,7 +309,7 @@ jobs:
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, connect]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -289,6 +323,7 @@ jobs:
           STUDIO_BROWSER_RESULT: ${{ needs.studio_browser.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
           STUDIO_AUTH_RESULT: ${{ needs.studio_auth.result }}
+          LIVE_SESSIONS_RESULT: ${{ needs.live_sessions.result }}
           CONNECT_RESULT: ${{ needs.connect.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
@@ -299,6 +334,7 @@ jobs:
           test "$STUDIO_BROWSER_RESULT" = "success"
           test "$DATABASE_RESULT" = "success"
           test "$STUDIO_AUTH_RESULT" = "success"
+          test "$LIVE_SESSIONS_RESULT" = "success"
           test "$CONNECT_RESULT" = "success"
 
   studio_release_build:

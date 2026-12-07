@@ -1,14 +1,15 @@
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { BRAND } from '@oculyr/shared-types'
-import { capture, expect, headerAction, openAdvanced, openTiming, selectSyncMode, test } from './fixtures.js'
+import { capture, expect, headerAction, openAdvanced, openTiming, receiveSample, selectSyncMode, test } from './fixtures.js'
 
 test('full Live branding stays visible across navigation, timing, settings and missing screens', async ({ page }, info) => {
   for (const [name, route] of [
-    ['library', '/'], ['settings', '/settings'], ['methods', '/scripts/first-light'],
-    ['bpm', '/scripts/first-light/bpm'], ['timing', '/scripts/first-light/timing'],
-    ['tap', '/scripts/first-light/timing?input=tap'], ['missing', '/not-a-route'],
+    ['library', '/'], ['settings', '/settings'], ['methods', '/scripts/11111111-1111-4111-8111-111111111111'],
+    ['bpm', '/scripts/11111111-1111-4111-8111-111111111111/bpm'], ['timing', '/scripts/11111111-1111-4111-8111-111111111111/timing'],
+    ['tap', '/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap'], ['missing', '/not-a-route'],
   ]) {
-    await page.goto(route!)
+    await visitLive(page, route!)
     const banner = page.getByRole('banner', { name: 'Oculyr Live' })
     const logo = banner.getByRole('img', { name: 'Oculyr', exact: true })
     await expect(logo).toBeVisible()
@@ -27,11 +28,11 @@ test('full Live branding stays visible across navigation, timing, settings and m
 })
 
 test('compact performance keeps the original eye and the previous/current/upcoming hierarchy', async ({ page }, info) => {
-  await page.goto('/')
+  await receiveSample(page)
   await headerAction(page, 'Settings')
   await page.getByRole('button', { name: /^Layout\b/ }).click()
   await headerAction(page, 'Home')
-  await page.getByRole('button', { name: /^First Light\b/ }).click()
+  await page.getByRole('button', { name: 'Open text', exact: true }).click()
   await selectSyncMode(page, 'Manual')
   const text = page.getByRole('region', { name: 'Performance cues' })
   await text.press('ArrowRight')

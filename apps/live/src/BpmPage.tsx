@@ -6,7 +6,7 @@ import { ListItem } from '@wearables-ui-toolkit/mrbd'
 import { VerticalList } from '@wearables-ui-toolkit/mrbd'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
-import { findSample } from './samples'
+import { boundedNavigation } from './live-navigation'
 import { MissingPage } from './MissingPage'
 import { supportsBpm } from './content-policy'
 
@@ -15,8 +15,8 @@ export function BpmPage() {
   const materials = useMemo(() => Array.from({ length: 2 }, () => createLiveMaterial()), [])
   const shape = useLiveShape()
   const { id } = useParams()
-  const script = findSample(id)
   const live = useLive()
+  const script = live.scriptFor(id)
   const navigate = useNavigate()
   const location = useLocation()
   if (!script) return <MissingPage />
@@ -25,9 +25,9 @@ export function BpmPage() {
     <Page ref={pageRef} showHeader={false} headerText="BPM setup" headerMetadata={script.title} enableSystemBarInset={false}>
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Choose BPM setup">
         <ListItem material={materials[0]} shapeProvider={shape} title="Set BPM" data-oculyr-primary="" onClick={() =>
-          navigate(`/scripts/${script.id}/timing`, { replace: Boolean(live.session), state: location.state })} />
+          navigate(`/scripts/${script.id}/timing`, { ...boundedNavigation(Boolean(live.session)), state: location.state })} />
         <ListItem material={materials[1]} shapeProvider={shape} title="Tap sync " onClick={() =>
-          navigate(`/scripts/${script.id}/timing?input=tap`, { replace: Boolean(live.session), state: location.state })} />
+          navigate(`/scripts/${script.id}/timing?input=tap`, { ...boundedNavigation(Boolean(live.session)), state: location.state })} />
       </VerticalList>
     </Page>
   )

@@ -10,11 +10,10 @@ export function DialActions({ options, confirm, mode }: {
   </ButtonRail>
 }
 
-export function AdvancedActions(props: { done: () => void; cancel: () => void; save: () => void }) {
+export function AdvancedActions(props: { done: () => void; cancel: () => void }) {
   return (
     <ButtonRail>
       <Button title="Apply options" onClick={props.done} />
-      <Button title="Save default" onClick={props.save} />
       <Button title="Cancel" onClick={props.cancel} />
     </ButtonRail>
   )

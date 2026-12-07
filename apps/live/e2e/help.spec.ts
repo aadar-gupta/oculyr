@@ -1,14 +1,15 @@
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, noOverflow, openAdvanced, openTiming, pressButton, test } from './fixtures.js'
 
 test('question-mark popup gives screen-specific guidance and restores focus on close', async ({ page }, info) => {
   for (const [route, title] of [
-    ['/', 'Track library'], ['/settings', 'Display settings'],
-    ['/scripts/first-light', 'Synchronization'], ['/scripts/first-light/bpm', 'Tempo setup'],
-    ['/scripts/first-light/timing', 'Set BPM'], ['/scripts/opening-notes/timing', 'Set duration'],
-    ['/scripts/first-light/timing?input=tap', 'Tap sync'], ['/not-a-route', 'Unavailable track'],
+    ['/', 'Receive text'], ['/settings', 'Display settings'],
+    ['/scripts/11111111-1111-4111-8111-111111111111', 'Synchronization'], ['/scripts/11111111-1111-4111-8111-111111111111/bpm', 'Tempo setup'],
+    ['/scripts/11111111-1111-4111-8111-111111111111/timing', 'Set BPM'], ['/scripts/22222222-2222-4222-8222-222222222222/timing', 'Set duration'],
+    ['/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap', 'Tap sync'], ['/not-a-route', 'Unavailable text'],
   ]) {
-    await page.goto(route!)
+    await visitLive(page, route!)
     const help = page.getByRole('button', { name: 'Help', exact: true, includeHidden: true })
     await help.press('Enter')
     const dialog = page.getByRole('dialog', { name: `${title} help`, exact: true })
@@ -31,7 +32,7 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await expect(page.getByRole('heading', { name: '121 BPM', exact: true })).toBeVisible()
   const confirm = page.getByRole('button', { name: 'Confirm BPM', exact: true })
   await expect(confirm).toBeInViewport()
-  await expect(page).toHaveURL('/scripts/first-light/timing')
+  await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/timing')
   await expect(page.getByText(/Swipe or drag to adjust/)).toHaveCount(0)
   await openAdvanced(page)
   await page.getByRole('button', { name: 'Help', exact: true }).press('Enter')
@@ -41,7 +42,7 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await pressButton(page, 'Apply options')
   await capture(page, info.outputPath('bpm-circular-confirm.png'))
   await confirm.press('Enter')
-  await expect(page).toHaveURL('/scripts/first-light/perform')
+  await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/perform')
   await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
   await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('121 BPM')
@@ -64,15 +65,25 @@ test('reading help pauses automatic playback and does not silently resume on dis
 })
 
 test('directional navigation reaches Help and Escape dismisses only the popup', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByTestId('selected-track')).toBeFocused()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused()
-  await page.keyboard.press('ArrowLeft')
+  await visitLive(page, '/')
+  const header = page.getByRole('banner')
+  await expect.poll(async () => {
+    if (await header.evaluate(element => element.contains(document.activeElement))) return true
+    await page.keyboard.press('ArrowUp')
+    return header.evaluate(element => element.contains(document.activeElement))
+  }).toBe(true)
   const help = page.getByRole('button', { name: 'Help', exact: true })
-  await expect(help).toBeFocused()
+  await expect.poll(async () => {
+    if (await help.evaluate(element => element === document.activeElement)) return true
+    const direction = await help.evaluate(element => {
+      const focused = document.activeElement
+      return focused && element.getBoundingClientRect().x < focused.getBoundingClientRect().x ? 'ArrowLeft' : 'ArrowRight'
+    })
+    await page.keyboard.press(direction)
+    return help.evaluate(element => element === document.activeElement)
+  }).toBe(true)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog', { name: 'Track library help', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Receive text help', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Close help', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

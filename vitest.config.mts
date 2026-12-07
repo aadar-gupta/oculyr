@@ -12,7 +12,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['{apps,packages}/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/dist-auth/**', '**/e2e/**', '**/e2e-auth/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/dist-auth/**', '**/e2e/**', '**/e2e-auth/**', '**/e2e-session/**'],
     reporters: ['default', 'junit'],
     outputFile: { junit: 'test-results/unit.xml' },
     coverage: {

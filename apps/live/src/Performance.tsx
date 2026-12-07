@@ -12,13 +12,13 @@ import type { PlaybackEngine } from '@oculyr/sync'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
-import { findSample } from './samples'
+import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 
 export function PerformanceRoute() {
   const { id } = useParams()
   const live = useLive()
-  const script = findSample(id)
+  const script = live.scriptFor(id)
   if (!script) return <MissingPage />
   if (!live.session || live.session.scriptId !== id) {
     if (live.activePath !== `/scripts/${script.id}/perform`) return null
@@ -79,7 +79,8 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
 
   function openControls() {
     engine.pause()
-    navigate(`/scripts/${script.id}/controls`)
+    const options = boundedNavigation()
+    navigate(`/scripts/${script.id}/controls`, { ...options, state: { controlsPushed: !options.replace } })
   }
 
   function restart() {
@@ -124,7 +125,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   return (
-    <Page ref={pageRef} showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Local sample" enableSystemBarInset={false}>
+    <Page ref={pageRef} showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
       <div className="live-action-shell">
         <div className="performance-text-input" onKeyDownCapture={navigateCue} onKeyUpCapture={selectControls}
           onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">

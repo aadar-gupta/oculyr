@@ -17,7 +17,7 @@ test('held directions advance once and modified keys do not navigate cues', asyn
 })
 
 test('up leaves text for branded navigation and header directions do not change a cue', async ({ page }) => {
-  await startManual(page, 'opening-notes')
+  await startManual(page, '22222222-2222-4222-8222-222222222222')
   const header = page.getByRole('banner')
   await expect.poll(async () => {
     const onHeader = await header.evaluate(element => element.contains(document.activeElement))

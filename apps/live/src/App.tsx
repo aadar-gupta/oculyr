@@ -10,7 +10,8 @@ import { LiveProvider } from './LiveProvider'
 import { SettingsPage } from './SettingsPage'
 import { BpmPage } from './BpmPage'
 import { TimingPage } from './TimingPage'
-import { LibraryPage } from './LibraryPage'
+import { ReceivePage } from './ReceivePage'
+import { PastePage } from './PastePage'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { PerformanceRoute } from './Performance'
@@ -41,7 +42,8 @@ function LiveApp() {
                   onTransitionEnd={restoreSyncFocus}>
                   {({ location }) => (
                     <Routes location={location}>
-                      <Route path="/" element={<LibraryPage />} />
+                      <Route path="/" element={<ReceivePage />} />
+                      <Route path="/receive/paste" element={<PastePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/scripts/:id" element={<SetupPage focusTarget={syncFocus} />} />
                       <Route path="/scripts/:id/bpm" element={<BpmPage />} />

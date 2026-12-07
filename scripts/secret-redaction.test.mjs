@@ -7,6 +7,7 @@ import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import SafeAuthReporter, { assertNoAuthCaptures, authJUnit, hasSecrets, redactSecrets, scanAuthReports, validateAuthJUnit } from './secret-redaction.mjs'
+import { assertNoLiveSessionCaptures, liveSessionJUnit, SafeLiveSessionReporter, scanLiveSessionReports, validateLiveSessionJUnit } from './secret-redaction.mjs'
 
 test('QR claim capabilities, device tokens and JWTs are suppressed without printing matched values', () => {
   const fixtures = ['oculyr_claim_v1_' + 'A'.repeat(43), 'oculyr_device_v1_' + 'A'.repeat(43),
@@ -20,6 +21,145 @@ test('QR claim capabilities, device tokens and JWTs are suppressed without print
   assert.equal(hasSecrets('oculyr-session:1:public-locator:ABCDEF23'), false)
   assert.equal(hasSecrets('{"state":"ready","version":1}'), false)
   assert.equal(redactSecrets('postgresql://non-authorizing.invalid/database').includes('postgresql:'), false)
+})
+
+test('required Live reporter fails closed for empty skipped interrupted or attached execution', () => {
+  for (const kind of ['empty', 'skipped', 'interrupted', 'attached']) {
+    const reporter = new SafeLiveSessionReporter()
+    reporter.onBegin({}, { allTests: () => kind === 'empty' ? [] : [null] })
+    if (kind !== 'empty' && kind !== 'interrupted') reporter.onTestEnd({}, {
+      status: kind === 'skipped' ? 'skipped' : 'passed', attachments: kind === 'attached' ? [{ body: encoded }] : [],
+    })
+    const report = reporter.report({ status: kind === 'interrupted' ? 'interrupted' : 'passed' })
+    assert.equal(validateLiveSessionJUnit(Buffer.from(report)).failures, 1)
+    assert.equal(reporter.runError, true)
+    assert.equal(report.includes(encoded), false)
+  }
+})
+
+test('fixed Live reporter cannot export private metadata or Auth source locations', () => {
+  const file = fileURLToPath(new URL('../apps/live/e2e-session/sessions.spec.ts', import.meta.url))
+  const reporter = new SafeAuthReporter({ suite: 'live-session' })
+  assert.equal(reporter instanceof SafeLiveSessionReporter, true)
+  reporter.onBegin({}, { allTests: () => [null, null] })
+  reporter.onTestEnd({ location: { file, line: 10 }, title: encoded }, {
+    status: 'failed', errors: [{ stack: `Error: ${encoded}\n    at ${file}:42:9` }], attachments: [], stdout: [encoded],
+  })
+  reporter.onTestEnd({ location: { file: encoded, line: 1 } }, { status: 'passed', attachments: [] })
+  const xml = reporter.report({ status: 'failed' })
+  assert.deepEqual(validateLiveSessionJUnit(Buffer.from(xml)), { tests: 2, failures: 1, skipped: 0 })
+  assert.match(xml, /file="sessions\.spec\.ts" line="42"/)
+  assert.equal(xml.includes(encoded), false)
+  assert.throws(() => validateAuthJUnit(Buffer.from(xml)))
+  assert.throws(() => validateLiveSessionJUnit(Buffer.from(safe())))
+  assert.throws(() => new SafeAuthReporter({ suite: encoded }))
+  assert.equal(liveSessionJUnit(['failed'], [{ file: 'offers.spec.ts', line: 1 }]).includes(' file='), false)
+  assert.throws(() => assertNoLiveSessionCaptures('await page.screenshot()'))
+  assert.doesNotThrow(() => assertNoLiveSessionCaptures('await page.getByRole("button").click()'))
+})
+
+test('Live XML rejects encoded compressed rich or unexpected diagnostic channels', () => {
+  const xml = liveSessionJUnit(['passed', 'failed'])
+  for (const bytes of [
+    gzipSync(xml), brotliCompressSync(xml), deflateSync(xml), Buffer.from(Buffer.from(xml).toString('base64')),
+    Buffer.from(xml.replace('<failure/>', `<failure message="${encoded}"/>`)),
+    Buffer.from(xml.replace('</testsuite>', `<system-out>${encoded}</system-out></testsuite>`)),
+    Buffer.from(xml.replace('case-1', encoded)),
+    Buffer.from(xml.replace('tests="2"', 'tests="3"')),
+    Buffer.from(xml.replace('sessions.spec.ts', encoded)),
+    Buffer.concat([Buffer.from(xml), Buffer.from([0, 255])]),
+  ]) {
+    // No location is present in the canonical fixture: the replace is a no-op.
+    if (bytes.equals(Buffer.from(xml))) continue
+    assert.throws(() => validateLiveSessionJUnit(bytes), /artifacts/)
+  }
+})
+
+test('Live pre-worker guard prevents implicit context and all rich report writes before persistence', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'oculyr-live-safe-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await mkdir(join(directory, 'test-results/live-session'), { recursive: true })
+  const module = new URL('./secret-redaction.mjs', import.meta.url).href
+  const code = `
+    import assert from 'node:assert/strict'
+    import fs from 'node:fs'
+    import { writeFile } from 'node:fs/promises'
+    import { installLiveSessionArtifactGuard, liveSessionJUnit } from ${JSON.stringify(module)}
+    const root = ${JSON.stringify(directory)}
+    const output = root + '/test-results/live-session/'
+    installLiveSessionArtifactGuard(root)
+    for (const [method, args] of [
+      ['writeFile', [output + 'error-context.md', 'private']],
+      ['open', [output + 'qr.png', 'w']],
+      ['appendFile', [output + 'encoded.txt', 'private']],
+      ['writeFile', [root + '/test-results/live-session.xml', 'private']],
+      ['copyFile', [root + '/source', output + 'copy']],
+      ['rename', [root + '/source', output + 'move']],
+      ['writeFile', [root + '/playwright-report/live-session/index.html', 'private']],
+    ]) await assert.rejects(async () => fs.promises[method](...args))
+    assert.throws(() => fs.createWriteStream(output + 'trace.zip'))
+    await assert.rejects(async () => writeFile(output + 'named-context.md', 'private'))
+    assert.deepEqual(fs.readdirSync(output), [])
+    await writeFile(root + '/test-results/live-session.xml', liveSessionJUnit(['failed']))
+    await writeFile(output + '.last-run.json', JSON.stringify({ status: 'failed', failedTests: [] }))
+  `
+  const child = spawnSync(process.execPath, ['--input-type=module', '--eval', code], { encoding: 'utf8' })
+  assert.equal(child.status, 0, 'Private Live guard subprocess failed.')
+  await scanLiveSessionReports(directory)
+  assert.deepEqual(await readdir(join(directory, 'test-results/live-session')), [])
+  await scanLiveSessionReports(directory)
+})
+
+test('Live scanner suppresses every report on unexpected or encoded artifacts', async t => {
+  for (const kind of ['encoded', 'compressed', 'html', 'symlink', 'directory', 'metadata', 'missing']) {
+    await t.test(kind, async t => {
+      const directory = await mkdtemp(join(tmpdir(), 'oculyr-live-scan-'))
+      t.after(() => rm(directory, { recursive: true, force: true }))
+      const output = join(directory, 'test-results/live-session')
+      const xml = join(directory, 'test-results/live-session.xml')
+      await mkdir(output, { recursive: true })
+      await writeFile(xml, liveSessionJUnit(['failed']))
+      if (kind === 'encoded') await writeFile(join(output, 'private.txt'), encoded)
+      if (kind === 'compressed') await writeFile(xml, gzipSync(encoded))
+      if (kind === 'symlink') await symlink(xml, join(output, '.last-run.json'))
+      if (kind === 'directory') await mkdir(join(output, 'failure'))
+      if (kind === 'metadata') await writeFile(join(output, '.last-run.json'), JSON.stringify({ status: encoded, failedTests: [] }))
+      if (kind === 'missing') await rm(xml)
+      if (kind === 'html') {
+        await mkdir(join(directory, 'playwright-report/live-session'), { recursive: true })
+        await writeFile(join(directory, 'playwright-report/live-session/index.html'), encoded)
+      }
+      await assert.rejects(scanLiveSessionReports(directory), /artifacts/)
+      await assert.rejects(readFile(xml), { code: 'ENOENT' })
+      await assert.rejects(readdir(output), { code: 'ENOENT' })
+    })
+  }
+})
+
+test('Live runner refuses targets and flags before services or artifacts', () => {
+  const file = fileURLToPath(new URL('./live-session.mjs', import.meta.url))
+  for (const extra of ['https://not-a-target.invalid', '--url', '--skip-guards', '--workers=2']) {
+    const child = spawnSync(process.execPath, [file, extra], { encoding: 'utf8' })
+    assert.notEqual(child.status, 0)
+    assert.match(child.stderr, /accept no targets or extra flags/)
+    assert.equal(child.stdout, '')
+  }
+})
+
+test('Live fixed sources and CI require protected metadata-only gate', async () => {
+  const source = await readFile(new URL('../apps/live/e2e-session/sessions.spec.ts', import.meta.url), 'utf8')
+  assertNoLiveSessionCaptures(source)
+  const runner = await readFile(new URL('./live-session.mjs', import.meta.url), 'utf8')
+  assert.match(runner, /startLocalConnect\(env\)/)
+  assert.match(runner, /OCULYR_LIVE_SESSION_ARTIFACT_GUARD: '1'/)
+  assert.match(runner, /NODE_OPTIONS: `--import=/)
+  const workflow = await readFile(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8')
+  assert.match(workflow, /needs: \[[^\n]*live_sessions[^\n]*\]/)
+  assert.match(workflow, /test "\$LIVE_SESSIONS_RESULT" = "success"/)
+  const job = workflow.slice(workflow.indexOf('  live_sessions:'), workflow.indexOf('  connect:'))
+  assert.match(job, /if: always\(\)\n        run: node scripts\/secret-redaction\.mjs --scan-live-session-reports/)
+  assert.match(job, /path: test-results\/live-session\.xml/)
+  assert.doesNotMatch(job, /path: [^\n]*(?:\/$|html|trace|png)/)
 })
 
 // All malicious content is synthetic, non-authorizing fixture data.

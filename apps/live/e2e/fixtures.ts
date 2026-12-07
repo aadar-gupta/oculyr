@@ -1,34 +1,77 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { FIRST_ID, SPEECH_ID, installSyntheticClaims, receiveSample } from './receive-fixtures.js'
+
+export { FIRST_ID, SPEECH_ID, LONG_ID, receiveSample, sampleScript } from './receive-fixtures.js'
 
 export const test = base.extend<{ runtimeErrors: string[] }>({
   runtimeErrors: [async ({ page }, use) => {
+    await installSyntheticClaims(page)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('console', message => {
+      if (message.type() !== 'error') return
+      const text = message.text()
+      const expectedFontDenial = text.startsWith("Loading the stylesheet 'https://fonts.googleapis.com/css2?family=Noto+Sans:")
+        && text.includes('violates the following Content Security Policy directive:')
+        && text.includes('The action has been blocked.')
+      if (!expectedFontDenial) errors.push(text)
+    })
     await use(errors)
     expect(errors, 'No browser runtime or console errors').toEqual([])
   }, { auto: true }],
 })
 export { expect }
 
+export async function visitLive(page: Page, path: string) {
+  const url = new URL(path, 'http://127.0.0.1:4174')
+  const match = /^\/scripts\/([^/]+)(?:\/(bpm|timing|perform|controls))?$/.exec(url.pathname)
+  if (!match || ![FIRST_ID, SPEECH_ID, '33333333-3333-4333-8333-333333333333'].includes(match[1]!)) {
+    await page.goto(path); return
+  }
+  const script = await receiveSample(page, match[1]!)
+  const stage = match[2]
+  if (!stage) return
+  if (stage === 'bpm') {
+    if (script.textType !== 'song') { await page.goto(path); return }
+    await selectSyncMode(page, 'BPM'); return
+  }
+  if (stage === 'timing') {
+    await selectSyncMode(page, script.textType === 'song' ? 'BPM' : 'Time')
+    if (script.textType === 'song') await page.getByRole('button', {
+      name: url.search.includes('input=tap') ? /^Tap sync\b/ : 'Set BPM', exact: !url.search.includes('input=tap'),
+    }).click()
+    else if (url.search.includes('input=tap')) await pressButton(page, 'Tap sync')
+    await expect(page).toHaveURL(url.pathname + url.search)
+    await expect(url.search.includes('input=tap')
+      ? page.getByRole('button', { name: 'Tap', exact: true }) : page.getByRole('slider')).toBeFocused()
+    return
+  }
+  await selectSyncMode(page, 'Manual')
+  if (stage === 'controls') await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+}
+
 export async function selectSyncMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
   const current = page.getByRole('main').locator('[data-oculyr-primary]')
   await expect(current).toHaveAttribute('data-sync-mode', /^(BPM|Manual|Time)$/)
   const selected = await current.getAttribute('data-sync-mode')
   if (selected !== mode) {
-    const order = new URL(page.url()).pathname.includes('first-light') ? ['BPM', 'Manual'] : ['Manual', 'Time']
+    const order = new URL(page.url()).pathname.includes(FIRST_ID) ? ['BPM', 'Manual'] : ['Manual', 'Time']
     expect(order).toContain(mode)
     await current.press(order.indexOf(mode) > order.indexOf(selected!) ? 'ArrowRight' : 'ArrowLeft')
   }
   const target = page.getByRole('button', { name: new RegExp(`^${mode}\\b`) })
   await expect(target).toBeFocused()
   await target.press('Enter')
+  await expect(page).toHaveURL(mode === 'Manual' ? /\/perform$/ : mode === 'BPM' ? /\/bpm$/ : /\/timing$/)
+  if (mode === 'Manual') await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  else if (mode === 'BPM') await expect(page.getByRole('button', { name: 'Set BPM', exact: true })).toBeFocused()
+  else await expect(page.getByRole('slider', { name: 'Duration dial' })).toBeFocused()
 }
 
 export async function pressButton(page: Page, name: string) {
   let target = name
-  if (new URL(page.url()).pathname.endsWith('/perform') && ['Pause', 'Resume', 'Restart', 'Adjust sync', 'Exit'].includes(name)) {
+  if (new URL(page.url()).pathname.endsWith('/perform') && ['Pause', 'Resume', 'Restart', 'Adjust sync', 'End session'].includes(name)) {
     await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
     await expect(page).toHaveURL(/\/controls$/)
     await expect(page.getByRole('region', { name: 'Performance controls', exact: true })).toBeVisible()
@@ -74,8 +117,8 @@ export async function headerAction(page: Page, name: 'Home' | 'Settings') {
   await button.press('Enter')
 }
 
-export async function startManual(page: Page, id = 'first-light') {
-  await page.goto(`/scripts/${id}`)
+export async function startManual(page: Page, id = FIRST_ID) {
+  await receiveSample(page, id)
   await selectSyncMode(page, 'Manual')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText('Playing')
@@ -83,7 +126,7 @@ export async function startManual(page: Page, id = 'first-light') {
 }
 
 export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap = false) {
-  await page.goto(mode === 'time' ? '/scripts/opening-notes' : '/scripts/first-light')
+  await receiveSample(page, mode === 'time' ? SPEECH_ID : FIRST_ID)
   if (mode === 'time') {
     await selectSyncMode(page, 'Time')
   } else {

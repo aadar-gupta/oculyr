@@ -1,29 +1,21 @@
+import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, openTiming, pressButton, selectSyncMode, startManual, test } from './fixtures.js'
 
-test('home centers one glass track card with neighbors, position and Back restoration', async ({ page }, info) => {
-  await page.goto('/')
-  await expect(page.getByTestId('selected-track')).toBeFocused()
-  await expect(page.getByRole('heading', { name: '1/3', exact: true })).toBeVisible()
-  await page.keyboard.press('ArrowDown')
-  const card = page.getByTestId('selected-track')
-  await expect(card).toContainText('Opening Notes')
-  await expect(card).toBeFocused()
-  await expect(page.getByRole('heading', { name: '2/3', exact: true })).toBeVisible()
-  await expect(page.getByTestId('library-previous')).toHaveText('First Light')
-  await expect(page.getByTestId('library-next')).toHaveText('Long Verse')
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await capture(page, info.outputPath('home-centered-glass.png'))
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL('/scripts/opening-notes')
-  await page.goBack()
-  await expect(card).toBeFocused()
-  await expect(card).toContainText('Opening Notes')
-  await expect(page.getByRole('banner').getByRole('heading').filter({ hasText: /^(?:LIBRARY · )?2(?: OF |\/)3$/ })).toBeVisible()
-  await page.keyboard.press('ArrowDown')
-  await expect(card).toContainText('Long Verse')
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('heading', { name: '3/3', exact: true })).toBeVisible()
+test('receive camera frame stays square and pasted links are rejected without navigation', async ({ page }, info) => {
+  await visitLive(page, '/')
+  const frame = page.getByRole('img', { name: 'QR scanner view' })
+  const bounds = await frame.boundingBox()
+  expect(bounds).not.toBeNull()
+  expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1)
+  await capture(page, info.outputPath('receive-camera-frame.png'))
+  await page.getByRole('button', { name: 'Paste QR', exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'QR payload', exact: true })
+  await field.fill('https://not-an-oculyr-offer.invalid/')
+  await field.press('Enter')
+  await expect(field).toHaveValue('')
+  await expect(page.getByRole('alert')).toContainText('valid new Studio text QR')
+  await expect(page).toHaveURL('/receive/paste')
 })
 
 test('reading has no buttons and one complete Select opens controls only once', async ({ page }, info) => {

@@ -1,75 +1,50 @@
-# React + TypeScript + Vite
+# Oculyr Live
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Receive one Studio-generated session QR, choose synchronization and perform from a complete in-memory text snapshot. Published at https://oculyr-live.pages.dev (deployment `e155c30f`, validated worktree based on `816bc94`; source changes remain uncommitted).
 
-Currently, two official plugins are available:
+## Session flow
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Home starts at Receive text, with explicit Start/Stop camera and a local Paste QR fallback. There is no bundled sample library.
+- Camera decoding requires HTTPS, camera permission and native QR-capable `BarcodeDetector`. Frames stay local. Unsupported browsers use Paste QR.
+- Only the single-use `oculyr-text:1` format is accepted. A successful claim downloads the complete immutable snapshot; no account, library access or continuing credential is issued.
+- Song offers BPM/Manual; Speech offers Manual/Time. Independent timing presets and current cue survive session adjustments. Display controls belong to Live and ignore legacy Studio display values.
+- Home preserves the session and pauses playback. Settings/help also pause; closing them never silently resumes.
+- End session stops playback, cancels pending work and clears received text and timing/display adjustments. Reload/closing loses the session. No Save default, cloud write-back or private-content storage/cache exists.
+- Offline playback works after receiving the whole snapshot. The service worker caches only the public shell/assets; cold offline reload cannot restore private content.
 
-## React Compiler
+Anyone copying a live Studio QR can claim first before expiry/cancellation. Lost claim responses require a new QR; there is no automatic replay. Local End cannot erase copies already held elsewhere.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development and verification
 
-## Expanding the ESLint configuration
+Run commands from the repository root with the existing npm lockfile:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- `npm ci`
+- `npm run dev:live`
+- `npm run build:live`
+- `npm run lint`
+- `npm run ci` — complete accumulated gate; requires Docker, Deno and Playwright Chromium.
+- `npm run test:browser:live` — fixed-loopback synthetic UI checks, using non-authorizing fixtures only.
+- `npm run test:browser:live:session` — real isolated local Auth/Edge/Postgres private-session checks. Uses preview port 4177 and protected metadata-only XML; never enable screenshots, traces, videos or raw error-context reports.
+- `node scripts/secret-redaction.mjs --scan-live-session-reports` — independently validate protected report artifacts.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Copy `.env.example` to an ignored local environment file and supply only the public Supabase URL/publishable key. Never put service credentials in `VITE_*`. Missing configuration is an explicit unavailable state, not a sample fallback. Keep private sessions out of the capture-enabled synthetic suite.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+No persistent local preview is left running. After a build, start one with `npm run preview -w apps/live -- --host 127.0.0.1 --port 4173 --strictPort`.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Deployment
 
-```
+Cloudflare Pages project: `oculyr-live`; production branch: `main`; output: `apps/live/dist`. Direct Upload is not automatic Git deployment. Deployments require explicit approval. Keep the exact backend CORS origins and `public/_headers` CSP synchronized with the approved public hosts/backend; never allow arbitrary preview origins.
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The stable Pages URL works. `live.oculyr.app` and `www.live.oculyr.app` are bound but pending DNS/validation. In Cloudflare DNS, add DNS-only CNAME records named `live` and `www.live`, both targeting `oculyr-live.pages.dev`. Do not change root, Studio or mail records.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Noto Sans Latin is self-hosted with its SIL license at `public/OFL-NotoSans.txt`. External font/style loading is blocked; the toolkit may still log an expected CSP denial for its fallback request.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Evidence and limitations
 
-```
+Final functional `npm run ci` passed: 352 unit tests, 164 synthetic Live checks, 15 real private Live-session checks, both Studio suites, database/concurrency/HTTP gates, strict checks, lint and both builds. The unchanged official Meta structure validator passed. Deployment HTTP/security-header checks and a synthetic browser receive/play/End smoke passed; no real production text transfer was tested.
+
+The separate official performance probe exited nonzero because it treats the blocked external font request as incomplete HTTP. Partial cold measurements exceeded reference targets; startup performance is not certified.
+
+Meta documents camera access as unsupported inside glasses web apps. This scanner targets supporting phone/desktop browsers; useful camera-free glasses loading needs a separately reviewed flow. Native camera decoding, the official simulator and physical glasses were not tested. Browser viewports/fixtures are not device evidence.
+
+See `../../docs/IMPLEMENTATION.md` for the checkpoint evidence and `../../AGENTS.md` for engineering/security rules.

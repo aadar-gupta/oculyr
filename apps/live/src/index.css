@@ -7,6 +7,10 @@ body,
   background: var(--uit-color-background-window);
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
   touch-action: none;
   min-inline-size: 0;

@@ -14,7 +14,6 @@ import type { Script } from '@oculyr/shared-types'
 import { createTimeline, TapMeasurement } from '@oculyr/sync'
 import type { TapMode } from '@oculyr/sync'
 import { useLive } from './context'
-import { findSample } from './samples'
 import { MissingPage } from './MissingPage'
 import { decimalInput, timingInput } from './timing-values'
 import { AdvancedActions, DialActions, TapActions } from './TimingActions'
@@ -28,7 +27,7 @@ import { useTimingViewport } from './timing-layout'
 export function TimingPage() {
   const { id } = useParams()
   const live = useLive()
-  const script = findSample(id)
+  const script = live.scriptFor(id)
   if (!script) return <MissingPage />
   const mode = script.textType === 'song' ? 'bpm' : 'time'
   return <TimingEditor key={`${script.id}:${mode}:${live.preparationId}`} script={script} mode={mode} />
@@ -109,13 +108,13 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   }
 
   function review() {
-    apply(false)
+    apply()
   }
 
-  function apply(save: boolean, override?: number) {
+  function apply(override?: number) {
     try {
       const preset = candidate(override)
-      if (live.applyPreset(script, mode, preset, save)) {
+      if (live.applyPreset(script, mode, preset)) {
         live.begin(script, mode, parseSyncPresets({ ...presets, [mode]: preset }))
         if (location.state?.returnToPerformance) navigate(-1)
         else navigate(`/scripts/${script.id}/perform`, { replace: true })
@@ -215,7 +214,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
         </div>
         <div className="live-action-dock">
           {stage === 'dial' && <DialActions mode={mode} confirm={review} options={() => setStage('options')} />}
-          {stage === 'advanced' && <AdvancedActions done={finishAdvanced} save={() => apply(true)} cancel={() => {
+          {stage === 'advanced' && <AdvancedActions done={finishAdvanced} cancel={() => {
             setTiming(advancedBackup.value)
             setExact(advancedBackup.exact)
             setBeats(advancedBackup.beats)
@@ -234,7 +233,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             reset={() => { setTap(measurement.reset()); setIssue(null) }}
             confirm={() => {
               const result = measurement.confirm()
-              apply(false, result.mode === 'bpm' ? result.bpm : result.durationMs)
+              apply(result.mode === 'bpm' ? result.bpm : result.durationMs)
             }}
             adjust={() => {
               if (tap.canConfirm) {

@@ -36,7 +36,7 @@ const originals = [
   },
 ]
 
-/** Bundled original samples only. No account, pairing, or cloud synchronization is implied. */
+/** Synthetic regression data only. Never imported by the production Live application. */
 export const SAMPLE_SCRIPTS: readonly Script[] = Object.freeze(originals.map(sample => parseScript({
   id: sample.id,
   ownerId: 'local-sample',

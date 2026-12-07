@@ -1,3 +1,4 @@
+import { receiveSample } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import {
   capture, expect, headerAction, launch, noOverflow, openAdvanced, openTiming,
@@ -115,12 +116,12 @@ test('hamburger pauses once and Resume preserves cue and bounded history', async
   const historyLength = await page.evaluate(() => history.length)
   for (let index = 0; index < 3; index++) {
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
-    await expect(page).toHaveURL('/scripts/first-light/controls')
+    await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/controls')
     await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
     await expect(page.getByRole('button', { name: /^Resume\b/ })).toContainText('Cue 2 of 5')
     const menu = page.getByRole('main')
-    await expect(menu.getByRole('button')).toHaveCount(5)
-    for (const name of ['Use Manual', 'Select new text', 'Exit']) {
+    await expect(menu.getByRole('button')).toHaveCount(4)
+    for (const name of ['Use Manual', 'End session']) {
       await expect(menu.getByRole('button', { name, exact: true })).toBeVisible()
     }
     await expect(menu.getByRole('button', { name: /^Adjust BPM\b/ })).toBeVisible()
@@ -134,10 +135,10 @@ test('hamburger pauses once and Resume preserves cue and bounded history', async
 })
 
 test('manual menus offer only the content-appropriate inactive automatic mode', async ({ page }) => {
-  for (const [id, automatic] of [['first-light', 'BPM'], ['opening-notes', 'Time']] as const) {
+  for (const [id, automatic] of [['11111111-1111-4111-8111-111111111111', 'BPM'], ['22222222-2222-4222-8222-222222222222', 'Time']] as const) {
     await startManual(page, id)
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(4)
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(3)
     await expect(page.getByRole('button', { name: /^Adjust\b/ })).toHaveCount(0)
     await page.getByRole('button', { name: `Use ${automatic}`, exact: true }).press('Enter')
     await expect(page).toHaveURL(`/scripts/${id}`)
@@ -168,15 +169,15 @@ test('active BPM and time can be adjusted from the menu without resetting the cu
   }
 })
 
-test('Select new text and Exit both stop the old session and return to the library', async ({ page }) => {
-  for (const action of ['Select new text', 'Exit']) {
+test('End session stops and clears the old text before receiving a new one', async ({ page }) => {
+  for (const action of ['End session']) {
     await startManual(page)
     await page.keyboard.press('ArrowRight')
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await page.getByRole('button', { name: action, exact: true }).press('Enter')
     await expect(page).toHaveURL('/')
-    await expect(page.getByTestId('selected-track')).toBeFocused()
-    await page.getByTestId('selected-track').press('Enter')
+    await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+    await receiveSample(page)
     await selectSyncMode(page, 'Manual')
     await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   }

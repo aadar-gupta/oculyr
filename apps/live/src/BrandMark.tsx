@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LIVE_EYE, LIVE_WORDMARK } from './brand-assets'
 import { useLive } from './context'
 import { LiveButton } from './live-theme'
-import { SAMPLE_SCRIPTS } from './samples'
+import { boundedNavigation } from './live-navigation'
 import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
@@ -26,7 +26,8 @@ export function BrandMark() {
   const location = useLocation()
   const compact = /\/(perform|controls)$/.test(location.pathname)
   const artwork = compact ? LIVE_EYE : LIVE_WORDMARK
-  const context = location.pathname === '/' ? `${live.libraryIndex + 1}/${SAMPLE_SCRIPTS.length}`
+  const context = location.pathname === '/' ? (live.receive.script ? 'SESSION READY' : 'RECEIVE TEXT')
+    : location.pathname === '/receive/paste' ? 'RECEIVE TEXT'
     : location.pathname === '/settings' ? 'DISPLAY · SESSION ONLY'
       : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
         : location.pathname.endsWith('/perform') ? ''
@@ -38,7 +39,11 @@ export function BrandMark() {
       style={{ '--uit-color-text-accent': BRAND.palette.neuralMint } as CSSProperties}>
       <div className={compact ? 'live-identity-compact' : 'live-identity'}>
         <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
-          initialFocusEligible={false} onClick={() => live.reset()}>
+          replace
+          initialFocusEligible={false} onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault(); live.goHome()
+          }}>
           <div className="live-identity-content">
           <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
             width={artwork.intrinsicWidth} height={artwork.intrinsicHeight} alt={BRAND.name} />
@@ -54,14 +59,20 @@ export function BrandMark() {
           <LiveButton ref={settings} aria-label="Settings" icon="/settings-cog.svg" initialFocusEligible={false}
             disabled={location.pathname === '/settings'} onClick={() => {
               live.session?.engine.pause()
-              navigate('/settings')
+              live.interruptReceive()
+              navigate('/settings', boundedNavigation())
             }} />
           {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
             aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
             onClick={() => {
               live.session?.engine.pause()
-              if (location.pathname.endsWith('/controls')) navigate(-1)
-              else navigate(location.pathname.replace(/\/perform$/, '/controls'))
+              if (location.pathname.endsWith('/controls')) {
+                if (location.state?.controlsPushed) navigate(-1)
+                else navigate(location.pathname.replace(/\/controls$/, '/perform'), { replace: true })
+              } else {
+                const options = boundedNavigation()
+                navigate(location.pathname.replace(/\/perform$/, '/controls'), { ...options, state: { controlsPushed: !options.replace } })
+              }
             }} />}
         </ButtonGroup>
       </div>
