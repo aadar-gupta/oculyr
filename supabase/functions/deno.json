@@ -1,0 +1,6 @@
+{
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true },
+  "imports": { "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0" },
+  "fmt": { "singleQuote": true, "semiColons": false },
+  "lint": { "rules": { "tags": ["recommended"] } }
+}

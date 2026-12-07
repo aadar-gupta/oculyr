@@ -56,6 +56,7 @@ export class StudioStore {
   #inflight: Promise<void> | undefined
   #conflict = false
   #temporary = false
+  #cleanupPending = false
 
   constructor(options: Options = {}) {
     this.#storage = options.storage ?? (() => window.localStorage)
@@ -71,7 +72,7 @@ export class StudioStore {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.#snapshot.workspace.revision !== this.#savedRevision
+    return this.#cleanupPending || this.#snapshot.workspace.revision !== this.#savedRevision
   }
 
   #publish(patch: Partial<StudioSnapshot>) {
@@ -83,13 +84,21 @@ export class StudioStore {
     if (this.#timer !== undefined) clearTimeout(this.#timer)
     this.#conflict = false
     this.#temporary = false
+    this.#cleanupPending = false
     try {
       const raw = this.#storage().getItem(WORKSPACE_KEY)
       if (raw !== null && raw.length > 10_000_000) throw new Error('Workspace too large')
-      const workspace = raw === null ? this.#seed() : parseWorkspace(JSON.parse(raw))
+      const stored: unknown = raw === null ? null : JSON.parse(raw)
+      const workspace = raw === null ? this.#seed() : parseWorkspace(stored)
+      const cleanup = stored !== null && typeof stored === 'object' && Object.hasOwn(stored, 'setlists')
+      this.#cleanupPending = cleanup
       this.#persistedRaw = raw
       this.#savedRevision = workspace.revision
-      this.#publish({ workspace, status: raw === null ? 'ready' : 'saved', error: null, blocked: false })
+      this.#publish({
+        workspace,
+        status: cleanup ? 'dirty' : raw === null ? 'ready' : 'saved', error: null, blocked: false,
+      })
+      if (cleanup) this.#schedule()
     } catch {
       this.#publish({
         workspace: emptyWorkspace(), status: 'error', blocked: true,
@@ -100,6 +109,7 @@ export class StudioStore {
 
   useTemporaryWorkspace() {
     this.#temporary = true
+    this.#cleanupPending = false
     this.#savedRevision = 0
     this.#publish({ workspace: emptyWorkspace(), status: 'temporary', blocked: false,
       error: 'Temporary workspace: changes are not saved. Export a backup before leaving.' })
@@ -146,6 +156,7 @@ export class StudioStore {
       const workspace = this.#snapshot.workspace
       const raw = JSON.stringify(workspace)
       port.setItem(WORKSPACE_KEY, raw)
+      this.#cleanupPending = false
       this.#persistedRaw = raw
       this.#savedRevision = workspace.revision
       this.#publish({ status: 'saved', error: null })

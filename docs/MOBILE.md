@@ -6,7 +6,7 @@ This is a preparation guide, not an implemented mobile application or a commitme
 
 Potential future mobile products:
 
-- **Oculyr Studio on mobile**: library, cue editing, timing rehearsal, setlists, account settings, and Connect approval.
+- **Oculyr Studio on mobile**: library, cue editing, timing rehearsal, account settings, and Connect approval.
 - **Oculyr controller**: optional remote commands for a paired Live session, only after a real transport/protocol is built.
 - **Phone teleprompter**: a separate phone playback surface using Oculyr Sync, not an emulation of Neural Band input.
 

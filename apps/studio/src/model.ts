@@ -1,7 +1,7 @@
 import {
   createDefaultDisplay, createDefaultPresets, parseIndex, parseRecord, parseScript, parseString,
 } from '@oculyr/shared-types'
-import type { Cue, Folder, Script, Setlist, SyncMode } from '@oculyr/shared-types'
+import type { Cue, Folder, Script, SyncMode } from '@oculyr/shared-types'
 
 export const LOCAL_OWNER = 'studio-local'
 export const WORKSPACE_KEY = 'oculyr.studio.workspace.v1'
@@ -51,7 +51,6 @@ export interface Workspace {
   readonly revision: number
   readonly scripts: readonly StudioScript[]
   readonly folders: readonly Folder[]
-  readonly setlists: readonly Setlist[]
 }
 
 export const newId = (): string => crypto.randomUUID()
@@ -70,7 +69,7 @@ function unique<T extends { readonly id: string }>(values: readonly T[], field: 
 export function parseWorkspace(value: unknown, owner: string = LOCAL_OWNER): Workspace {
   const data = parseRecord(value, 'workspace')
   if (data.schema !== 1) throw new Error('Unsupported workspace version')
-  if (!Array.isArray(data.scripts) || !Array.isArray(data.folders) || !Array.isArray(data.setlists)) {
+  if (!Array.isArray(data.scripts) || !Array.isArray(data.folders)) {
     throw new Error('Workspace collections must be arrays')
   }
   const folders = Array.from(data.folders, value => {
@@ -97,33 +96,14 @@ export function parseWorkspace(value: unknown, owner: string = LOCAL_OWNER): Wor
     })
   })
   unique(scripts, 'text')
-  const scriptIds = new Set(scripts.map(script => script.id))
-  const setlists = Array.from(data.setlists, value => {
-    const item = parseRecord(value, 'setlist')
-    if (item.ownerId !== owner || !Array.isArray(item.items)) throw new Error('Invalid setlist')
-    const items = Array.from(item.items, (value, position) => {
-      const row = parseRecord(value, 'setlist item')
-      const scriptId = parseString(row.scriptId, 'setlist.scriptId')
-      if (!scriptIds.has(scriptId)) throw new Error('Setlist references an unknown text')
-      if (parseIndex(row.position, 'setlist.position') !== position) throw new Error('Invalid setlist ordering')
-      return Object.freeze({ id: parseString(row.id, 'setlist.itemId'), scriptId, position })
-    })
-    unique(items, 'setlist item')
-    return Object.freeze({
-      id: parseString(item.id, 'setlist.id'), ownerId: owner,
-      name: parseString(item.name, 'setlist.name').trim(), items: Object.freeze(items),
-      createdAt: timestamp(item.createdAt), updatedAt: timestamp(item.updatedAt),
-    })
-  })
-  unique(setlists, 'setlist')
   return Object.freeze({
     schema: 1, revision: parseIndex(data.revision, 'workspace.revision'),
-    scripts: Object.freeze(scripts), folders: Object.freeze(folders), setlists: Object.freeze(setlists),
+    scripts: Object.freeze(scripts), folders: Object.freeze(folders),
   })
 }
 
 export function emptyWorkspace(): Workspace {
-  return parseWorkspace({ schema: 1, revision: 0, scripts: [], folders: [], setlists: [] })
+  return parseWorkspace({ schema: 1, revision: 0, scripts: [], folders: [] })
 }
 
 export function linesFromText(text: string, id: () => string = newId): readonly Cue[] {
@@ -150,7 +130,7 @@ export function sampleWorkspace(): Workspace {
     ['sample-long-verse', 'Long Verse', 'Take your time with every line, and let the words find their own rhythm.\nThe stage is yours.\nFinish with confidence.'],
   ]
   return parseWorkspace({
-    schema: 1, revision: 0, folders: [], setlists: [],
+    schema: 1, revision: 0, folders: [],
     scripts: samples.map(([id, title, text], index) => ({
       ...createText(title!, id!, now), description: 'Original local sample · not synced',
       textType: index === 0 ? 'song' : 'speech', defaultMode: index === 0 ? 'bpm' : 'manual',
@@ -188,10 +168,6 @@ export function duplicateText(state: Workspace, id: string, nextId = newId(), no
 export function deleteText(state: Workspace, id: string): Workspace {
   return {
     ...state, scripts: state.scripts.filter(script => script.id !== id),
-    setlists: state.setlists.map(setlist => ({
-      ...setlist, updatedAt: nowIso(),
-      items: setlist.items.filter(item => item.scriptId !== id).map((item, position) => ({ ...item, position })),
-    })),
   }
 }
 

@@ -30,6 +30,10 @@
   "realtime": { "enabled": false },
   "local_smtp": { "enabled": true, "port": 55324 },
   "storage": { "enabled": false },
-  "edge_runtime": { "enabled": false },
+  "edge_runtime": { "enabled": true, "inspector_port": 55323 },
+  "functions": {
+    "connect": { "verify_jwt": false },
+    "connect-account": { "verify_jwt": true }
+  },
   "analytics": { "enabled": false }
 }

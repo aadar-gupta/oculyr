@@ -23,32 +23,29 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('library is home and deferred pages redirect without losing saved setlists', async ({ page }) => {
+test('library is home and retired routes no longer preserve obsolete collections', async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/)
   await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
   await expect(page.locator('.studio-sidebar')).toHaveCount(0)
   await expect(page.getByRole('banner')).not.toContainText(/Saved locally|Stored in this browser|Not synced to Live/)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
-  const setlists = await page.evaluate(key => {
-    const now = new Date().toISOString()
-    const workspace = {
-      schema: 1, revision: 0, scripts: [], folders: [],
-      setlists: [{ id: 'saved-setlist', ownerId: 'studio-local', name: 'Keep for later', items: [], createdAt: now, updatedAt: now }],
-    }
-    localStorage.setItem(key, JSON.stringify(workspace))
-    return workspace.setlists
+  await create(page, 'Keep this track')
+  await replace(page, 'Keep the first line\n\nKeep the final line')
+  await saved(page)
+  const original = await page.evaluate(key => {
+    const workspace = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(key, JSON.stringify({ ...workspace, setlists: [{ id: 'retired-list', items: [] }] }))
+    return workspace
   }, key)
   for (const path of ['/setlists', '/dashboard']) {
     await page.goto(path)
-    await expect(page).toHaveURL(/\/library$/)
-    await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: /Dashboard|Setlists/ })).toHaveCount(0)
   }
-  await create(page, 'First track')
-  await saved(page)
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).setlists, key)).toEqual(setlists)
-  await page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'First track', exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(key => Object.hasOwn(JSON.parse(localStorage.getItem(key)!), 'setlists'), key)).toBe(false)
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key)).toEqual(original)
+  await page.getByRole('link', { name: 'Return to your library', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Keep this track', exact: true })).toBeVisible()
 })
 
 test('top-bar settings cog works by keyboard and preserves edits without reloading', async ({ page }, info) => {

@@ -1,0 +1,90 @@
+import { createConnectHandler } from '../../functions/_shared/handler.ts'
+import { digest, hmac, HttpError, normalizeCode, presetPatch, randomCode, randomSecret, readJson, record, secret, uuid } from '../../functions/_shared/core.ts'
+
+function check(value: unknown, message = 'Connect assertion failed'): asserts value {
+  if (!value) throw new Error(message)
+}
+function rejects(operation: () => unknown) {
+  let rejected = false
+  try { operation() } catch { rejected = true }
+  check(rejected, 'Invalid input was accepted')
+}
+const owner = '11111111-1111-4111-8111-111111111111'
+const origin = 'http://127.0.0.1:4174'
+const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+function request(path: string, body: unknown = {}, headers: Record<string,string> = {}, method = 'POST') {
+  return new Request('http://127.0.0.1/functions/v1/connect' + path, {
+    method, headers: { origin, 'content-type': 'application/json', ...headers },
+    ...(method === 'GET' || method === 'OPTIONS' ? {} : { body: JSON.stringify(body) }),
+  })
+}
+Deno.test('core contracts reject coercion, unknown fields and noncanonical secrets', async () => {
+  for (let i=0;i<40;i++) { check(secret(randomSecret()).length===43); check(normalizeCode(randomCode()).length===8) }
+  check(normalizeCode('abcd-ef23')==='ABCDEF23')
+  check(uuid(owner)===owner)
+  check((await digest('test')).length===66)
+  check(await hmac(cryptoKey,'code:ABCDEF23') !== await hmac(cryptoKey,'source:ABCDEF23'))
+  for (const input of [null, [], 'object', { ownerId:owner }]) rejects(()=>record(input,[]))
+  for (const input of ['', 'x', 'A'.repeat(42)+'B', 'A'.repeat(44)]) rejects(()=>secret(input))
+  for (const input of ['IO01ABCD','AAAA-AAAA-extra','https://example.invalid']) rejects(()=>normalizeCode(input))
+  rejects(()=>uuid('not-an-identity'))
+  rejects(()=>presetPatch('time',{ durationMs:'1000',countdownMs:0,startOffsetMs:0 }))
+  rejects(()=>presetPatch('text',{}))
+  check(presetPatch('bpm',{bpm:120,beatsPerCue:0.5,countdownBeats:0,startOffsetMs:0}).beats_per_cue===0.5)
+  check(presetPatch('manual',{countdownMs:0,startCueIndex:0}).manual_start_cue_index===0)
+})
+Deno.test('body parsing rejects malformed, oversized, incorrectly typed and stalled streams', async () => {
+  for (const [body, type, length, expected] of [
+    ['{','application/json','',400], ['{}','text/plain','',415],
+    ['{}','application/json','999999',413], ['a'.repeat(17000),'application/json','',413],
+  ] as const) {
+    const headers: Record<string,string> = { 'content-type':type }
+    if (length) headers['content-length']=length
+    let status=0
+    try { await readJson(new Request('http://localhost',{method:'POST',headers,body})) }
+    catch(error) { if(error instanceof HttpError) status=error.status }
+    check(status===expected,'Body-boundary status incorrect')
+  }
+  const stream=new ReadableStream<Uint8Array>({start(controller) {
+    controller.enqueue(new TextEncoder().encode('{}'))
+  }})
+  let status=0
+  try { await readJson(new Request('http://localhost',{method:'POST',headers:{'content-type':'application/json'},body:stream})) }
+  catch(error) { if(error instanceof HttpError) status=error.status }
+  check(status===408,'Stalled body did not time out')
+})
+Deno.test('HTTP boundary enforces origins, proof shape, budgets, fields and safe failures', async () => {
+  const calls: {name:string;args:Record<string,unknown>}[]=[]
+  let budget=0
+  const handler=createConnectHandler(false,{
+    key:cryptoKey,origins:new Set([origin]),user:()=>Promise.resolve(owner),
+    rpc:(name,args)=>{
+      calls.push({name,args})
+      if(name==='connect_budget') return Promise.resolve(budget)
+      if(name==='connect_create_pairing') return Promise.resolve({id:owner,expiresAt:'2030-01-01T00:00:00Z',pollAfterMs:2000})
+      throw new Error('Internal diagnostic must never be returned')
+    },
+  })
+  check((await handler(request('/pairings',{}, {origin:'https://hostile.invalid'}))).status===403)
+  check((await handler(request('/pairings',{}, {origin:'null'}))).status===403)
+  check(calls.length===0,'Disallowed origin touched database')
+  check((await handler(request('/pairings',{}, {'access-control-request-headers':'authorization, content-type'},'OPTIONS'))).status===204)
+  check((await handler(request('/pairings',{}, {'access-control-request-headers':'x-forwarded-for'},'OPTIONS'))).status===403)
+  const good=await handler(request('/pairings',{proofHash:'ab'.repeat(32),name:'Display'}))
+  check(good.status===200 && good.headers.get('cache-control')==='no-store')
+  check(good.headers.get('access-control-allow-origin')===origin)
+  await good.body?.cancel()
+  check((await handler(request('/pairings',{proofHash:'ab'.repeat(32),name:'Display',ownerId:owner}))).status===400)
+  const before=calls.filter(call=>call.args.p_kind==='start-source').at(-1)?.args.p_subject
+  await (await handler(request('/pairings',{proofHash:'ab'.repeat(32),name:'Display'},{'x-forwarded-for':'198.51.100.77'}))).body?.cancel()
+  check(calls.filter(call=>call.args.p_kind==='start-source').at(-1)?.args.p_subject===before,'Spoofed source changed budget')
+  budget=7
+  const limited=await handler(request('/pairings',{proofHash:'ab'.repeat(32),name:'Display'}))
+  check(limited.status===429 && limited.headers.get('retry-after')==='7')
+  await limited.body?.cancel()
+  budget=0
+  const failed=await handler(request('/device',{}, {authorization:'Bearer oculyr_device_v1_'+'A'.repeat(43)},'GET'))
+  check(failed.status===503)
+  check((await failed.text()).includes('Internal diagnostic')===false,'Private diagnostic leaked')
+  check((await handler(request('/device',{}, {authorization:'Bearer sb_secret_invalid'},'GET'))).status===401)
+})

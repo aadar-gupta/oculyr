@@ -22,6 +22,45 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => { for (const store of stores.splice(0)) store.dispose(); vi.useRealTimers() })
 
 describe('Studio local autosave', () => {
+  it('removes retired local collections on load without changing text or revision', async () => {
+    const workspace = { ...emptyWorkspace(), revision: Number.MAX_SAFE_INTEGER, scripts: [createText('Keep', 'keep')] }
+    const { store, port } = make(storage(JSON.stringify({ ...workspace, setlists: [{ id: 'retired' }] })))
+    expect(store.getSnapshot().workspace).toEqual(workspace)
+    expect(store.hasUnsavedChanges()).toBe(true)
+    await vi.advanceTimersByTimeAsync(350)
+    expect(JSON.parse(port.getItem()!)).toEqual(workspace)
+    expect(store.hasUnsavedChanges()).toBe(false)
+    expect(port.setItem).toHaveBeenCalledTimes(1)
+    store.reload()
+    await vi.advanceTimersByTimeAsync(350)
+    expect(port.setItem).toHaveBeenCalledTimes(1)
+  })
+  it('keeps writing recoverable if legacy cleanup cannot be persisted', async () => {
+    const workspace = { ...emptyWorkspace(), scripts: [createText('Keep', 'keep')] }
+    const original = JSON.stringify({ ...workspace, setlists: [] })
+    const port = storage(original)
+    port.setItem.mockImplementationOnce(() => { throw new Error('Quota exceeded') })
+    const { store } = make(port)
+    await store.flush()
+    expect(store.getSnapshot().status).toBe('error')
+    expect(store.getSnapshot().workspace).toEqual(workspace)
+    expect(store.getSnapshot().blocked).toBe(false)
+    expect(store.hasUnsavedChanges()).toBe(true)
+    expect(port.getItem()).toBe(original)
+    await store.flush()
+    expect(JSON.parse(port.getItem()!)).toEqual(workspace)
+  })
+  it('does not overwrite another tab during legacy cleanup', async () => {
+    const workspace = { ...emptyWorkspace(), scripts: [createText('Keep', 'keep')] }
+    const port = storage(JSON.stringify({ ...workspace, setlists: [] }))
+    const { store } = make(port)
+    const external = JSON.stringify({ ...workspace, revision: 1, scripts: [createText('External', 'other')] })
+    port.setItem(WORKSPACE_KEY, external)
+    await store.flush()
+    expect(store.getSnapshot().error).toContain('Another tab')
+    expect(store.getSnapshot().workspace).toEqual(workspace)
+    expect(port.getItem()).toBe(external)
+  })
   it('debounces rapid edits, saves the newest snapshot and supports stable subscriptions', async () => {
     const { store, port } = make()
     const initial = store.getSnapshot()

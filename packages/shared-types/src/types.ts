@@ -74,21 +74,6 @@ export interface Folder {
   readonly updatedAt: string
 }
 
-export interface SetlistItem {
-  readonly id: string
-  readonly scriptId: string
-  readonly position: number
-}
-
-export interface Setlist {
-  readonly id: string
-  readonly ownerId: string
-  readonly name: string
-  readonly items: readonly SetlistItem[]
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
 // Public metadata only; credentials/hashes belong to separate server contracts.
 export interface Device {
   readonly id: string

@@ -104,8 +104,6 @@ function Shell() {
             : <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={<LibraryPage />} />
-              <Route path="/setlists" element={<Navigate to="/library" replace />} />
-              <Route path="/dashboard" element={<Navigate to="/library" replace />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/scripts/:id" element={<Editor />} />
               <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/library">Return to your library</Link></div>} />

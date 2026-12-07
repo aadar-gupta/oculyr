@@ -109,18 +109,24 @@ describe('Studio workspace model', () => {
     expect(next.scripts[0]!.presets.time.durationMs).toBe(1234.5)
     expect(next.scripts[0]!.version).toBe(1)
   })
-  it('duplicates texts with new cue identities and deletes setlist references safely', () => {
+  it('duplicates texts with new cue identities and deletes only the selected text', () => {
     const base = sampleWorkspace()
     const first = base.scripts[0]!
     const copy = duplicateText(base, first.id, 'copy')
     expect(copy.scripts.at(-1)!.title).toBe('First Light (copy)')
     expect(copy.scripts.at(-1)!.cues[0]!.id).not.toBe(first.cues[0]!.id)
-    const state = parseWorkspace({ ...copy, setlists: [{
-      id: 'list', ownerId: LOCAL_OWNER, name: 'Show', createdAt: first.createdAt, updatedAt: first.updatedAt,
-      items: [{ id: 'one', position: 0, scriptId: first.id }, { id: 'two', position: 1, scriptId: 'copy' }],
-    }] })
-    const deleted = parseWorkspace(deleteText(state, first.id))
-    expect(deleted.setlists[0]!.items).toEqual([{ id: 'two', position: 0, scriptId: 'copy' }])
+    const deleted = parseWorkspace(deleteText(copy, first.id))
+    expect(deleted.scripts).toEqual(copy.scripts.filter(script => script.id !== first.id))
+    expect(deleted.folders).toEqual(copy.folders)
+  })
+  it('discards retired legacy collections without changing writing or document metadata', () => {
+    const base = sampleWorkspace()
+    for (const setlists of [[], [{ id: 'old-list', items: [] }], null, 'obsolete']) {
+      const cleaned = parseWorkspace({ ...base, setlists })
+      expect(cleaned).toEqual(base)
+      expect(cleaned).not.toHaveProperty('setlists')
+      expect(JSON.stringify(cleaned)).not.toContain('setlists')
+    }
   })
   it('deleting a folder keeps its texts and moves them to Unfiled', () => {
     const base = sampleWorkspace()

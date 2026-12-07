@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultDisplay } from '@oculyr/shared-types'
-import { cueRows, displayRow, owned, readDisplay, readFolder, readPreferences, readProfile, readScript, readSetlist, scriptPatch, timestamp, uuid } from '../src/mapping.js'
+import { cueRows, displayRow, owned, readDisplay, readFolder, readPreferences, readProfile, readScript, scriptPatch, timestamp, uuid } from '../src/mapping.js'
 import { document, id, lines, now, owner, row } from './fixtures.js'
 
 describe('database/domain mapping', () => {
@@ -39,12 +39,5 @@ describe('database/domain mapping', () => {
     expect(readPreferences({ owner_id: owner, theme: 'system', ...displayRow(createDefaultDisplay()) }, owner).theme).toBe('system')
     expect(() => readPreferences({ owner_id: owner, theme: 'bad' }, owner)).toThrow()
   })
-  it('maps and validates hidden setlists and item relationships', () => {
-    const list = { id: id(30), owner_id: owner, name: 'Legacy list', created_at: now, updated_at: now }
-    const item = { id: id(31), owner_id: owner, setlist_id: id(30), script_id: id(10), position: 0 }
-    expect(readSetlist(list, [item], owner).items[0]!.scriptId).toBe(id(10))
-    expect(() => readSetlist(list, [{ ...item, setlist_id: id(99) }], owner)).toThrow()
-    expect(() => readSetlist(list, [{ ...item, position: 1 }], owner)).toThrow()
-    expect(() => readSetlist(list, [item, { ...item, position: 1 }], owner)).toThrow()
-  })
+
 })

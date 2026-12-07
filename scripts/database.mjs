@@ -12,8 +12,8 @@ if (config.project_id !== 'oculyr-local' || config.db.port !== 55322 || config.a
 }
 // No caller-provided URL, flags, remote tokens or private environment files are consumed.
 const action = process.argv[2]
-if (process.argv.length !== 3 || !['start', 'stop', 'reset', 'test', 'lint', 'check'].includes(action)) {
-  throw new Error('Expected exactly one local action: start, stop, reset, test, lint or check.')
+if (process.argv.length !== 3 || !['start', 'stop', 'reset', 'test', 'lint', 'check', 'verify'].includes(action)) {
+  throw new Error('Expected exactly one local action: start, stop, reset, test, lint, check or verify.')
 }
 const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'CI', 'OCULYR_DB_LOCK_TOKEN']
   .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]))
@@ -45,18 +45,21 @@ async function ensureNetwork() {
 async function verifyBindings() {
   try {
     const names = ['supabase_db_oculyr-local','supabase_kong_oculyr-local']
+    const requiredPorts = new Set(names)
     if (config.local_smtp.enabled) {
       const running = await docker(['ps','--format','{{.Names}}'])
       const mail = ['supabase_mailpit_oculyr-local','supabase_inbucket_oculyr-local']
         .find(name => running.output.split('\n').includes(name))
       if (!mail) throw new Error('Local test email container is unavailable.')
       names.push(mail)
+      requiredPorts.add(mail)
     }
+    if (config.edge_runtime.enabled) names.push('supabase_edge_runtime_oculyr-local')
     for (const name of names) {
       const result = await docker(['inspect',name,'--format','{{json .NetworkSettings.Ports}}'])
       if (result.code !== 0) throw new Error('Local test database/API containers are unavailable.')
       const ports = Object.values(JSON.parse(result.output)).flat().filter(Boolean)
-      if (!ports.length) throw new Error('Local test ports are not published.')
+      if (!ports.length && requiredPorts.has(name)) throw new Error('Local test ports are not published.')
       for (const port of new Set(ports.map(binding => Number(binding.HostPort)))) {
         await verifyHostPort(port, ports.filter(binding => Number(binding.HostPort) === port), env)
       }
@@ -101,13 +104,23 @@ async function cli(args, quiet = false) {
 const lock = await databaseLock()
 env.OCULYR_DB_LOCK_TOKEN = lock.token
 try {
-  await mkdir(`${localRoot}/supabase`, { recursive: true })
-  for (const name of ['config.json','migrations','tests']) {
-    if (name !== 'config.json') await rm(`${localRoot}/supabase/${name}`, { recursive: true, force: true })
-    await cp(`${root}/supabase/${name}`, `${localRoot}/supabase/${name}`, { recursive: true })
+  if (action !== 'verify') {
+    await mkdir(`${localRoot}/supabase`, { recursive: true })
+    for (const name of ['config.json','migrations','tests']) {
+      if (name !== 'config.json') await rm(`${localRoot}/supabase/${name}`, { recursive: true, force: true })
+      await cp(`${root}/supabase/${name}`, `${localRoot}/supabase/${name}`, { recursive: true })
+    }
+    await rm(`${localRoot}/supabase/functions`, { recursive: true, force: true })
+    // Explicit source roster: never stage a developer's function .env or link cache.
+    for (const file of ['deno.json','deno.lock','_shared/core.ts','_shared/handler.ts',
+      '_shared/runtime.ts','connect/index.ts','connect-account/index.ts']) {
+      await mkdir(`${localRoot}/supabase/functions/${file.slice(0,file.lastIndexOf('/') + 1)}`, { recursive: true })
+      await cp(`${root}/supabase/functions/${file}`, `${localRoot}/supabase/functions/${file}`)
+    }
   }
   if (action !== 'stop') await ensureNetwork()
   if (action === 'start') { await cli(['start'], true); await verifyBindings() }
+  if (action === 'verify') await verifyBindings()
   if (action === 'stop') await cli(['stop', '--project-id', 'oculyr-local'], true)
   if (action === 'reset') { await verifyBindings(); await cli(['db', 'reset', '--local', '--no-seed', '--yes']) }
   if (action === 'test') { await verifyBindings(); await cli(['test', 'db', '--local']) }
@@ -120,5 +133,10 @@ try {
     await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning'])
     await cli(['test', 'db', '--local'])
     await import('./database-concurrency.mjs')
+    await new Promise((resolve,reject) => {
+      const child=spawn(process.execPath,[`${root}/scripts/connect-concurrency.mjs`],{cwd:root,env,stdio:'inherit'})
+      child.on('error',reject)
+      child.on('close',code=>code===0?resolve():reject(new Error('Connect concurrency regressions failed.')))
+    })
   }
 } finally { await lock.release() }

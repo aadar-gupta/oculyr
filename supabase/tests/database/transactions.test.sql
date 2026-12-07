@@ -65,28 +65,7 @@ select lives_ok($$select public.save_script('10000000-0000-4000-8000-00000000000
 select is((select version from public.scripts where id='10000000-0000-4000-8000-000000000003'), 1::bigint, 'Creation returns first committed revision');
 select is((select owner_id from public.scripts where id='10000000-0000-4000-8000-000000000003'),
   '11111111-1111-4111-8111-111111111111'::uuid, 'New owner is derived from authenticated identity');
-select lives_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000001',0,'Changed',
-  '[{"id":"50000000-0000-4000-8000-000000000003","script_id":"10000000-0000-4000-8000-000000000003","position":0},
-    {"id":"50000000-0000-4000-8000-000000000001","script_id":"10000000-0000-4000-8000-000000000001","position":1}]')$$,
-  'Setlist replacement is atomic');
-select is((select version from public.setlists), 1::bigint, 'Setlist version increments once');
-select throws_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000001',0,'Stale','[]')$$, '40001', null, 'Stale setlist save denied');
-select throws_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000001',1,'Partial',
-  '[{"id":"50000000-0000-4000-8000-000000000003","script_id":"10000000-0000-4000-8000-000000000003","position":0},
-    {"id":"50000000-0000-4000-8000-000000000001","script_id":"10000000-0000-4000-8000-000000000002","position":1}]')$$,
-  '23503', null, 'Bad second setlist row rolls back the entire save');
-select is((select name from public.setlists), 'Changed', 'Failed setlist save retains name');
-select is((select count(*) from public.setlist_items), 2::bigint, 'Failed setlist save retains all items');
-select throws_ok($$select public.delete_setlist('40000000-0000-4000-8000-000000000001',0)$$, '40001', null, 'Stale setlist deletion denied');
 select lives_ok($$select public.delete_script('10000000-0000-4000-8000-000000000003',1)$$, 'Owner deletes own script');
-select is((select count(*) from public.setlist_items), 1::bigint, 'Script deletion cascades to setlist references');
-select is((select position from public.setlist_items), 0, 'Script deletion atomically compacts remaining item positions');
-select is((select version from public.setlists), 2::bigint, 'Cascade invalidates stale setlist revision');
-select lives_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000001',2,'Compacted',
-  '[{"id":"50000000-0000-4000-8000-000000000001","script_id":"10000000-0000-4000-8000-000000000001","position":0}]')$$,
-  'Owner can compact positions after cascade');
-select lives_ok($$select public.delete_setlist('40000000-0000-4000-8000-000000000001',3)$$, 'Owner deletes own setlist');
-select is((select count(*) from public.scripts), 1::bigint, 'Deleting setlist keeps scripts');
 select lives_ok($$delete from public.folders where id='20000000-0000-4000-8000-000000000001'$$, 'Deleting a folder safely unfiles scripts');
 select ok((select folder_id is null from public.scripts), 'Folder deletion keeps script content unfiled');
 reset role;

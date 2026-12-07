@@ -21,14 +21,14 @@ select ok(not has_function_privilege('authenticated', p.oid, 'execute'), 'No cli
 
 set local role anon;
 select throws_ok(format('insert into public.%I default values', t), '42501', null, 'Anonymous insert denied: ' || t)
-  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','devices']) t;
 select throws_ok(format('select * from public.%I', t), '42501', null, 'Anonymous read denied: ' || t)
-  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','devices']) t;
 select throws_ok(format('delete from public.%I', t), '42501', null, 'Anonymous delete denied: ' || t)
-  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','folders','scripts','script_lines','devices']) t;
 select throws_ok(format('update public.%I set %I = %I', t, col, col), '42501', null, 'Anonymous update denied: ' || t)
   from (values ('profiles','display_name'),('user_preferences','theme'),('folders','name'),('scripts','title'),
-    ('script_lines','text'),('setlists','name'),('setlist_items','position'),('devices','name')) x(t,col);
+    ('script_lines','text'),('devices','name')) x(t,col);
 select throws_ok($$select public.save_script(gen_random_uuid(),null,'{"title":"Anon"}','[]')$$, '42501', null, 'Anonymous RPC denied');
 select throws_ok($$select * from private.pairing_requests$$, '42501', null, 'Anonymous pairing read denied');
 select throws_ok($$select * from private.device_credentials$$, '42501', null, 'Anonymous hash read denied');
@@ -37,7 +37,7 @@ reset role;
 select pg_temp.login('11111111-1111-4111-8111-111111111111');
 set local role authenticated;
 select results_eq(format('select count(*) from public.%I', t), array[1::bigint], 'Only own row visible: ' || t)
-  from unnest(array['profiles','user_preferences','folders','scripts','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','folders','scripts','devices']) t;
 select results_eq('select count(*) from public.script_lines', array[2::bigint], 'Only own cues visible');
 select lives_ok($$update public.profiles set display_name = 'Edited'$$, 'Owner edits own display name');
 select is((select display_name from public.profiles), 'Edited', 'Profile update actually changed own row');
@@ -55,13 +55,8 @@ select throws_ok($$delete from public.script_lines$$, '42501', null, 'Direct cue
 select throws_ok($$truncate public.scripts cascade$$, '42501', null, 'TRUNCATE cannot bypass RLS');
 select throws_ok($$select public.save_script('10000000-0000-4000-8000-000000000002',0,'{}','[]')$$, '42501', 'Script unavailable', 'Other owner script update denied');
 select throws_ok($$select public.delete_script('10000000-0000-4000-8000-000000000002',0)$$, '42501', null, 'Other owner script delete denied');
-select throws_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000002',0,'Stolen','[]')$$, '42501', null, 'Other owner setlist update denied');
-select throws_ok($$select public.delete_setlist('40000000-0000-4000-8000-000000000002',0)$$, '42501', null, 'Other owner setlist delete denied');
 select throws_ok($$select pg_temp.write_script('{"owner_id":"22222222-2222-4222-8222-222222222222"}')$$, '22023', null, 'RPC rejects input ownership');
 select throws_ok($$select pg_temp.write_script('{"folder_id":"20000000-0000-4000-8000-000000000002"}')$$, '23503', null, 'Cross-owner folder FK denied through RPC');
-select throws_ok($$select public.save_setlist('40000000-0000-4000-8000-000000000001',0,'Forged',
-  '[{"id":"50000000-0000-4000-8000-000000000001","script_id":"10000000-0000-4000-8000-000000000002","position":0}]')$$,
-  '23503', null, 'Cross-owner setlist script denied');
 select throws_ok($$select * from private.device_credentials$$, '42501', null, 'Signed-in user cannot read hashes');
 select throws_ok($$select * from private.pairing_requests$$, '42501', null, 'Signed-in user cannot read proofs');
 select throws_ok($$update public.devices set revoked_at=null$$, '42501', null, 'User cannot clear revocation directly');
@@ -72,9 +67,9 @@ select ok((public.revoke_device('60000000-0000-4000-8000-000000000001')).revoked
 select lives_ok($$update public.devices set name='My glasses'$$, 'Owner can rename own device');
 select is((select name from public.devices), 'My glasses', 'Device rename takes effect');
 select throws_ok(format('insert into public.%I default values', t), '42501', null, 'Direct client insertion denied: ' || t)
-  from unnest(array['profiles','user_preferences','scripts','script_lines','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','scripts','script_lines','devices']) t;
 select throws_ok(format('delete from public.%I', t), '42501', null, 'Direct client deletion denied: ' || t)
-  from unnest(array['profiles','user_preferences','scripts','setlists','setlist_items','devices']) t;
+  from unnest(array['profiles','user_preferences','scripts','devices']) t;
 select lives_ok($$update public.profiles set display_name='Hacked' where id='22222222-2222-4222-8222-222222222222'$$, 'Invisible update affects no other owner');
 reset role;
 select is((select display_name from public.profiles where id='22222222-2222-4222-8222-222222222222'), '', 'Cross-user update changed no data');

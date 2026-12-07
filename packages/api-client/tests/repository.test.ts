@@ -6,14 +6,14 @@ import { document, id, lines, MemoryTransport, now, owner, row } from './fixture
 
 const signal = () => new AbortController().signal
 describe('user repository', () => {
-  it('loads real account records and hidden references', async () => {
+  it('loads only current account collections, without fetching removed setlist tables', async () => {
     const transport = new MemoryTransport()
-    transport.tables.setlists = [{ id: id(30), owner_id: owner, name: 'List', version: 1, created_at: now, updated_at: now }]
-    transport.tables.setlist_items = [{ id: id(31), owner_id: owner, setlist_id: id(30), script_id: id(10), position: 0 }]
     const loaded = await new UserRepository(transport, owner).load(signal())
     expect(loaded.scripts[0]).toEqual(document())
-    expect(loaded.setlists[0]!.items).toHaveLength(1)
+    expect(loaded).not.toHaveProperty('setlists')
     expect(loaded.profile.displayName).toBe('Writer')
+    expect(transport.rows.mock.calls.every(([table]) =>
+      ['scripts', 'script_lines', 'folders', 'profiles', 'user_preferences'].includes(table))).toBe(true)
   })
   it('paginates complete scripts beyond the API row cap', async () => {
     const transport = new MemoryTransport()
@@ -40,12 +40,17 @@ describe('user repository', () => {
     const controller = new AbortController(); controller.abort()
     await expect(new UserRepository(transport, owner).load(controller.signal)).rejects.toThrow()
   })
-  it('rejects missing profiles and dangling or cross-owner rows', async () => {
-    for (const target of ['profiles','script_lines','setlist_items']) {
+  it('rejects missing profiles and dangling or cross-owner cues', async () => {
+    for (const target of ['profile', 'parent', 'owner']) {
       const transport = new MemoryTransport()
-      if (target === 'profiles') transport.tables.profiles = []
-      else transport.tables[target]!.push(target === 'script_lines'
-        ? { ...lines()[0], script_id: id(99) } : { id: id(32), owner_id: owner, setlist_id: id(99) })
+      if (target === 'profile') transport.tables.profiles = []
+      else transport.tables.script_lines!.push({ ...lines()[0],
+        ...(target === 'parent' ? { script_id: id(99) } : { owner_id: id(2) }) })
+      if (target === 'owner') {
+        const normal = transport.rows.getMockImplementation()!
+        transport.rows.mockImplementation(async (...args) =>
+          args[0] === 'script_lines' ? transport.tables.script_lines! : normal(...args))
+      }
       await expect(new UserRepository(transport, owner).load(signal())).rejects.toThrow()
     }
   })

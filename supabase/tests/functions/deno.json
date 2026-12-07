@@ -1,0 +1,7 @@
+{
+  "extends": "../../functions/deno.json",
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0",
+    "@oculyr/shared-types": "../../../packages/shared-types/dist/index.js"
+  }
+}

@@ -1,11 +1,11 @@
 import { parseIndex, parseRecord } from '@oculyr/shared-types'
-import type { Folder, Profile, Script, Setlist, UserPreferences } from '@oculyr/shared-types'
-import { cueRows, displayRow, owned, readFolder, readPreferences, readProfile, readScript, readSetlist, scriptPatch, uuid } from './mapping.js'
+import type { Folder, Profile, Script, UserPreferences } from '@oculyr/shared-types'
+import { cueRows, displayRow, owned, readFolder, readPreferences, readProfile, readScript, scriptPatch, uuid } from './mapping.js'
 import { RepositoryError } from './transport.js'
 import type { UserTransport } from './transport.js'
 
 export interface AccountWorkspace {
-  readonly scripts: readonly Script[]; readonly folders: readonly Folder[]; readonly setlists: readonly Setlist[]
+  readonly scripts: readonly Script[]; readonly folders: readonly Folder[]
   readonly profile: Profile; readonly preferences: UserPreferences
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -27,17 +27,17 @@ export class UserRepository {
   #owned(table: string, signal: AbortSignal) { return this.#all(table, { owner_id: this.owner }, signal) }
   async load(signal: AbortSignal): Promise<AccountWorkspace> {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const [scripts, folders, lists, profiles, preferences] = await Promise.all([
-        this.#owned('scripts', signal), this.#owned('folders', signal), this.#owned('setlists', signal),
+      const [scripts, folders, profiles, preferences] = await Promise.all([
+        this.#owned('scripts', signal), this.#owned('folders', signal),
         this.#all('profiles', { id: this.owner }, signal), this.#owned('user_preferences', signal),
       ])
-      const [items, lines] = await Promise.all([this.#owned('setlist_items', signal), this.#owned('script_lines', signal)])
-      const [after, afterLists] = await Promise.all([this.#owned('scripts', signal), this.#owned('setlists', signal)])
+      const lines = await this.#owned('script_lines', signal)
+      const after = await this.#owned('scripts', signal)
       const versions = (rows: unknown[]) => rows.map(row => {
         const record = owned(row, this.owner)
         return [uuid(record.id), parseIndex(record.version, 'version')]
       })
-      if (!same(versions(scripts), versions(after)) || !same(versions(lists), versions(afterLists))) continue
+      if (!same(versions(scripts), versions(after))) continue
       if (profiles.length !== 1 || preferences.length !== 1) throw new RepositoryError('backend', 'Account profile/preferences are unavailable. Check that database migrations have been applied.')
       const parsedScripts = scripts.map(row => {
         const id = uuid(parseRecord(row, 'script').id)
@@ -46,13 +46,7 @@ export class UserRepository {
       // Validate every fetched row, including any dangling/malicious response rows.
       const ids = new Set(parsedScripts.map(script => script.id))
       for (const line of lines) if (!ids.has(uuid(owned(line, this.owner).script_id))) throw new Error('Unknown cue parent')
-      const parsedLists = lists.map(row => {
-        const id = uuid(parseRecord(row, 'list').id)
-        return readSetlist(row, items.filter(item => parseRecord(item, 'item').setlist_id === id), this.owner)
-      })
-      const listIds = new Set(parsedLists.map(list => list.id))
-      for (const item of items) if (!listIds.has(uuid(owned(item, this.owner).setlist_id))) throw new Error('Unknown list parent')
-      return { scripts: parsedScripts, folders: folders.map(row => readFolder(row, this.owner)), setlists: parsedLists,
+      return { scripts: parsedScripts, folders: folders.map(row => readFolder(row, this.owner)),
         profile: readProfile(profiles[0], this.owner), preferences: readPreferences(preferences[0], this.owner) }
     }
     throw conflict()

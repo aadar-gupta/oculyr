@@ -1,3 +1,6 @@
 export * from './mapping.js'
 export * from './transport.js'
 export * from './repository.js'
+export * from './connect.js'
+export { ConnectError } from './connect-http.js'
+export type { ConnectErrorKind, ConnectOptions } from './connect-http.js'

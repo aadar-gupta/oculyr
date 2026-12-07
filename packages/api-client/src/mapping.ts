@@ -1,5 +1,5 @@
 import { parseDisplayPreferences, parseIndex, parseRecord, parseScript, parseString } from '@oculyr/shared-types'
-import type { Cue, DisplayPreferences, Folder, Profile, Script, Setlist, UserPreferences } from '@oculyr/shared-types'
+import type { Cue, DisplayPreferences, Folder, Profile, Script, UserPreferences } from '@oculyr/shared-types'
 
 export function uuid(value: unknown): string {
   const result = parseString(value, 'id')
@@ -77,17 +77,6 @@ export function readScript(value: unknown, lines: readonly unknown[], owner: str
 export function readFolder(value: unknown, owner: string): Folder {
   const row = owned(value, owner)
   return Object.freeze({ id: uuid(row.id), ownerId: owner, name: parseString(row.name, 'folder.name'),
-    createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at) })
-}
-export function readSetlist(value: unknown, items: readonly unknown[], owner: string): Setlist {
-  const row = owned(value, owner); const id = uuid(row.id)
-  const rows = items.map(value => {
-    const item = owned(value, owner)
-    if (uuid(item.setlist_id) !== id) throw new Error('Unexpected setlist parent')
-    return Object.freeze({ id: uuid(item.id), scriptId: uuid(item.script_id), position: parseIndex(item.position, 'item.position') })
-  }).sort((a, b) => a.position - b.position)
-  if (rows.some((item, index) => item.position !== index) || new Set(rows.map(item => item.id)).size !== rows.length) throw new Error('Invalid setlist ordering')
-  return Object.freeze({ id, ownerId: owner, name: parseString(row.name, 'setlist.name'), items: Object.freeze(rows),
     createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at) })
 }
 export function readProfile(value: unknown, owner: string): Profile {

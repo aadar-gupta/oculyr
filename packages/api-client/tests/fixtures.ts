@@ -19,7 +19,7 @@ export const lines = (script = document()) => cueRows(script.cues).map(cue => ({
 
 export class MemoryTransport implements UserTransport {
   tables: Record<string, Record<string, unknown>[]> = {
-    scripts: [row()], script_lines: lines(), folders: [], setlists: [], setlist_items: [],
+    scripts: [row()], script_lines: lines(), folders: [],
     profiles: [{ id: owner, display_name: 'Writer' }],
     user_preferences: [{ owner_id: owner, theme: 'dark', ...displayRow(createDefaultDisplay()) }],
   }

@@ -27,6 +27,10 @@ jobs:
           cache: npm
       - name: Install exact dependencies from package-lock.json
         run: npm ci
+      - name: Set up the pinned Deno runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.0
       - name: Build shared declarations and typecheck package and test sources
         run: npm run typecheck
 
@@ -44,6 +48,10 @@ jobs:
           cache: npm
       - name: Install exact dependencies from package-lock.json
         run: npm ci
+      - name: Set up the pinned Deno runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.0
       - name: Lint shared packages, regression tests and both React applications
         run: npm run lint
 
@@ -228,10 +236,42 @@ jobs:
         if: always()
         run: npm run db:stop
 
+  connect:
+    name: Connect - Edge Runtime, Pairing and Device Authorization
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Set up the pinned Deno runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.0
+      - name: Install exact npm dependencies
+        run: npm ci
+      - name: Test real local pairing, authorization, expiry, limits and revocation
+        run: npm run test:connect
+      - name: Upload only the credential-checked Connect report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-test-reports
+          path: test-results/connect.xml
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Stop isolated local services
+        if: always()
+        run: npm run db:stop
+
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, connect]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -245,6 +285,7 @@ jobs:
           STUDIO_BROWSER_RESULT: ${{ needs.studio_browser.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
           STUDIO_AUTH_RESULT: ${{ needs.studio_auth.result }}
+          CONNECT_RESULT: ${{ needs.connect.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
           test "$LINT_RESULT" = "success"
@@ -254,3 +295,4 @@ jobs:
           test "$STUDIO_BROWSER_RESULT" = "success"
           test "$DATABASE_RESULT" = "success"
           test "$STUDIO_AUTH_RESULT" = "success"
+          test "$CONNECT_RESULT" = "success"
