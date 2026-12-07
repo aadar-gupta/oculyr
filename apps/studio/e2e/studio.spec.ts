@@ -99,27 +99,19 @@ test('tap timing needs four taps and keeps fractional beats while applying whole
   await expect(page.getByRole('button', { name: 'Apply measured value' })).toBeDisabled()
 })
 
-test('automatic preview pauses on page exit and closing it stops rehearsal updates', async ({ page }) => {
-  await page.clock.install()
-  await create(page, 'Automatic rehearsal')
-  await replace(page, 'First\nSecond\nThird')
-  await page.getByRole('tab', { name: 'Time', exact: true }).click()
-  await page.getByLabel('Seconds per cue').fill('1')
-  await page.getByLabel('Seconds per cue').press('Tab')
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await page.clock.runFor(1100)
-  await expect(page.locator('.preview-current')).toHaveText('Second')
-  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
-  await expect(page.getByRole('button', { name: 'Resume preview' })).toBeVisible()
-  await page.clock.runFor(5000)
-  await expect(page.locator('.preview-current')).toHaveText('Second')
-  await page.getByRole('button', { name: 'Resume preview' }).click()
-  await page.getByRole('button', { name: 'Close dialog' }).click()
-  await page.clock.runFor(5000)
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await expect(page.locator('.preview-status')).toHaveText('idle')
-  await expect(page.locator('.preview-current')).toHaveText('First')
+test('local editor has no duplicate, playback preview or Live display controls', async ({ page }) => {
+  await create(page, 'Text-only editing')
+  for (const name of ['Preview', 'Duplicate', 'Generate QR code']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  }
+  for (const name of ['Cue layout', 'Preview text size', 'Preview alignment']) {
+    await expect(page.getByLabel(name, { exact: true })).toHaveCount(0)
+  }
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Generate.*QR/ })).toHaveCount(0)
+  await expect(page.getByLabel('Text for this session')).toHaveCount(0)
+  await library(page)
+  await expect(page.getByRole('button', { name: /^Duplicate/ })).toHaveCount(0)
 })
 
 test('type-specific tabs and cue overrides preserve hidden settings through reload', async ({ page }) => {
@@ -179,12 +171,7 @@ test('legacy speech BPM defaults become manual without overwriting stored data o
   await expect(page.getByRole('tab', { name: 'Manual', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tab', { name: 'BPM', exact: true })).toHaveCount(0)
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw)
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await page.clock.runFor(10_000)
-  await expect(page.locator('.preview-current')).toHaveText('First')
-  await expect(page.getByRole('button', { name: 'Next cue', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0)
   await page.getByLabel('Text description').fill('Save normalized mode')
   await saved(page)
   const persisted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key)
@@ -193,24 +180,19 @@ test('legacy speech BPM defaults become manual without overwriting stored data o
   expect(persisted.scripts[0].presets.time.durationMs).toBe(1234.5)
 })
 
-test('an external type change stops the old preview and requires an explicit restart', async ({ page, context }) => {
-  await page.clock.install()
+test('external type changes update the editor without exposing playback controls', async ({ page, context }) => {
   await create(page, 'External type update', 'song')
   await replace(page, 'First\nLast')
   await saved(page)
   const other = await context.newPage()
   await other.goto(page.url())
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Pause preview', exact: true })).toBeVisible()
+  await saved(other)
   await other.getByLabel('Text type', { exact: true }).selectOption('speech')
   await saved(other)
-  await expect(page.getByRole('button', { name: 'Start preview', exact: true })).toBeVisible()
-  await expect(page.locator('.preview-status')).toHaveText('idle')
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await page.clock.runFor(10_000)
-  await expect(page.getByRole('button', { name: 'Next cue', exact: true })).toBeVisible()
-  await expect(page.locator('.preview-current')).toHaveText('First')
+  await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('speech')
+  await expect(page.getByRole('tab')).toHaveText(['Manual', 'Time'])
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('First\nLast')
+  await expect(page.getByRole('button', { name: /preview|Next cue/i })).toHaveCount(0)
 })
 
 test('song and speech icons, filters and speech configuration remain accessible', async ({ page }, info) => {
@@ -241,7 +223,7 @@ test('long multiline text autosplits and preserves content through reload', asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('classifies, autosaves, reloads, filters, duplicates and deletes texts', async ({ page }) => {
+test('classifies, autosaves, reloads, filters and deletes texts without duplication', async ({ page }) => {
   await create(page, 'Evening Song')
   await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('speech')
   await page.getByLabel('Text type', { exact: true }).selectOption('song')
@@ -250,21 +232,21 @@ test('classifies, autosaves, reloads, filters, duplicates and deletes texts', as
   await page.reload()
   await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('song')
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Verse one\n\nFinal verse\n')
-  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
-  await expect(page.getByLabel('Text title')).toHaveValue('Evening Song (copy)')
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Text title')).toHaveValue('Evening Song')
   await expect(page.getByLabel('Text type', { exact: true })).toHaveValue('song')
   await library(page)
   await page.getByLabel('Filter by text type').selectOption('speech')
   await expect(page.getByRole('heading', { name: 'Evening Song', exact: true })).toHaveCount(0)
   await page.getByLabel('Filter by text type').selectOption('song')
   await page.getByLabel('Search texts').fill('Final verse')
-  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect(page.locator('.text-card')).toHaveCount(1)
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('button', { name: 'Delete Evening Song', exact: true }).click()
-  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect(page.locator('.text-card')).toHaveCount(1)
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Delete Evening Song', exact: true }).click()
-  await expect(page.locator('.text-card')).toHaveCount(1)
+  await expect(page.locator('.text-card')).toHaveCount(0)
 })
 
 test('normal Enter, selection paste and Backspace split and merge lines automatically', async ({ page }) => {
@@ -296,7 +278,7 @@ test('normal Enter, selection paste and Backspace split and merge lines automati
   await expect(text).toHaveValue('First\n\nMiddle\nLast\n')
 })
 
-test('plain text edits preserve existing per-line timing and preview uses split cues', async ({ page }) => {
+test('plain text edits preserve per-line timing and split cues without playback', async ({ page }) => {
   await create(page, 'Line timing')
   await replace(page, 'First\nLast')
   await page.getByText('Line timing (optional)', { exact: true }).click()
@@ -308,13 +290,9 @@ test('plain text edits preserve existing per-line timing and preview uses split 
   await saved(page)
   const last = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues[2], key)
   expect(last).toEqual({ ...original, position: 2 })
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('First')
-  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('Inserted')
-  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('Last')
+  await page.reload()
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('First\nInserted\nLast')
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0)
 })
 
 test('folders and favourites support rename and safe removal', async ({ page }) => {
@@ -338,7 +316,7 @@ test('folders and favourites support rename and safe removal', async ({ page }) 
   await expect(page.locator('.text-card')).toHaveCount(3)
 })
 
-test('mode presets remain independent, numeric validation and manual preview work', async ({ page }) => {
+test('mode presets remain independent and numeric validation never performs a text', async ({ page }) => {
   await create(page, 'Rehearsal', 'song')
   await replace(page, 'First\nLast')
   await page.getByRole('spinbutton', { name: 'BPM', exact: true }).fill('91.5')
@@ -362,18 +340,11 @@ test('mode presets remain independent, numeric validation and manual preview wor
   await page.getByRole('tab', { name: 'Time', exact: true }).click()
   await expect(page.getByLabel('Seconds per cue')).toHaveValue('1.2345')
   await page.getByRole('tab', { name: 'Manual', exact: true }).click()
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('First')
-  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('Last')
-  await page.getByRole('button', { name: 'Next cue', exact: true }).click()
-  await expect(page.locator('.preview-status')).toHaveText('Finished')
-  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0)
   await library(page)
   await expect(page.getByRole('heading', { name: 'Rehearsal', exact: true })).toBeVisible()
   await saved(page)
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].lastPerformedAt, key)).toBeTruthy()
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].lastPerformedAt, key)).toBeNull()
 })
 
 test('quota failure retains edits, backup exports and retry really saves', async ({ page }) => {
@@ -469,8 +440,7 @@ test('themes, responsive layout and primary screens pass accessibility checks', 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('editor-light.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await expect(page.getByRole('button', { name: /Preview|Duplicate/ })).toHaveCount(0)
 })
 
 test('keyboard skip link, timing tabs and empty documents stay usable', async ({ page }) => {
@@ -488,9 +458,7 @@ test('keyboard skip link, timing tabs and empty documents stay usable', async ({
   await replace(page, '')
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toBeFocused()
   await expect(page.locator('.type-label')).toContainText('0 cues')
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Start preview', exact: true })).toBeDisabled()
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeFocused()
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toBeFocused()
 })

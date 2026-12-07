@@ -87,14 +87,12 @@
 .surface { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-soft); padding: 24px; }
 .surface > h2 { margin-bottom: 14px; }
 .surface > .muted { font-size: 13px; line-height: 1.8; }
-.handoff-settings { grid-column: 1 / -1; }
-.handoff-settings > p { margin-top: 12px; }
-.handoff-heading { margin-top: 24px !important; }
+.text-qr-action { display: grid; gap: 6px; max-width: 240px; }
+.text-qr-action > p { font-size: 12px; }
+.text-qr-content { display: grid; gap: 14px; }
 .handoff-receipts { display: grid; gap: 16px; padding: 0; list-style: none; margin: 18px 0; }
 .handoff-receipts > li { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
-.handoff-summary { display: grid; gap: 12px; margin-top: 16px; overflow-wrap: anywhere; }
 .session-qr { display: block; width: min(100%, 320px); height: auto; image-rendering: pixelated; margin: 18px auto; background: white; }
-.session-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; font: inherit; }
 .library-toolbar { display: flex; gap: 14px; align-items: end; margin-bottom: 20px; flex-wrap: wrap; }
 .search-field { display: flex; align-items: center; gap: 12px; min-width: 180px; flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0 13px; color: var(--muted); }
 .studio-app .search-field input { border: 0; background: transparent; padding: 12px 0; width: 100%; }
@@ -148,18 +146,6 @@
 .tap-value { font-size: 24px; font-weight: 600; margin: 12px 0 3px; }
 .tap-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 13px; }
 .tap-actions button { font-size: 11px; padding: 7px 10px; min-height: 34px; }
-.preview-stage { background: var(--brand-obsidian); color: var(--brand-light); border: 1px solid var(--border); border-radius: 14px; padding: 28px; min-height: 320px; margin-top: 22px; display: grid; align-content: center; gap: 22px; overflow-wrap: anywhere; }
-.preview-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; font-size: 11px; color: var(--brand-slate); }
-.preview-brand img { width: 120px; height: auto; }
-.preview-status, .preview-counter { color: var(--brand-slate); font-size: 12px; text-transform: capitalize; }
-.preview-current { font-size: 38px; line-height: 1.35; font-weight: 650; }
-.preview-size-small .preview-current { font-size: 24px; }
-.preview-size-medium .preview-current { font-size: 31px; }
-.preview-previous { color: var(--brand-slate); font-size: 17px; }
-.preview-upcoming { color: var(--brand-light); font-size: 20px; }
-.preview-current.mint-cue { color: var(--brand-mint); }
-.preview-stage progress { width: 100%; accent-color: var(--brand-mint); height: 7px; }
-.preview-controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
 @media (max-width: 1180px) {
   .editor-layout { grid-template-columns: minmax(0, 1fr); }
   .editor-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -191,8 +177,6 @@
   .cue-editor { padding: 17px; }
   .workspace-notice { margin-inline: 18px; }
   .studio-dialog { padding: 20px; }
-  .preview-current { font-size: 28px; }
-  .preview-stage { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-app *, .studio-app *::before, .studio-app *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

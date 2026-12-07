@@ -161,7 +161,7 @@ test('logout warns about unsaved data and external logout removes private UI imm
   expect(await page.evaluate(() => localStorage.getItem('oculyr.studio.workspace.v1'))).toBeNull()
 })
 
-test('complete long scripts are paginated and preview is never based on a truncated download', async ({ page }) => {
+test('complete long scripts are paginated without a playback preview', async ({ page }) => {
   await signup(page)
   const text = Array.from({ length: 1201 }, (_, index) => `Line ${index + 1}`).join('\n')
   await create(page,'Long cloud script',text)
@@ -176,9 +176,8 @@ test('complete long scripts are paginated and preview is never based on a trunca
   await page.getByLabel('Starting cue', { exact: true }).fill('1201')
   await page.getByLabel('Starting cue', { exact: true }).press('Tab')
   await saved(page)
-  await page.getByRole('button', { name: 'Preview', exact: true }).click()
-  await page.getByRole('button', { name: 'Start preview', exact: true }).click()
-  await expect(page.locator('.preview-current')).toHaveText('Line 1201')
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue(text)
 })
 
 test('an expired stored session with an invalid refresh token cannot restore private content', async ({ page }) => {
@@ -212,15 +211,15 @@ test('cloud folders and destructive script actions round trip through authorized
   await page.reload(); await saved(page)
   await page.getByRole('link', { name: /^Folder speech/ }).click()
   await expect(page.getByLabel('Text folder')).toHaveValue('')
-  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toHaveCount(0)
   await saved(page)
   await library(page)
-  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect(page.locator('.text-card')).toHaveCount(1)
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Delete Folder speech', exact: true }).click()
   await saved(page)
   await page.reload(); await saved(page)
-  await expect(page.locator('.text-card')).toHaveCount(1)
+  await expect(page.locator('.text-card')).toHaveCount(0)
 })
 
 test('authentication is keyboard usable and auth forms pass mobile/desktop accessibility', async ({ page }) => {

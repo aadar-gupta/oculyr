@@ -63,7 +63,7 @@ describe('Studio snapshot QR offers', () => {
     m.client.issue.mockRejectedValueOnce(new OfferIssueError(new ConnectError('network'), m.info.id))
     expect(await m.store.issue()).toBe(false); expect(await m.store.issue()).toBe(false)
     expect(m.client.issue).toHaveBeenCalledOnce()
-    expect(m.store.getSnapshot().receipts[0]).toMatchObject({ id: m.info.id, state: 'unknown', expiresAt: null })
+    expect(m.store.getSnapshot().receipts[0]).toMatchObject({ id: m.info.id, scriptId: m.script.id, state: 'unknown', expiresAt: null })
     expect(m.store.qrPayload(m.info.id)).toBeNull()
     expect(await m.store.manage(m.info.id, 'status')).toBe(true)
     expect(m.store.getSnapshot().receipts[0]?.state).toBe('ready')
@@ -120,6 +120,15 @@ describe('Studio snapshot QR offers', () => {
       expect(m.store.getSnapshot().error).toBeTruthy()
     }
     expect(m.unauthorized).toHaveBeenCalledOnce(); m.store.dispose()
+  })
+  it('refuses metadata that would rebind a receipt to another text or saved version', async () => {
+    const m = fixture(); m.store.review(m.script.id); await m.store.issue()
+    for (const patch of [{ scriptId: id(99) }, { version: m.script.version + 1 }, { expiresAt: new Date(Date.now() + 1000).toISOString() }]) {
+      m.client.status.mockResolvedValueOnce({ ...m.info, ...patch })
+      expect(await m.store.manage(m.info.id, 'status')).toBe(false)
+      expect(m.store.getSnapshot().receipts[0]).toMatchObject({ scriptId: m.script.id, version: m.script.version, state: 'ready' })
+    }
+    m.store.dispose()
   })
   it('independently decodes local QR matrices without an image file or authorizing fixture', () => {
     const payload = 'oculyr-text:1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:NON_AUTHORIZING_VISUAL_FIXTURE'

@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, Folder, Search, Star, Trash2 } from 'lucide-react'
+import { Folder, Search, Star, Trash2 } from 'lucide-react'
 import { useStudio } from './context'
-import { deleteFolder, deleteText, duplicateText, newId, nowIso, TEXT_TYPE_LABELS } from './model'
+import { deleteFolder, deleteText, newId, nowIso, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
 import { AccountSettings } from './AccountSettings'
-import { HandoffSettings } from './HandoffSettings'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store } = useStudio()
@@ -68,7 +67,6 @@ export function LibraryPage() {
       <div className="section-heading"><span className="muted">{scripts.length} {scripts.length === 1 ? 'text' : 'texts'}</span></div>
       {scripts.length ? <div className="text-grid">{scripts.map(script => <div key={script.id}>
         <TextCard script={script} /><div className="card-management">
-          <button className="text-action" aria-label={`Duplicate ${script.title}`} onClick={() => store.mutate(state => duplicateText(state, script.id))}><Copy size={14} />Duplicate</button>
           <button className="text-action danger" aria-label={`Delete ${script.title}`} onClick={() => {
             if (window.confirm(`Delete "${script.title}" and its cues?`)) store.mutate(state => deleteText(state, script.id))
           }}><Trash2 size={14} />Delete</button>
@@ -93,7 +91,6 @@ export function SettingsPage() {
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button>
             <button className="secondary" onClick={() => void store.flush()}>Save now</button></div></section>
         {store.kind === 'cloud' && <AccountSettings />}
-        <HandoffSettings />
       </div>
     </>
   )

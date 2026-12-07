@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Copy, Play, Star } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
 import { MAX_DURATION_MS } from '@oculyr/shared-types'
 import { EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
-import { cuesFromText, duplicateText, editText, newId, TEXT_TYPE_LABELS } from './model'
+import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
-import { Preview } from './Preview'
+import { TextQr } from './TextQr'
 
 export function Editor() {
   const { id } = useParams()
@@ -20,8 +20,6 @@ export function Editor() {
 
 function EditorScreen({ script }: { script: StudioScript }) {
   const { workspace, store } = useStudio()
-  const navigate = useNavigate()
-  const [preview, setPreview] = useState(false)
   const [titleIssue, setTitleIssue] = useState('')
   function cueChange(cueId: string, patch: Partial<Cue>) {
     return store.mutate(state => editText(state, script.id, current => ({
@@ -49,12 +47,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>
-          <button className="secondary" onClick={() => {
-            const id = newId()
-            if (store.mutate(state => duplicateText(state, script.id, id))) navigate(`/scripts/${id}`)
-          }}><Copy size={16} />Duplicate</button>
-          <button className="primary" onClick={() => setPreview(true)}><Play size={17} />Preview</button>
-          {store.kind === 'cloud' && <Link className="secondary button-link" to="/settings" state={{ sendScriptId: script.id }}>Generate session QR</Link>}
+          <TextQr scriptId={script.id} />
         </div>
       </div>
       <div className="editor-layout">
@@ -104,7 +97,6 @@ function EditorScreen({ script }: { script: StudioScript }) {
           <TimingSettings script={script} />
         </aside>
       </div>
-      {preview && <Preview script={script} onClose={() => setPreview(false)} />}
     </>
   )
 }

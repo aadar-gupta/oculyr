@@ -9,6 +9,7 @@ interface SavedSource {
 type Port = Pick<OfferAccountClient, 'issue' | 'status' | 'cancel' | 'close'>
 export interface OfferReceipt {
   readonly id: string
+  readonly scriptId: string
   readonly title: string
   readonly version: number
   readonly expiresAt: string | null
@@ -118,7 +119,7 @@ export class OfferStore {
         this.#receipt({ ...offer.info, title: script.title })
       } catch (error) {
         if (active() && error instanceof OfferIssueError && ['network', 'cancelled', 'protocol'].includes(error.kind)) {
-          this.#receipt({ id: error.offerId, title: script.title, version: script.version, expiresAt: null, state: 'unknown' })
+          this.#receipt({ id: error.offerId, scriptId: script.id, title: script.title, version: script.version, expiresAt: null, state: 'unknown' })
         }
         throw error
       }
@@ -145,6 +146,8 @@ export class OfferStore {
     return this.#run(action, async (client, signal, active) => {
       const info = await client[action](id, signal)
       if (!active()) return
+      if (info.scriptId !== receipt.scriptId || info.version !== receipt.version
+        || (receipt.expiresAt !== null && info.expiresAt !== receipt.expiresAt)) throw new ConnectError('protocol')
       if (info.state !== 'ready') { this.#offers.get(id)?.dispose(); this.#offers.delete(id) }
       this.#receipt({ ...info, title: receipt.title })
     })

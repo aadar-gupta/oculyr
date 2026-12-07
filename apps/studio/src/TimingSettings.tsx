@@ -64,20 +64,6 @@ export function TimingSettings({ script }: { script: Script }) {
         {mode !== 'manual' && <TapTool key={mode} mode={mode} apply={value => update(mode,
           mode === 'bpm' ? { bpm: Math.round(value) } : { durationMs: value })} />}
       </section>
-      <section className="surface"><h2>Preview display</h2>
-        <label className="field">Cue layout<select aria-label="Cue layout" value={script.display.layout} onChange={event => {
-          const layout = event.target.value as Script['display']['layout']
-          store.mutate(state => editText(state, script.id, current => ({ display: { ...current.display, layout } })))
-        }}><option value="current">Current cue</option><option value="current-next">Current + next</option><option value="previous-current-next">Previous + current + next</option></select></label>
-        <label className="field">Text size<select aria-label="Preview text size" value={script.display.textSize} onChange={event => {
-          const textSize = event.target.value as Script['display']['textSize']
-          store.mutate(state => editText(state, script.id, current => ({ display: { ...current.display, textSize } })))
-        }}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-        <label className="field">Alignment<select aria-label="Preview alignment" value={script.display.alignment} onChange={event => {
-          const alignment = event.target.value as Script['display']['alignment']
-          store.mutate(state => editText(state, script.id, current => ({ display: { ...current.display, alignment } })))
-        }}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
-      </section>
     </>
   )
 }

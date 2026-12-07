@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createText, cuesFromText, deleteFolder, deleteText, duplicateText, editText, emptyWorkspace,
+  createText, cuesFromText, deleteFolder, deleteText, editText, emptyWorkspace,
   linesFromText, LOCAL_OWNER, modeForText, modesForText, moveCue, parseWorkspace, pasteIntoCue, reorder, sampleWorkspace,
 } from '../src/model.js'
 
 describe('Studio workspace model', () => {
-  it('persists types and preserves cues and independent timing when changing or duplicating a text', () => {
+  it('persists types and preserves cues and independent timing when changing a text', () => {
     const initial = createText('Draft', 'draft')
     expect(initial.textType).toBe('speech')
     const state = { ...emptyWorkspace(), scripts: [initial] }
@@ -14,7 +14,6 @@ describe('Studio workspace model', () => {
     expect(restored.scripts[0]!.textType).toBe('song')
     expect(restored.scripts[0]!.cues).toEqual(initial.cues)
     expect(restored.scripts[0]!.presets).toEqual(initial.presets)
-    expect(duplicateText(restored, 'draft', 'copy').scripts[1]!.textType).toBe('song')
     expect(editText(restored, 'draft', () => ({ textType: 'speech' })).scripts[0]!.textType).toBe('speech')
   })
   it('defaults legacy documents to speech but rejects invalid supplied types', () => {
@@ -109,15 +108,12 @@ describe('Studio workspace model', () => {
     expect(next.scripts[0]!.presets.time.durationMs).toBe(1234.5)
     expect(next.scripts[0]!.version).toBe(1)
   })
-  it('duplicates texts with new cue identities and deletes only the selected text', () => {
+  it('deletes only the selected text without modifying other texts or folders', () => {
     const base = sampleWorkspace()
     const first = base.scripts[0]!
-    const copy = duplicateText(base, first.id, 'copy')
-    expect(copy.scripts.at(-1)!.title).toBe('First Light (copy)')
-    expect(copy.scripts.at(-1)!.cues[0]!.id).not.toBe(first.cues[0]!.id)
-    const deleted = parseWorkspace(deleteText(copy, first.id))
-    expect(deleted.scripts).toEqual(copy.scripts.filter(script => script.id !== first.id))
-    expect(deleted.folders).toEqual(copy.folders)
+    const deleted = parseWorkspace(deleteText(base, first.id))
+    expect(deleted.scripts).toEqual(base.scripts.filter(script => script.id !== first.id))
+    expect(deleted.folders).toEqual(base.folders)
   })
   it('discards retired legacy collections without changing writing or document metadata', () => {
     const base = sampleWorkspace()
@@ -172,7 +168,7 @@ describe('Studio workspace model', () => {
       expect(result.updatedAt).toBe(original.updatedAt)
     }
   })
-  it('preserves all cue overrides and independent presets across type changes, duplicate and reload', () => {
+  it('preserves all cue overrides and independent presets across type changes and reload', () => {
     const state = sampleWorkspace()
     const source = state.scripts[0]!
     const configured = editText(state, source.id, script => ({
@@ -186,11 +182,11 @@ describe('Studio workspace model', () => {
     const timed = editText(speech, source.id, () => ({ defaultMode: 'time' }))
     const song = editText(timed, source.id, () => ({ textType: 'song' }))
     expect(song.scripts[0]!.defaultMode).toBe('bpm')
-    const restored = parseWorkspace(JSON.parse(JSON.stringify(duplicateText(song, source.id, 'copy'))))
+    const restored = parseWorkspace(JSON.parse(JSON.stringify(song)))
     expect(restored.scripts[0]!.presets).toEqual(original.presets)
     expect(restored.scripts[0]!.cues).toEqual(original.cues)
-    expect(restored.scripts.at(-1)!.textType).toBe('song')
-    expect(restored.scripts.at(-1)!.defaultMode).toBe('bpm')
-    expect(restored.scripts.at(-1)!.presets).toEqual(original.presets)
+    expect(restored.scripts[0]!.textType).toBe('song')
+    expect(restored.scripts[0]!.defaultMode).toBe('bpm')
+    expect(restored.scripts[0]!.presets).toEqual(original.presets)
   })
 })

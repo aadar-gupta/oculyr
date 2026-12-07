@@ -493,7 +493,36 @@ Playwright defaults to four workers locally and two when `CI` is set. Override e
 
 Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes, real Studio Auth/cloud/session-send flows, database transactions, one-text handoffs and legacy backend HTTP authorization have automated coverage. Live receive/End session remains its own checkpoint; Studio/backend success is not evidence it exists. Simulator/physical-device procedures remain explicit manual release gates.
 
-This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
+The quality jobs configure continuous integration. The Studio CD checkpoint below adds production publishing only after their fail-closed aggregate passes. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
+
+### Studio Cloudflare Pages continuous deployment
+
+Repository wiring is implemented; external CI credentials/settings and the first remote execution are not configured or verified by this checkpoint. Only Studio is integrated. Live deployment is a separate checkpoint.
+
+Release flow: push/merge to `main` → all existing quality checks → configured Studio production build → isolated Pages upload. PRs, other branches and manual workflow dispatch run checks without publishing. Failed, skipped or cancelled quality dependencies prevent release. `master` is not a release branch in this repository.
+
+The production build uses Node 24, the root lockfile and `npm run build:studio`, producing `apps/studio/dist`. It does not reuse the local/unconfigured review build. `scripts/studio-release-config.mjs` reuses Studio's runtime configuration validator and additionally requires a hosted HTTPS `<20-character-project-ref>.supabase.co` URL without a non-default port and a non-placeholder public publishable/legacy anon key. Missing settings, local endpoints and privileged keys fail with fixed diagnostics that do not reflect the input. Custom Supabase domains require an explicitly reviewed validator change; no remote authentication probe or hosted-backend readiness is implied by configuration validation.
+
+Configure these repository Actions settings under GitHub Settings → Secrets and variables → Actions:
+
+- Secret `CLOUDFLARE_API_TOKEN`: a dedicated Cloudflare token with Account → Cloudflare Pages → Edit, scoped to the account containing `oculyr-studio`. Do not reuse/export an interactive Wrangler OAuth credential or paste a token into source, logs or chat.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: the 32-character account ID containing the existing Pages project.
+- Variable `STUDIO_SUPABASE_URL`: the intended hosted project's public HTTPS URL.
+- Variable `STUDIO_SUPABASE_PUBLISHABLE_KEY`: that same project's public publishable key, or its legacy anon key. These two Studio settings are deliberately browser-public; never supply a service-role/secret key or database password.
+
+The existing project name `oculyr-studio` and production branch `main` are explicit workflow constants, not implicitly created projects or arbitrary interpolated command input. Confirm that project's production branch remains `main`. Read-only discovery found no Git integration, so there is no duplicate Cloudflare Git build to disable. If Git integration is later added, disable its automatic production/preview deployments before relying on this quality-gated upload; an independent Git deployment does not wait for GitHub CI.
+
+Only the public Supabase variables reach the build step. A SHA-named, one-day artifact from that same workflow run carries the configured bundle into a separate upload job. The upload runner has no repository checkout/package scripts and uses its own `studio-pages` directory, Node 24, commit-pinned actions and Wrangler 4.171.0. Cloudflare credentials are limited to upload-job preflight/publishing. The GitHub token stays `contents: read`; no deployment/comment write permissions are required.
+
+Production push runs are not automatically interrupted; PR and manual event concurrency is isolated from production. Uploads serialize under one Studio production group and recheck `heads/main` immediately before publishing. A stale revision is explicitly skipped, and an API/settings error fails closed. A push arriving during an already-started upload may leave that revision live until the newer revision passes checks; deployment is not transactional with GitHub branch updates. Superseded pending runs need not deploy.
+
+Publishing records the checked commit SHA and explicitly uses `--branch=main`. To roll back through this pipeline, review/revert the bad source change and push a new `main` revision through the same checks. Rerunning an old non-tip workflow will not roll production back. Emergency dashboard rollback is a separate explicitly approved action. One-day release artifacts are not a long-term rollback archive.
+
+Before activation, separately verify production Auth callback/recovery URLs, backend schema/functions and exact-origin CORS, CSP/security headers, SPA deep links and intended DNS. This pipeline neither migrates Supabase nor changes Auth, DNS or headers. In particular, local QR tests are not proof that hosted QR routes are deployed. The independently authored `apps/studio/public/_headers` must be reviewed in its own change; this checkpoint leaves it untouched.
+
+`npm run test:deployment` runs eight Node regression checks, including execution of the actual embedded publish guard against current/stale revisions, missing settings and GitHub API errors. Both CI unit-runtime matrix jobs and local `npm run ci` require them. `npm run lint:deployment` syntax-checks both scripts and is included in root lint. Validate workflow semantics with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color .github/workflows/quality-checks.yml` when Go/toolchain downloads are available.
+
+Sources: [Cloudflare Pages CI/direct upload](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/), [Git integration and disabling automatic deployments](https://developers.cloudflare.com/pages/configuration/git-integration/) and [production branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/).
 
 ## Sync package API and decisions
 
@@ -588,6 +617,16 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Record measured trade-offs and regression-test changes before claiming an improvement. No battery-specific code optimization is implemented by this note.
 
 ## Evidence log
+
+### CD1 — Studio quality-gated Cloudflare Pages deployment wiring
+
+- Executed checkpoint 1 of approved plan `aa68fff3-d14b-485f-9f29-29b9c7787bdc`. Read-only discovery confirmed the existing `oculyr-studio` Pages project without Git integration, with a production `main` deployment from `4433980`. No Live Pages project was listed. The custom domain `studio.oculyr.app` did not resolve from this machine; no DNS change was attempted.
+- Added Studio release build/upload jobs to the existing quality workflow, preserving all prior suites and the fail-closed aggregate. Publishing is push-to-`main` only, with an explicitly configured cloud-mode build, same-run artifact isolation, immutable action refs, pinned Wrangler, minimal permissions, serialized non-interrupting uploads and a current-tip guard.
+- Added eight deployment regressions, including actual execution of the embedded preflight guard with synthetic inputs and tests for missing/invalid/public/privileged configuration without reflected private diagnostics. They are required in both CI unit-runtime matrix jobs and local `npm run ci`. Root lint includes the new scripts. No dependency or root lockfile change was needed.
+- Validation passed: `npm run test:deployment` (8/8, zero skips); `npm run lint:deployment`; `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color .github/workflows/quality-checks.yml`; and `git diff --check`. The command chain `npm run typecheck && npm run lint && npm run test:coverage && npm run build` passed strict package/test/Deno checks, app/package/Edge lint, all 315 units and both app production builds on the concurrent working-tree snapshot. Shared runtime coverage was 97.98% statements, 96.36% branches, 97.19% functions and 99.66% lines; thresholds remain unchanged. Both existing >500 kB chunk warnings remain visible.
+- No whole-`npm run ci`, browser, database or Connect integration rerun is claimed for this CI-only checkpoint. The latest inspected remote run, `47747673646`, failed Live browser checks and therefore its Required Quality Checks aggregate. The new pipeline does not bypass that failure. Concurrent Studio UI/test edits continued during this work and were left untouched; the snapshot validation is not final acceptance of those separate edits.
+- Activation remains blocked on GitHub's Cloudflare secret/public variables, a committed/pushed workflow and a green remote quality run. Existing interactive Cloudflare login was not copied into GitHub. No hosted QR backend, production Auth/CORS/DNS, real auto-deployment, rollback, official simulator or hardware verification is claimed.
+- This run made no app-source/header/backend changes, no staging/commit/push, no hosted configuration/deployment, no new project and no paid resource. Stop for review before Live CD. Suggested commit: `ci(studio): deploy Cloudflare Pages after required quality checks`.
 
 ### Cleanup — Remove obsolete setlists locally and from hosted Supabase
 

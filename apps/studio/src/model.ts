@@ -154,17 +154,6 @@ export function editText(
   return { ...state, scripts: state.scripts.map(script => script.id === id ? next : script) }
 }
 
-export function duplicateText(state: Workspace, id: string, nextId = newId(), now = nowIso()): Workspace {
-  const source = state.scripts.find(script => script.id === id)
-  if (!source) throw new Error('Text not found')
-  const copy = parseStudioScript({
-    ...source, id: nextId, title: `${source.title} (copy)`, favourite: false,
-    createdAt: now, updatedAt: now, lastPerformedAt: null, version: 0,
-    cues: source.cues.map(cue => ({ ...cue, id: newId() })),
-  })
-  return { ...state, scripts: [...state.scripts, copy] }
-}
-
 export function deleteText(state: Workspace, id: string): Workspace {
   return {
     ...state, scripts: state.scripts.filter(script => script.id !== id),

@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { validateStudioReleaseConfig } from './studio-release-config.mjs'
+
+const workflow = readFileSync(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8')
+const build = workflow.split('\n  studio_release_build:\n')[1]?.split('\n  studio_pages_deploy:\n')[0]
+const deploy = workflow.split('\n  studio_pages_deploy:\n')[1]
+const publicEnv = {
+  VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_nonAuthorizingTestFixture',
+}
+const jwt = role => `e30.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.fixture`
+
+test('production configuration accepts public hosted builds, including legacy anon keys', () => {
+  validateStudioReleaseConfig(publicEnv)
+  validateStudioReleaseConfig({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: jwt('anon') })
+})
+
+test('production configuration rejects unconfigured, local, placeholder and privileged builds', () => {
+  for (const env of [
+    {}, { VITE_SUPABASE_URL: publicEnv.VITE_SUPABASE_URL },
+    { ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: '' },
+    ...['http://127.0.0.1:55321', 'https://localhost', 'https://example.com',
+      'http://abcdefghijklmnopqrst.supabase.co', `${publicEnv.VITE_SUPABASE_URL}:8443`,
+      `${publicEnv.VITE_SUPABASE_URL}/path`, `${publicEnv.VITE_SUPABASE_URL}?private=value`,
+      `https://user:password@abcdefghijklmnopqrst.supabase.co`].map(VITE_SUPABASE_URL => ({ ...publicEnv, VITE_SUPABASE_URL })),
+    ...['sb_secret_fixture', 'database-password', jwt('service_role'), jwt('authenticated'),
+      'sb_publishable_YOUR_PUBLIC_KEY', 'sb_publishable_placeholder', 'malformed.jwt.value',
+    ].map(VITE_SUPABASE_PUBLISHABLE_KEY => ({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY })),
+  ]) {
+    assert.throws(() => validateStudioReleaseConfig(env), /^Error: Studio release requires/)
+  }
+})
+
+test('configuration CLI fails closed without reflecting supplied configuration', () => {
+  const marker = 'PRIVATE_INPUT_MUST_NOT_APPEAR'
+  const result = spawnSync(process.execPath, ['scripts/studio-release-config.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, VITE_SUPABASE_URL: marker, VITE_SUPABASE_PUBLISHABLE_KEY: marker },
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 1)
+  assert.doesNotMatch(result.stdout + result.stderr, new RegExp(marker))
+})
+
+test('both release jobs require the quality gate and push-to-main, never PR or manual publishing', () => {
+  assert.ok(build)
+  assert.ok(deploy)
+  assert.match(build, /needs: required_quality_checks/)
+  assert.match(deploy, /needs: \[required_quality_checks, studio_release_build\]/)
+  for (const job of [build, deploy]) {
+    assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/)
+    assert.doesNotMatch(job, /if: always\(\)|continue-on-error:/)
+  }
+  assert.match(workflow, /run: npm run test:deployment/)
+})
+
+test('production build is configured, credential-free and has its own same-run artifact', () => {
+  assert.match(build, /persist-credentials: false/)
+  assert.match(build, /VITE_SUPABASE_URL: \$\{\{ vars\.STUDIO_SUPABASE_URL \}\}/)
+  assert.match(build, /VITE_SUPABASE_PUBLISHABLE_KEY: \$\{\{ vars\.STUDIO_SUPABASE_PUBLISHABLE_KEY \}\}/)
+  assert.match(build, /node scripts\/studio-release-config\.mjs\n\s+npm run build:studio/)
+  assert.doesNotMatch(build, /secrets\.|CLOUDFLARE_API_TOKEN|contents: write/)
+  for (const job of [build, deploy]) {
+    assert.match(job, /name: studio-pages-release-\$\{\{ github\.sha \}\}/)
+  }
+  assert.doesNotMatch(deploy, /run-id:|repository:|pattern:|github-token:/)
+})
+
+test('publishing is isolated, pinned, serialized and rejects outdated revisions', () => {
+  assert.doesNotMatch(deploy, /uses: actions\/checkout|run: npm ci|run: npm run|preCommands:|postCommands:/)
+  assert.match(deploy, /group: cloudflare-pages-studio-production\n\s+cancel-in-progress: false/)
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name != 'push' \|\| github\.ref != 'refs\/heads\/main' \}\}/)
+  assert.match(workflow, /group: quality-\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}/)
+  assert.match(deploy, /data\.object\.sha === context\.sha/)
+  assert.match(deploy, /if: steps\.release\.outputs\.current == 'true'/)
+  assert.match(deploy, /wranglerVersion: '4\.171\.0'/)
+  assert.match(deploy, /workingDirectory: studio-pages/)
+  assert.match(deploy, /path: studio-pages\/assets/)
+  assert.match(deploy, /node-version: 24/)
+  assert.match(deploy, /pages deploy assets --project-name=oculyr-studio --branch=main --commit-hash=\$\{\{ github\.sha \}\}/)
+  for (const job of [build, deploy]) {
+    for (const [, ref] of job.matchAll(/uses: ([^\s]+)/g)) assert.match(ref, /@[a-f0-9]{40}$/)
+  }
+  assert.match(workflow, /permissions:\n  contents: read/)
+  assert.doesNotMatch(deploy, /pull_request_target|deployments: write|contents: write/)
+})
+
+async function runPublishGuard({ current = true, account = 'a'.repeat(32), token = 'non-authorizing-fixture', apiError = false } = {}) {
+  const script = deploy.match(/          script: \|\n([\s\S]*?)      - name: Publish/)[1]
+    .replace(/^            /gm, '')
+  const result = { outputs: {}, failures: [], notices: [], calls: 0 }
+  await runInNewContext(`(async () => { ${script} })()`, {
+    process: { env: { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } },
+    context: { repo: { owner: 'fixture', repo: 'fixture' }, sha: 'checked-sha' },
+    core: {
+      setFailed: message => result.failures.push(message),
+      setOutput: (key, value) => { result.outputs[key] = value },
+      notice: message => result.notices.push(message),
+    },
+    github: { rest: { git: { getRef: async args => {
+      result.calls++
+      assert.equal(args.ref, 'heads/main')
+      if (apiError) throw new Error('fixture API unavailable')
+      return { data: { object: { sha: current ? 'checked-sha' : 'newer-sha' } } }
+    } } } },
+  })
+  return result
+}
+
+test('the embedded publish guard permits only the current main revision', async () => {
+  const current = await runPublishGuard()
+  assert.equal(current.outputs.current, 'true')
+  assert.deepEqual(current.failures, [])
+  const stale = await runPublishGuard({ current: false })
+  assert.equal(stale.outputs.current, 'false')
+  assert.equal(stale.notices.length, 1)
+})
+
+test('the embedded publish guard fails closed on missing settings or GitHub API failure', async () => {
+  for (const config of [{ account: '' }, { account: 'invalid' }, { token: '' }, { token: ' ' }]) {
+    const result = await runPublishGuard(config)
+    assert.equal(result.failures.length, 1)
+    assert.equal(result.calls, 0)
+    assert.equal(result.outputs.current, undefined)
+  }
+  await assert.rejects(runPublishGuard({ apiError: true }), /fixture API unavailable/)
+})
