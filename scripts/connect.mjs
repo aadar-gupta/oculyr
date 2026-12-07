@@ -61,6 +61,9 @@ try {
   const expiredHash=createHash('sha256').update(env.OCULYR_CONNECT_EXPIRED_PROOF).digest('hex')
   await localSql(`insert into private.pairing_requests(id,code_hash,proof_hash,created_at,expires_at)
     values ('${expiredId}',decode(repeat('d1',32),'hex'),decode('${expiredHash}','hex'),
+      clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');
+    insert into private.session_handoffs(id,code_hash,proof_hash,created_at,expires_at)
+    values ('${expiredId}',decode(repeat('d2',32),'hex'),decode('${expiredHash}','hex'),
       clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute');`)
   expirySeeded=true
   runtime = await startLocalConnect(env)
@@ -86,7 +89,8 @@ try {
   try {
     try {
       await runtime?.stop()
-      if(expirySeeded) await localSql(`delete from private.pairing_requests where id='${expiredId}';`)
+      if(expirySeeded) await localSql(`delete from private.pairing_requests where id='${expiredId}';
+        delete from private.session_handoffs where id='${expiredId}';`)
     } finally { await run(process.execPath,['scripts/database.mjs','stop']) }
   } finally {
     await lock.release()

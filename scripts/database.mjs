@@ -112,7 +112,7 @@ try {
     }
     await rm(`${localRoot}/supabase/functions`, { recursive: true, force: true })
     // Explicit source roster: never stage a developer's function .env or link cache.
-    for (const file of ['deno.json','deno.lock','_shared/core.ts','_shared/handler.ts',
+    for (const file of ['deno.json','deno.lock','_shared/core.ts','_shared/handler.ts','_shared/handoff.ts',
       '_shared/runtime.ts','connect/index.ts','connect-account/index.ts']) {
       await mkdir(`${localRoot}/supabase/functions/${file.slice(0,file.lastIndexOf('/') + 1)}`, { recursive: true })
       await cp(`${root}/supabase/functions/${file}`, `${localRoot}/supabase/functions/${file}`)

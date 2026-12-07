@@ -89,3 +89,49 @@ Deno.test('HTTP boundary enforces origins, proof shape, budgets, fields and safe
   check((await failed.text()).includes('Internal diagnostic')===false,'Private diagnostic leaked')
   check((await handler(request('/device',{}, {authorization:'Bearer sb_secret_invalid'},'GET'))).status===401)
 })
+
+Deno.test('handoff HTTP routes expose only bounded proof and verified-account operations', async () => {
+  let blocked = false
+  let rate = 0
+  const calls: { name: string; args: Record<string, unknown> }[] = []
+  const deps = {
+    key: cryptoKey, origins: new Set([origin]),
+    user: () => { if (blocked) throw new HttpError(403, 'verified_account_required'); return Promise.resolve(owner) },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      if (name === 'handoff_budget') return Promise.resolve(rate)
+      if (name === 'handoff_create') return Promise.resolve({ id: owner, expiresAt: '2030-01-01T00:00:00Z', pollAfterMs: 2000 })
+      return Promise.resolve({ status: 'cancelled' })
+    },
+  }
+  const receiver = createConnectHandler(false, deps)
+  const account = createConnectHandler(true, deps)
+  const accountRequest = (path: string, body: unknown, token = 'verified-test-token') => new Request('http://127.0.0.1/functions/v1/connect-account/handoffs' + path, {
+    method: 'POST', headers: { origin, 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body),
+  })
+  const created = await receiver(request('/handoffs', { proofHash: 'ab'.repeat(32) }))
+  check(created.status === 200 && created.headers.get('cache-control') === 'no-store')
+  const ticket = await created.json()
+  check(typeof ticket.code === 'string' && ticket.proof === undefined && ticket.credential === undefined)
+  check((await receiver(request('/handoffs?cursor=' + owner, { proofHash: 'ab'.repeat(32) }))).status === 400)
+  check((await receiver(request('/handoffs', {}, {}, 'GET'))).status === 400)
+  check((await receiver(request('/handoffs', { proofHash: 'ab'.repeat(32), ownerId: owner }))).status === 400)
+  check((await receiver(request(`/handoffs/${owner}/scripts`, { proof: 'A'.repeat(43) }))).status === 404)
+  check((await receiver(request(`/handoffs/${owner}/poll`, { proof: 'bad' }))).status === 400)
+  check((await receiver(request(`/handoffs/${owner}/cancel`, { proof: 'A'.repeat(43) }))).status === 200)
+  check(calls.filter(call => call.name === 'handoff_receive').every(call => call.args.p_proof !== 'A'.repeat(43)))
+  check((await account(accountRequest('/lookup', { code: 'ABCDEF23' }, ''))).status === 401)
+  blocked = true
+  check((await account(accountRequest('/lookup', { code: 'ABCDEF23' }))).status === 403)
+  blocked = false
+  check((await account(accountRequest('/lookup', { code: 'ABCDEF23', ownerId: owner }))).status === 400)
+  check((await account(accountRequest('/attach', { id: owner, code: 'ABCDEF23', scriptId: owner, expectedVersion: '1' }))).status === 400)
+  check((await account(accountRequest('/attach', { id: owner, code: 'ABCDEF23', scriptId: owner, expectedVersion: 1 }))).status === 200)
+  const attachment = calls.filter(call => call.name === 'handoff_account').at(-1)!
+  check(attachment.args.p_owner === owner && attachment.args.p_action === 'attach' && attachment.args.p_version === 1)
+  check((await account(accountRequest('/' + owner + '/cancel', {}))).status === 200)
+  rate = 17
+  const limited = await receiver(request('/handoffs', { proofHash: 'ab'.repeat(32) }))
+  check(limited.status === 429 && limited.headers.get('retry-after') === '17')
+  check(limited.headers.get('access-control-expose-headers') === 'Retry-After')
+})

@@ -12,13 +12,14 @@
 ## Architecture
 
 - Use npm workspaces and strict TypeScript. Preserve the root lockfile; do not commit dependency directories or build output.
-- `apps/studio`: text library/editor, React Router, Tailwind, authentication/account settings, and subsequent device management. Dashboard and setlists are retired.
-- `apps/live`: lightweight wearable UI, official Meta UI Toolkit, authorized device API, preloaded performance content.
+- `apps/studio`: text library/editor, React Router, Tailwind, authentication/account settings, and explicit one-text session sending. The committed device-management UI is legacy compatibility until its separate replacement checkpoint. Dashboard and setlists are retired.
+- `apps/live`: lightweight wearable UI, official Meta UI Toolkit, one-time complete-text handoff and independent in-memory performance. Do not integrate the legacy owner-wide device API.
 - `packages/shared-types`: transport/domain types, runtime validation, timing limits, reusable branding constants.
 - `packages/sync`: framework-independent playback/tap logic. No React, DOM, network, storage, or Supabase dependencies.
 - `packages/api-client`: transport interfaces/adapters and response validation; do not couple shared domain logic to browser storage.
 - `supabase`: migrations, RLS, transactional operations, Edge Functions, and backend security tests.
 - Keep sample/local data explicitly labeled. Never report local demo data as synchronized or authenticated.
+- Session direction supersedes permanent device pairing: Studio owns saved texts/settings; Live receives one reviewed saved snapshot, not a library or continuing account credential. Deliver backend/shared handoff (10a), Studio send (10b), Live receive/player (10c), then legacy device retirement (10d) as separate checkpoints.
 
 ## Playback correctness
 
@@ -29,6 +30,8 @@
 - Tap measurement uses at most eight valid intervals and requires at least four accepted taps. Reject non-monotonic/duplicate input; use separate BPM/time reset thresholds. Show instability and range boundaries instead of silently clamping.
 - One select activation causes one action. Prefer the Toolkit button's single `onClick`; do not attach a second Enter-to-click path or time-based click debounce.
 - Download the complete script before playback. Playback must not depend on cue-by-cue requests or an open network connection.
+- For received sessions, BPM scrolling/tap, Time and Manual changes remain local to that session; no cloud Save default or automatic refresh/write-back. Preserve the existing content-type mode policy and independent presets.
+- Live End session must stop the engine, cancel pending work and clear received content, session adjustments and proof references, returning to idle receive. Reload/closing loses the session. Leaving a help/timing screen is not implicitly a destructive session end. This UI is implemented only in its Live checkpoint, not inferred from backend/client tests.
 - BPM is a local clock, not automatic synchronization to external music.
 - Round application-selected, displayed and saved BPM values to whole numbers. Keep raw tap intervals/averages, fractional beats and decimal time durations precise; do not clamp invalid measurements silently.
 - Live flow: select track → sync method. BPM offers manual adjustment or tap sync; Time opens duration adjustment; Manual opens lyrics immediately. Continue/Confirm opens lyrics directly. Keep Home and the settings cog globally available, and Adjust sync on the performance screen; adjusting sync preserves the current cue.
@@ -55,7 +58,10 @@
 - Commit only placeholder environment examples. Keep `node_modules/`, generated output, private env files, and test artifacts ignored.
 - Enforce RLS on every user-owned table, including indirect ownership and owner-consistent cross-table references.
 - Server endpoints must authenticate and authorize each operation. Validate bodies, bound payloads, apply rate limits, redact logs, and use restrictive CORS.
-- Device pairing needs expiring codes, high-entropy secret proof, server-side credential hashes, atomic single-use approval/exchange, persistent rate limits, and revocation checks.
+- New session handoffs use ten-minute, single-use requests with a private 256-bit proof and purpose-separated hashed human code. A QR is only a versioned request locator, never an encrypted text ID treated as authorization. Verified Studio attaches exactly one owner/version-checked immutable snapshot; atomic consume returns it once and clears stored payload/proof/code authority. No device row or continuing bearer is issued.
+- Do not automatically replay an uncertain consume response; create a fresh handoff. Keep handoff proofs and private snapshots out of ordinary storage, caches, logs, URLs and test artifacts. Local session ending cannot erase references already copied elsewhere or remotely recall an offline reader. Studio cancellation affects only an undelivered handoff.
+- Handoff quotas commit separately from operations and remain independent of the temporary legacy device budgets. Expiry revokes access immediately; bounded cleanup on request traffic is not a scheduled retention/erasure guarantee.
+- Until retirement, legacy device pairing retains expiring codes, high-entropy secret proof, server-side credential hashes, atomic single-use approval/exchange, persistent rate limits, and revocation checks.
 - Connect account routes retain gateway JWT verification and verify the user with Auth. Only the device/proof function disables gateway JWT checks, and every protected operation still authorizes through service-only SQL transactions. Decoding a JWT in the client is an owner-binding check, not server authentication.
 - Device quotas follow the stable device ID, not a rotating credential hash. Failed attempts consume separately committed PostgreSQL budgets. Never trust caller-supplied forwarded-IP headers; the current implementation deliberately uses a conservative shared source bucket until ingress provenance is established.
 - Device requests never receive a database service key or arbitrary owner access. Derive ownership from verified credentials.
@@ -74,7 +80,7 @@
 - Minimum shared-package coverage is 90% statements/lines/functions and 85% branches. Improve tests rather than lowering thresholds to make CI pass.
 - Backend tests use local Supabase and isolated users. Never reset a remote database or use production credentials for tests.
 - Use `npm run test:db` for fresh local migrations, SQL lint, rollback-isolated pgTAP and concurrent-save tests; it resets only `oculyr-local`. The wrapper uses ignored staging sources, excludes hosted link caches, refuses remote URLs/flags, suppresses credentials and verifies network isolation. On macOS, verify actual host listeners and non-loopback reachability rather than VM-side Docker mappings alone. Keep its fail-closed checks enabled; stop the stack with `npm run db:stop`.
-- Use `npm run test:connect` for the real local Edge Runtime/Auth/Postgres pairing and device lifecycle. It shares the database lock, stages an explicit function source roster, privately injects generated test configuration, checks runtime bindings and scans the selected JUnit report for credentials. Never substitute mocks for this gate, disable account JWT verification to fix a test, or upload raw runtime/status/env files.
+- Use `npm run test:connect` for real local Edge Runtime/Auth/Postgres one-text handoff and legacy device regressions. It shares the database lock, stages an explicit function source roster, privately injects generated test configuration, checks runtime bindings and scans the selected JUnit report for credentials. Never substitute mocks for this gate, disable account JWT verification to fix a test, or upload raw runtime/status/env files.
 - Use `npm run test:browser:studio` for explicit local/unconfigured Studio checks and `npm run test:browser:studio:auth` for real local signup/confirmation/recovery/cloud isolation checks. Use the wrappers: they serialize database lifecycles and Studio previews, verify local email/network isolation, and suppress credentials. Auth traces/videos/failure screenshots stay disabled; do not upload callback URLs, sessions or headers in debugging artifacts.
 - Add adversarial tests for invalid timing, delayed rendering, duplicate activation, ownership, pairing races/guessing, and revoked credentials.
 - Keep keyboard-only, reduced-motion, screen-reader, empty/error/offline, and save-conflict behaviour testable.

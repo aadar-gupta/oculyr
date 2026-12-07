@@ -237,7 +237,7 @@ jobs:
         run: npm run db:stop
 
   connect:
-    name: Connect - Edge Runtime, Pairing and Device Authorization
+    name: Connect - One-Text Handoffs and Legacy Device Authorization
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -254,7 +254,7 @@ jobs:
           deno-version: v2.9.0
       - name: Install exact npm dependencies
         run: npm ci
-      - name: Test real local pairing, authorization, expiry, limits and revocation
+      - name: Test real one-text snapshots, single-use consumption, cancellation and legacy authorization
         run: npm run test:connect
       - name: Upload only the credential-checked Connect report
         if: always()

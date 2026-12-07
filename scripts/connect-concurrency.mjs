@@ -15,6 +15,7 @@ const readDevice='88888888-8888-4888-8888-888888888884'
 const cue='88888888-8888-4888-8888-888888888885'
 const hash=n=>`decode(repeat('${n}',32),'hex')`
 let sessionNumber=0
+const handoffs=[]
 function sql(text,hold=false) {
   const application=`oculyr-connect-${process.pid}-${sessionNumber++}`
   const child=spawn('docker',['exec','-i','supabase_db_oculyr-local','psql','-X','-U','postgres','-d','postgres',
@@ -69,6 +70,13 @@ async function pairing(code,proof){
   assert.ok(id,'Pairing request identity missing')
   return id
 }
+async function handoff(code,proof){
+  const result=await success(`select public.handoff_create(${hash(code)},${hash(proof)})->>'id';`)
+  const id=result.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
+  assert.ok(id,'Handoff request identity missing')
+  handoffs.push(id)
+  return id
+}
 try {
   await success(`insert into auth.users(id,email_confirmed_at) values ('${actor}',clock_timestamp()),('${other}',clock_timestamp());`)
   const request=await pairing('91','92')
@@ -119,10 +127,41 @@ try {
     `select public.connect_budget('start-source',${hash('a2')});`,'success')
   assert.match(await success(`select max(hits) from private.connect_budgets where subject=${hash('a2')};`),/6/)
   console.log('PASS: concurrent budget consumption preserves the limit.')
+  const attach=(request,code)=>`select public.handoff_account('${actor}','attach','${request}',${hash(code)},'${script}',
+    (select version from public.scripts where id='${script}'))`
+  const one=await handoff('b1','b2')
+  await contended(attach(one,'b1'),attach(one,'b1')+';','P0002')
+  console.log('PASS: competing handoff attachments select exactly one immutable snapshot.')
+  await contended(`select public.handoff_receive('${one}',${hash('b2')},'consume')`,
+    `select public.handoff_receive('${one}',${hash('b2')},'consume');`,'P0002')
+  console.log('PASS: competing handoff consumers have exactly one payload recipient.')
+  const cancelled=await handoff('b3','b4')
+  await success(attach(cancelled,'b3')+';')
+  await contended(`select public.handoff_account('${actor}','cancel','${cancelled}')`,
+    `select public.handoff_receive('${cancelled}',${hash('b4')},'consume');`,'P0002')
+  console.log('PASS: a consume waiting behind sender cancellation cannot retrieve text.')
+  const coherent=await handoff('b5','b6')
+  await contended(attach(coherent,'b5'),
+    `begin;update public.scripts set title='Handoff after' where id='${script}';
+      update public.script_lines set text='Handoff after' where id='${cue}';commit;`,'success')
+  const delivered=await success(`select public.handoff_receive('${coherent}',${hash('b6')},'consume')->'cues'->0->>'text';`)
+  assert.match(delivered,/After/)
+  assert.doesNotMatch(delivered,/Handoff after/)
+  console.log('PASS: attachment holds a coherent parent/cue snapshot while Studio saves wait.')
+  const expires=await handoff('b7','b8')
+  await success(attach(expires,'b7')+';')
+  await contended(`update private.session_handoffs set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${expires}'`,
+    `select public.handoff_receive('${expires}',${hash('b8')},'consume');`,'P0410',250)
+  console.log('PASS: consume rechecks handoff expiry after its protected lock wait.')
+  const blocked=await handoff('b9','ba')
+  await success(`update private.session_handoffs set expires_at=clock_timestamp()+interval '2 seconds' where id='${blocked}';`)
+  await contended(`select id from public.scripts where id='${script}' for update`,attach(blocked,'b9')+';','P0410',2100)
+  console.log('PASS: attachment rechecks expiry after waiting for the saved-script lock.')
 } finally {
   try {
     await success(`delete from auth.users where id in ('${actor}','${other}');
       delete from private.pairing_requests where code_hash in (${hash('91')},${hash('97')});
       delete from private.connect_budgets where subject=${hash('a2')};`)
+    if(handoffs.length) await success(`delete from private.session_handoffs where id in (${handoffs.map(id=>`'${id}'`).join(',')});`)
   } finally {await lock.release()}
 }

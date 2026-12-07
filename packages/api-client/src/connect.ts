@@ -5,9 +5,10 @@ import type {
   ConnectedDevice, PairingCandidate, PairingStatus, PairingTicket, Script, SyncMode, SyncPresets,
 } from '@oculyr/shared-types'
 import { readScript, uuid } from './mapping.js'
-import { ConnectError, ConnectHttp, decoded } from './connect-http.js'
+import { AccountHttp, ConnectError, ConnectHttp, decoded } from './connect-http.js'
 import type { ConnectOptions } from './connect-http.js'
 import * as shape from './connect-shapes.js'
+import { delay, proofSecret } from './connect-secrets.js'
 
 function input<T>(read: () => T) {
   try { return read() } catch { throw new ConnectError('invalid') }
@@ -18,23 +19,6 @@ function name(value: string) {
 }
 function id(value: string) { return input(() => uuid(value).toLowerCase()) }
 function cursorPath(path: string, cursor: string | null) { return path + (cursor === null ? '' : '?cursor=' + id(cursor)) }
-async function proofSecret() {
-  const proof = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proof))
-  return { proof, proofHash: Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('') }
-}
-function delay(ms: number, signal: AbortSignal | undefined, lifetime: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal?.aborted || lifetime.aborted) { reject(new ConnectError('cancelled')); return }
-    const cleanup = () => {
-      clearTimeout(timer); signal?.removeEventListener('abort', abort); lifetime.removeEventListener('abort', abort)
-    }
-    const abort = () => { cleanup(); reject(new ConnectError('cancelled')) }
-    const timer = setTimeout(() => { cleanup(); resolve() }, ms)
-    signal?.addEventListener('abort', abort, { once: true }); lifetime.addEventListener('abort', abort, { once: true })
-  })
-}
 
 export class ConnectClient {
   readonly #http: ConnectHttp
@@ -196,24 +180,14 @@ export class DeviceSession {
 }
 
 export class AccountConnectClient {
-  readonly #http: ConnectHttp
-  readonly #token: () => string | null | Promise<string | null>
+  readonly #http: AccountHttp
   readonly #owner: string
-  readonly #lifetime = new AbortController()
   constructor(options: ConnectOptions, owner: string, verifiedToken: () => string | null | Promise<string | null>) {
-    this.#http = new ConnectHttp(options); this.#owner = id(owner); this.#token = verifiedToken
+    this.#http = new AccountHttp(options, owner, verifiedToken); this.#owner = id(owner)
   }
-  close() { this.#lifetime.abort() }
-  async #call(path: string, body: unknown, signal?: AbortSignal, method?: 'PATCH') {
-    let token: string
-    try {
-      const value = await this.#token()
-      if (!value || value.length > 8192) throw new Error()
-      const claims = JSON.parse(atob(value.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { sub?: unknown; role?: unknown; is_anonymous?: unknown }
-      if (uuid(claims.sub).toLowerCase() !== this.#owner || claims.role !== 'authenticated' || claims.is_anonymous === true) throw new Error()
-      token = value
-    } catch { throw new ConnectError('auth') }
-    return this.#http.request(true, path, body, token, signal, this.#lifetime.signal, method)
+  close() { this.#http.close() }
+  #call(path: string, body: unknown, signal?: AbortSignal, method?: 'PATCH') {
+    return this.#http.request(path, body, signal, method)
   }
   async lookup(displayedCode: string, signal?: AbortSignal) {
     const result = await this.#call('/lookup', { code: input(() => shape.code(displayedCode)) }, signal)

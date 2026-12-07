@@ -4,7 +4,7 @@
 
 **Oculyr — In sight. In sync.**
 
-Oculyr Studio manages scripts and performances; Oculyr Live displays cues on Meta Ray-Ban Display; Oculyr Sync provides deterministic timing; Oculyr Connect pairs and authorizes devices.
+Oculyr Studio owns saved texts/settings; Oculyr Live displays one received performance snapshot on Meta Ray-Ban Display; Oculyr Sync provides deterministic timing; Oculyr Connect provides a temporary, single-use text handoff. Permanent device pairing/library synchronization is superseded by the user's session-only direction.
 
 The master project specification is the product requirement. This document maps it to reviewable milestones, not an assertion that the product exists yet. No native companion app is required. Future mobile scope is in [MOBILE.md](MOBILE.md).
 
@@ -18,7 +18,7 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
-Checkpoints 6–9 are implemented and locally verified. Setlist retirement remains in effect. Connect provides local proof/code pairing, one-time exchange/rotation, persistent rate budgets, owner-scoped script downloads/default updates and memory-only shared clients. Studio now reviews/approves codes and manages device status, names and revocation; Live integration remains separate. Full accumulated validation passes 292 unit tests, 158 Live checks, 40 local Studio checks, 28 real Auth/cloud/Connect checks, 272 SQL assertions, nine SQL concurrency checks, nine database-runner checks, four Connect-runner refusals, a secure-runtime-configuration check and four Deno tests with three HTTP steps. Checkpoint 8's pushed source CI passed; checkpoint 9's uncommitted changes have only local CI evidence. No hosted Connect migration or function deployment was performed by this run. Stop for checkpoint 9 review/commit; next is Live pairing/download integration, checkpoint 10.
+Checkpoints 6–9 and backend/shared checkpoint 10a are implemented and locally verified. Studio 9 was committed/pushed by the user as `b9c6d9e`. The approved replacement is one-text, session-only handoff: no permanent pairing, library grant or Live write-back. New backend/client request/attach/consume/cancel operations work locally; both frontend sources remain unchanged until separate Studio 10b and Live 10c checkpoints. Legacy device routes/UI remain temporarily for compatibility until replacement and cleanup 10d. Full local CI passes 302 units, 158 Live checks, 40 local Studio checks, 28 Auth/cloud/legacy-Connect checks, 327 SQL assertions, 15 concurrency checks, runner safeguards and six Deno tests with six real-HTTP steps. New checkpoint 10a remote CI is unverified until the user commits/pushes. No hosted migration/function deployment was performed by this work. Stop for 10a review/commit; next is Studio one-text sending, 10b. Dashboard/setlists remain retired.
 
 ## Architecture and boundaries
 
@@ -28,8 +28,8 @@ Studio shell refinement 5d removes the left panel entirely. One full-width appli
 
 Studio refinement 5e supersedes 5d's header status: remove routine save/local-sync text from the top bar while retaining visible error/recovery alerts and local-storage limitations in Settings. Editing uses one always-visible multiline text area. Every newline splits automatically; blank/trailing lines remain pauses, clearing the document leaves zero cues, and normal text editing replaces cue-row add/delete/reorder controls. Optional per-line timing is collapsed by default.
 
-- `apps/studio`: responsive library/editor/settings, themes, authentication/account state, cloud persistence and verified-account Connect approval/device management.
-- `apps/live`: official Meta UI Toolkit shell, focus-driven flows, performance rendering and device transport. Avoid loading the full Studio/editor stack.
+- `apps/studio`: responsive library/editor/settings, themes, verified accounts and saved text/settings. The next Studio-only checkpoint replaces committed device management with sending one saved text for a session.
+- `apps/live`: official Meta UI Toolkit, focus-driven session timing/playback and complete-text readiness. The separate Live-only checkpoint receives one snapshot, operates independently in memory and adds explicit End session. Never integrate the legacy owner-wide device transport.
 - `packages/shared-types`: validated entities/contracts, mode-specific presets, bounds/selectors, display preferences, and centralized Oculyr identity/palette.
 - `packages/sync`: pure timeline generation, playback state transitions, tap measurement, injected clock. No browser or backend coupling.
 - `packages/api-client`: typed repository/transport contracts, validated responses, error/cancellation semantics, separate user and device authorization adapters.
@@ -73,7 +73,7 @@ No physical glasses or official simulator extension have been exercised. Display
 
 Initial safety policy: pause performance when visibility is lost, suspend rendering/polling, and require an explicit resume after return. Reconcile using monotonic timestamps while active; never imply that a suspended page continued reliably. Confirm this policy in lifecycle tests before release.
 
-Persistent device credentials need a documented browser threat model. Default to in-memory credentials for the first connected prototype; do not silently store bearer secrets in `localStorage`. Durable re-pair avoidance remains a security/design gate until a supported approach is selected.
+The new session-only flow issues no continuing device credential. Its proof and received text stay in memory, and reload/closing loses the session. Never persist private session material in ordinary Web Storage or caches. Legacy device clients remain memory-only solely for transitional compatibility, not as a reason to expand the new product scope.
 
 The official simulator is a separate Chrome extension. A Playwright 600 × 600 viewport does not count as using it. Physical testing requires approved HTTPS hosting, the Meta AI app/runtime prerequisites, and available hardware.
 
@@ -198,13 +198,19 @@ Acceptance: signed-out and cross-user approval is denied, consumed/expired codes
 
 Suggested commit: `feat(studio): add Connect approval and device management`
 
-### 10 — Live pairing and script synchronization
+### 10 — One-text sessions (supersedes persistent Live pairing)
 
-Live only: pairing screen/status, bounded polling cancellation, secure session credential handling, authorized text-library download, save-default operation, and full-script readiness before playback.
+Approved product direction: decouple Studio and Live except for an explicit one-text handoff. Studio selects a saved text and settings; Live receives a complete immutable snapshot, then uses session-local BPM scrolling/tap, duration or Manual controls under the existing Song/Speech policy. No whole-library access, persistent device relationship, automatic refresh or cloud Save default. End session stops playback and clears the received text, transient adjustments and pending work; merely closing help/timing is not a destructive end.
 
-Acceptance: pairing/expiry/revoke/reconnect work against local backend; script playback makes no cue requests; auth errors never fall back to a different user's cached content; already loaded offline data and revocation limitations are explained. Test session end, unpair cleanup, cache failure and token-loss recovery; tests/builds/lint pass.
+Keep separate commit/review boundaries:
+- **10a — Backend/shared handoff:** ten-minute proof/code requests, owner/version-checked snapshot attachment, atomic one-time consume/cancel, quotas, private storage, safe client lifecycle and real local security/race tests. Implemented locally; no frontend changes.
+- **10b — Studio send:** replace the device-management entry points with selecting/reviewing one saved text, QR/code handoff and pending cancellation. Feature-detect browser scanning and keep a code fallback; do not claim physical QR usability inside glasses without evidence.
+- **10c — Live session player:** idle receive, visible-only bounded waiting, complete snapshot readiness, existing local timing/playback controls and explicit End session cleanup. Reload loses the received session; any samples remain an explicitly separate demo, never a failure fallback.
+- **10d — Legacy retirement:** remove superseded device routes/client surface/storage only after the replacement works end to end. Preserve or relocate snapshot/Auth/crypto helpers still used by handoff. Hosted cleanup requires its own reviewed approval, never an implicit reset.
 
-Suggested commit: `feat(live): connect paired devices and preload performance scripts`
+Acceptance: real local ownership, saved-version mismatch, expiry, cancellation, competing consume and replay-denial checks; no continuing credential issued. Frontend integration must prove settings preservation, no cue/network dependency during playback, no private persistence and actual End session engine/content cleanup. Studio can cancel an undelivered handoff but cannot erase a snapshot already delivered to an offline reader.
+
+Suggested 10a commit: `feat(connect): add single-use one-text session handoffs`
 
 ### 11 — Production build and deployment preparation
 
@@ -216,7 +222,7 @@ Suggested commit: `chore: prepare CI and Cloudflare Pages deployment configurati
 
 ### 12 — Studio browser integration coverage
 
-Studio-only Playwright tests: auth lifecycle, library/editor, autosave failures, mode settings, device approval/revocation, keyboard alternatives, accessibility, responsive themes. Use isolated local users and deterministic fixtures.
+Studio-only Playwright tests: auth lifecycle, library/editor, autosave failures, mode settings, one-text sending/pending cancellation, keyboard alternatives, accessibility, responsive themes. Preserve transitional device regressions until their feature is explicitly replaced. Use isolated local users and deterministic fixtures.
 
 Acceptance: browsers and backend prerequisites are present; tests run, not merely compile. Cross-user and anonymous requests fail; no production credentials are used; full regression/build checks pass.
 
@@ -224,7 +230,7 @@ Suggested commit: `test(studio): cover authenticated editing and device manageme
 
 ### 13 — Live browser and simulator validation
 
-Live-only Playwright tests: focus/select, dial limits, tap measurement, countdown, all playback modes/layouts, duplicate activation, hidden/resume, long text, error/offline recovery, pairing and revocation. Document and execute the official extension procedure when available.
+Live-only Playwright tests: focus/select, dial limits, tap measurement, countdown, playback modes/layouts, duplicate activation, hidden/resume, long text, error/offline recovery, one-text receive/cancellation and End session. Document and execute the official extension procedure when available.
 
 Acceptance: use production builds; verify no clipped focus/required controls and no cue fetches during performance. Record simulator version/scenes/results if actually run, otherwise leave its validation blocked. Automated browser emulation must not be relabeled simulator or hardware evidence.
 
@@ -262,7 +268,7 @@ Configured builds use protected account routes, with an explicitly separate brow
 
 `apps/studio/.env.example` contains placeholders for `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Configure only these public values in an ignored app `.env.local` or the build environment. Privileged keys/passwords and malformed URLs/keys are rejected. The committed base schema and transaction migrations are now applied to hosted project `oculyr`; hosted application errors must still never substitute local samples. Production Auth/email/redirect settings and frontend connection remain separate integration/verification steps. Further hosted migrations and callback/provider configuration changes require separate approval.
 
-The user-data portion of `@oculyr/api-client` supplies strict SQL/domain mapping, UUID/ownership validation, native JSON field types, deterministic pagination and bounded parent-version rechecks. The separate Connect account client now serves Studio device management; Live device integration remains checkpoint 10. Account loading has an explicit 100,000-row collection ceiling rather than silent truncation. The 1,201-cue browser regression verifies reads past the API row cap and complete content before preview.
+The user-data portion of `@oculyr/api-client` supplies strict SQL/domain mapping, UUID/ownership validation, native JSON field types, deterministic pagination and bounded parent-version rechecks. The legacy Connect account client still serves the committed Studio device UI until 10b. New handoff account clients share its captured owner/generation verified-token transport without granting Live user/account API access. Account loading has an explicit 100,000-row collection ceiling rather than silent truncation. The 1,201-cue browser regression verifies reads past the API row cap and complete content before preview.
 
 Cloud content is held in memory only. Per-record save queues serialize/coalesce edits, retain edits made during requests, and distinguish acknowledged database versions from optimistic local revisions. Stale saves freeze automatic overwrite with export/reload feedback; transport failures keep pending edits for retry. Lost-success creates/retries are resolved by UUID and matching content, not duplicate IDs or forced version updates. Folder/profile/preferences operations use only their allowed columns; obsolete collection tables are never fetched.
 
@@ -270,9 +276,44 @@ The SDK manages a namespaced Studio account session/verifier using fallible Web 
 
 Data clients obtain only the last server-verified token for their captured owner/generation. Refreshing or switching the mutable SDK session cannot silently send an old account's writing under a new account's token. Logout/account invalidation cancels requests, clears private workspace/profile/preferences and ignores late responses. Deliberate logout/switching with pending cloud edits offers export/cancel/discard; external logout or invalid sessions remove private UI immediately. Logout does not retroactively invalidate already-issued access JWTs before their server expiry, and cannot erase browser storage when the browser refuses removal.
 
-## Connect backend and shared-client contract
+## One-text handoff backend/shared-client contract
 
-Checkpoint 8 implements the backend/shared client, and checkpoint 9 adds Studio approval/device screens. Setlists are excluded under the user's approved retirement. Live pairing/download integration remains checkpoint 10 and is not an implemented UI claim.
+The user approved replacing persistent pairing with explicitly decoupled, one-text sessions. Checkpoint 10a implements only the backend/shared foundation. Studio Send/scan UI is 10b; Live receive/player/End session UI is 10c. Do not describe those screens as implemented because backend tests pass.
+
+### Narrow protocol
+
+- `HandoffClient.start()` generates a private 256-bit proof in memory and submits its SHA-256 digest. The server issues an eight-character code, UUID, ten-minute expiry and two-second minimum polling interval. Codes use a separate `handoff:code:` HMAC purpose; legacy codes/requests do not authorize this protocol.
+- `handoffQrPayload`/`readHandoffQrPayload` validate the versioned, non-network locator `oculyr-session:1:<request-id>:<code>`. It is not a text ID, proof, bearer or arbitrary URL. It cannot download data without the original private proof and a verified account's explicit attachment.
+- `HandoffAccountClient` uses the same captured-owner, last-server-verified synchronous/asynchronous token transport as the legacy client. Studio looks up the code and attaches `{id, code, scriptId, expectedVersion}`. The server reads the selected owner's saved script/cues under a parent lock; no client-supplied text/owner or automatic draft upload is accepted. Wrong versions fail instead of silently sending newer or different content.
+- Attachment freezes the complete saved text, blank cues, independent presets, per-cue overrides and display settings. Later Studio edits do not alter it. No device record, library grant or continuing credential is created.
+- `PendingHandoff.poll()` returns only waiting/ready metadata. `waitUntilReady(signal)` is bounded by the original ten-minute monotonic deadline, minimum intervals and server rate feedback. It stops on abort/error rather than silently retrying network failures; the later UI owns visibility-based cancellation. Concurrent polls do not overlap.
+- `consume()` clears local proof authority before its single request and aborts stale polling. SQL locks the request, rechecks expiry, returns exactly one complete snapshot and clears stored snapshot/code/proof hashes atomically. Competing, consumed, expired and cancelled requests cannot retrieve it again. Even after a known failure or uncertain/lost response, this client requires a new handoff rather than replaying consume.
+- The returned `LoadedSession` has a private text reference and no account/network methods. `end()` drops that reference idempotently; this is not forensic memory erasure or erasure of references a caller copied. Live's later End session implementation must additionally stop/drop the playback engine, drafts, UI content and pending requests.
+- Receiver cancellation needs its proof; Studio cancellation is allowed only for its own attached, undelivered request. Studio cannot cancel another owner's attachment, alter a sent snapshot or remotely recall delivered offline text. Once loaded, no ongoing authorization/channel is required.
+
+### Endpoint surface and storage
+
+Paths are relative to `${SUPABASE_URL}/functions/v1/`. Reuse the existing two deployment/authentication boundaries: `connect` is explicitly proof-authorized; `connect-account` retains gateway JWT verification plus Auth verification. No gateway setting was relaxed.
+
+- `POST connect/handoffs`: `{proofHash}` → public ticket/code.
+- `POST connect/handoffs/:id/poll`: `{proof}` → waiting/ready metadata.
+- `POST connect/handoffs/:id/consume`: `{proof}` → one complete `{requestId, script, cues}` snapshot, never a device credential.
+- `POST connect/handoffs/:id/cancel`: `{proof}` → cancellation acknowledgment.
+- `POST connect-account/handoffs/lookup`: `{code}` → minimal candidate.
+- `POST connect-account/handoffs/attach`: `{id, code, scriptId, expectedVersion}` → receipt identifying the reviewed saved version.
+- `POST connect-account/handoffs/:id/cancel`: empty JSON object → owner-only pending cancellation.
+
+New migration `20261207000100_session_handoffs.sql` adds RLS-enabled `private.session_handoffs` and four service-only RPCs with empty search paths. Ordinary clients have neither direct table access nor RPC execution. The snapshot envelope is checked against 4 MiB before attachment, so an oversized response is not consumed and lost after HTTP serialization. Existing 16 KiB streamed-body limits, deadlines, exact-origin CORS/`Retry-After`, no-store/no-cookie/no-redirect transport and safe diagnostics remain.
+
+Separate persistent fixed-minute budgets are initiation 5/shared-source and 60/global; account operations 10/owner and 100/shared-source/global; receiver operations 60/request, 300/shared-source and 3,000/global. Sixty per request leaves room for consume/cancel after two-second polling. Failures consume committed budgets; forwarded-IP headers never establish source identity. Production ingress/cost tuning remains a release gate.
+
+Expiry denies access immediately, even after waiting for request/script locks. Bounded traffic-driven cleanup clears expired snapshot/proof/code authority and removes tombstones older than 24 hours. This is opportunistic cleanup, not a scheduled deletion guarantee during inactivity; do not promise exact retention or physical erasure. User deletion cascades owned handoffs.
+
+Hosted Connect/handoff migrations or functions were not deployed by this work. The new migration depends on the earlier local Connect snapshot/Auth helpers; inspect the actual hosted ledger and approve the exact migration/function scope before deployment. Never use a blanket migration push to bridge historical gaps.
+
+## Legacy Connect backend and shared-client contract (temporary compatibility)
+
+Checkpoint 8 implements the legacy backend/shared client, and checkpoint 9 adds the currently committed Studio device screens. These remain tested only to preserve the baseline during 10a–10c, then are retired explicitly in 10d. Do not integrate them into Live or expand their product scope. Setlists remain excluded.
 
 ### Authentication and pairing
 
@@ -326,7 +367,7 @@ This run did not apply Connect migration 003 or deploy either function to the ho
 
 Checkpoint 6 uses Supabase CLI 3.5.0, pinned in the root package/lockfile, and PostgreSQL 17. The authoritative sources are `supabase/config.json`, ordered SQL migrations and `supabase/tests/database/`. UUID database identities are distinct from local sample IDs; a future explicit local-import adapter must map them. Checkpoint 7 connects Studio's configured account mode to this schema; Live remains unconnected.
 
-Public tables are owner-private profiles, preferences, folders, scripts, script lines and device metadata. The non-exposed `private` schema holds pairing requests, 32-byte credential/proof/code digests and Connect rate budgets. It has no anonymous/authenticated client access. Checkpoint 8 adds functioning local endpoints and service-only transactions; do not assume those endpoints exist on the hosted project before an explicitly approved deployment.
+Public tables are owner-private profiles, preferences, folders, scripts, script lines and transitional device metadata. The non-exposed `private` schema holds session handoffs/snapshots, legacy pairing requests, 32-byte credential/proof/code digests and rate budgets. It has no anonymous/authenticated client access. Local endpoint/transaction success does not imply those migrations/functions exist on the hosted project before an explicitly approved deployment.
 
 Scripts store typed scalar columns for every independent mode preset and display preference. Song permits BPM/Manual; Speech permits Manual/Time. Numeric constraints reject non-finite values, underflow and out-of-range timing, while retaining fractional beats and decimal durations. Metadata timestamps/version increments are database-owned. Auth triggers create profiles/preferences safely and migrations backfill existing Auth users.
 
@@ -371,7 +412,7 @@ Run accumulated real unit tests, strict package/app typechecks, relevant lint, a
 - **Playwright - Studio Editing, Persistence and Accessibility**: Node 24; installs Chromium, builds Studio and runs production-browser checks at 1440 × 1000 and mobile 390 × 844. Covers classification, editing, timing, collections, autosave/recovery, preview, keyboard use, themes and axe accessibility; uploads reports and screenshots.
 - **Supabase - Migrations, RLS and Concurrent Saves**: Node 24 and Docker; runs `npm run test:db` against isolated local services, then stops that project's containers. This is a required dependency of the fail-closed aggregate.
 - **Playwright - Studio Auth, Cloud Isolation and Connect Management**: Node 24, Chromium and local Supabase/Mailpit/Edge Runtime; exercises real confirmation/recovery, account isolation, cloud round trips/conflicts, long scripts and Connect review/approval/exchange/rename/revocation/expiry/cooldowns using an independently built production app. The job is required by the aggregate and uploads only selected credential-scanned reports/screenshots, not local CLI runtime metadata or credential-bearing traces.
-- **Connect - Edge Runtime, Pairing and Device Authorization**: pinned Deno 2.9.0 and local Docker; runs the actual function entry points and `npm run test:connect`. Uploads only credential-checked `test-results/connect.xml`, never status output, temporary secrets or raw runtime traces. Typecheck/lint jobs also install pinned Deno and check Edge/test sources with frozen dependency locks.
+- **Connect - One-Text Handoffs and Legacy Device Authorization**: pinned Deno 2.9.0 and local Docker; runs actual one-text snapshot/consume/cancel operations and transitional legacy regressions through `npm run test:connect`. Uploads only credential-checked `test-results/connect.xml`, never status output, temporary secrets or raw runtime traces. Typecheck/lint jobs check all Edge/test sources with frozen dependency locks.
 - **Required Quality Checks**: waits for every preceding job/matrix, including Connect, and succeeds only when all results are `success`. Failed, cancelled or skipped dependencies cannot turn into a green aggregate result. This is the single check to select for branch protection after the workflow has run.
 
 Each checking/build job uses `actions/checkout@v4` to retrieve source, `actions/setup-node@v4` for the runtime/npm-download cache, and `npm ci` for a locked install. `actions/upload-artifact@v4` retains reports and separate frontend build outputs for 14 days. The aggregate job uses only shell assertions, not repository code or secrets.
@@ -388,12 +429,12 @@ Local commands:
 - `npm run test:browser:live`: builds shared packages and Live, then runs the production Playwright suite.
 - `npm run test:browser:studio`: builds shared packages and Studio, then runs its production Playwright suite.
 - `npm run test:browser:studio:auth`: checks private runtime-file lifecycle, starts/resets isolated local Supabase/Mailpit, serves Connect with generated server-only configuration, builds Studio to ignored `dist-auth/`, runs real Auth/cloud/Connect checks on port 4176 and stops local services in cleanup. No external emails, hosted users or caller-provided remote targets are used. The local/unconfigured suite remains on 4175.
-- `npm run test:connect`: real local pairing/device authorization, with ephemeral test secrets, explicit loopback guards and no caller-supplied remote targets.
+- `npm run test:connect`: real local one-text handoffs plus legacy pairing/device authorization, with ephemeral test secrets, explicit loopback guards and no caller-supplied remote targets.
 - `npm run ci`: all current automated tests/builds, including both frontend local suites, database security, real Studio Auth/cloud and Connect HTTP checks. Docker and Deno 2.9.0 are required; the official structure checker is a separate CI step.
 
 Playwright defaults to four workers locally and two when `CI` is set. Override either with a positive integer in `PLAYWRIGHT_WORKERS`, for example `PLAYWRIGHT_WORKERS=6 npm run test:browser:live`. Invalid, fractional, zero, negative or unsafe-integer overrides fail before testing. CLI-native `--workers` remains available. Vitest's automatic worker selection is unchanged.
 
-Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes, real Studio Auth/cloud/Connect management flows, database role/ownership/transaction behavior and Connect backend/client HTTP flows have automated coverage. Live pairing UI integration remains a later checkpoint; backend/Studio success is not evidence it exists. Simulator/physical-device procedures remain explicit manual release gates.
+Vitest aliases Oculyr package imports to source for test/watch freshness only; production packages export built ESM and declarations. Test artifacts, coverage, compiled outputs and dependencies stay ignored. Runtime source is tested rather than only compiled declarations. Both local frontend prototypes, real Studio Auth/cloud/legacy-device flows, database transactions, one-text handoffs and legacy HTTP authorization have automated coverage. The new Studio Send and Live receive/End session UIs remain separate checkpoints; backend/shared-client success is not evidence they exist. Simulator/physical-device procedures remain explicit manual release gates.
 
 This configures continuous integration, not automatic external deployment. A remote Actions pass can only be verified after the user commits and pushes. Branch protection/required checks are separate GitHub settings, not configured by the workflow file.
 
@@ -856,3 +897,18 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Limits: status is not online presence, revocation cannot erase offline downloads, the conservative ten-requests-per-account/minute budget can require waiting, and a network failure is not proof a mutation failed. Hosted Connect remains undeployed by this work; hosted integration, official simulator and physical-device behavior are unverified. Live still uses its existing local prototype until checkpoint 10. New GitHub CI execution remains unverified until the user commits/pushes.
 - No Live source, dependency versions, hosted resources or reference repositories changed. No staging, commit or push was performed. Stop for checkpoint review/commit; do not start Live integration automatically.
 - Suggested commit: `feat(studio): add Connect approval and device management`.
+
+### Checkpoint 10a — One-text session handoff backend and shared clients
+
+- Followed the approved replacement of persistent device integration with session-only transfer. Studio remains the source of saved text/settings; a receiver is authorized for exactly one immutable saved snapshot, not the library. The user committed/pushed checkpoint 9 as `b9c6d9e` before this work. Both frontend trees remain unchanged, including their current legacy/demo UI.
+- Added migration `20261207000100_session_handoffs.sql`: private RLS-enabled expiring requests, separately committed durable quotas and four empty-search-path, service-only RPCs for creation, account attachment/cancellation and proof receive operations. Attach derives the verified owner, locks/checks the saved script version, copies all cues/settings and rechecks expiry after locks. Consume atomically returns once and clears payload/code/proof authority. Cancellation prevents undelivered text retrieval; oversized snapshots fail before the handoff becomes ready.
+- Added only narrow `/handoffs` operations within the existing proof and verified-account Edge Function boundaries. Gateway account JWT verification, Auth checks, exact-origin CORS, body/response bounds, deadlines, no-store and no forwarded-IP trust remain. Handoff codes/budgets are purpose-separated from the temporary legacy protocol. Receiver request quota is 60/minute, leaving consume/cancel headroom after two-second polling; legacy limits are unchanged.
+- Added memory-only sender/receiver clients, QR locator validation, bounded serialized polling, cancellation/abort/late-result protection, non-replayable consume and `LoadedSession.end()` reference cleanup. Reused owner-bound verified-token and cryptographic/wait helpers rather than duplicating their authority logic. There is no device credential, owner-wide receiver endpoint, storage adapter or cloud write-back in the new flow.
+- Added ten unit scenarios, 55 SQL assertions and six deterministic lock-observed races: competing attach, competing consume, sender cancel versus consume, immutable parent/cue snapshot during a Studio save, consume expiry after its lock wait and attach expiry after a saved-script lock wait. Existing security and legacy races remain required.
+- Added real local Edge/Auth/Postgres tests using compiled client JavaScript, two isolated users and an expired fixture. Covered 1,201 cues/blank pauses/fractional and independent settings/display preferences, later Studio edits, foreign-script/owner denial, consumed and cancelled requests, no device issuance, competing HTTP consumers, local end cleanup, lost consume responses without replay, direct RPC denial, payload/origin limits, failed-guess quotas and spoofed-source limits. No mocks substitute for this integration gate.
+- Updated the explicit staged function roster and required existing Connect CI job, retaining frozen Deno checks, loopback/network guards, secret-file cleanup and credential-scanned reports. Intermediate checks caught a missing cue-ID test fixture and missing explicit Deno fetch-adapter parameter types; both were fixed without bypassing checks.
+- Final `npm run ci` passed: all strict package/app/test/Deno checks and lint, 302 unit tests, both production builds, 158 unchanged Live browser checks, 40 local Studio checks, 28 real Auth/cloud/legacy-device browser checks, nine database-runner checks, SQL lint, 327 SQL assertions, 15 SQL concurrency checks, four target refusals, one runtime-file safety check and six Deno tests with six HTTP substeps. Selected JUnit reports contain zero failed/errored/skipped cases.
+- Package-runtime coverage: 98.12% statements, 96.67% branches, 96.82% functions and 99.62% lines; existing floors remain unchanged. Meta's official unmodified structure validator passes for unchanged Live. `git diff --check` passes. Existing Vite chunk-size and Supabase explicit-local-flag deprecation warnings remain visible.
+- Limits: no new QR scanner/sender/receive/player/End session screen is implemented yet. Shared `end()` only drops its owned snapshot reference; the future Live UI must also stop/drop engines and drafts. No secure-memory-erasure, remote offline recall, physical QR, hardware/simulator, load/security-audit or hosted-deployment claim is made. Expiry rejects access immediately; deletion is bounded traffic-driven cleanup, not a scheduled retention guarantee. Lost/uncertain consumption needs a new handoff.
+- Updated the engineering rules and roadmap to stop the old persistent Live integration direction. Transitional device code remains tested until 10b/10c replace the frontends and 10d explicitly retires it. No dependency versions, frontend source, hosted resources or reference checkouts changed. Local test services and generated runtime secrets were cleaned up. No staging, commit or push was performed; new remote CI remains unverified until the user pushes.
+- Stop here for review/commit. Next is Studio-only session sending, checkpoint 10b. Suggested commit: `feat(connect): add single-use one-text session handoffs`.

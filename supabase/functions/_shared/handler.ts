@@ -2,6 +2,7 @@ import {
   DEVICE_PREFIX, DOCUMENT_BYTES, HttpError, digest, hexDigest, hmac, normalizeCode,
   presetPatch, randomCode, randomSecret, readJson, record, secret, text, uuid,
 } from './core.ts'
+import { handoffRequest } from './handoff.ts'
 
 export interface ConnectDependencies {
   rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>
@@ -56,7 +57,9 @@ export function createConnectHandler(account: boolean, deps: ConnectDependencies
         return auth.slice(7)
       }
       let result: unknown
-      if (account) {
+      if (path === '/handoffs' || path.startsWith('/handoffs/')) {
+        result = await handoffRequest(account, request, path, deps)
+      } else if (account) {
         await ingress('account')
         const owner = uuid(await deps.user(bearer()))
         await budget('account-owner', await hmac(deps.key, 'owner:' + owner))

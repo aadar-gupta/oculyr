@@ -1,4 +1,5 @@
 import { CONNECT_DOCUMENT_BYTES, CONNECT_REQUEST_BYTES } from '@oculyr/shared-types'
+import { uuid } from './mapping.js'
 
 export type ConnectErrorKind = 'auth' | 'forbidden' | 'unavailable' | 'conflict' | 'expired'
   | 'rate' | 'invalid' | 'network' | 'protocol' | 'cancelled'
@@ -8,6 +9,31 @@ const messages: Record<ConnectErrorKind, string> = {
   expired: 'Pairing expired. Start a new pairing.', rate: 'Too many requests. Wait before trying again.',
   invalid: 'Invalid Connect configuration or input.', network: 'Connect is unavailable. Retry only safe read operations.',
   protocol: 'Invalid Connect response.', cancelled: 'Connect request cancelled.',
+}
+
+/** Client decoding prevents owner mix-ups; the server remains the authentication authority. */
+export class AccountHttp {
+  readonly #http: ConnectHttp
+  readonly #owner: string
+  readonly #token: () => string | null | Promise<string | null>
+  readonly #lifetime = new AbortController()
+  constructor(options: ConnectOptions, owner: string, token: () => string | null | Promise<string | null>) {
+    this.#http = new ConnectHttp(options)
+    try { this.#owner = uuid(owner).toLowerCase() } catch { throw new ConnectError('invalid') }
+    this.#token = token
+  }
+  close() { this.#lifetime.abort() }
+  async request(path: string, body: unknown, signal?: AbortSignal, method?: 'PATCH') {
+    let token: string
+    try {
+      const value = await this.#token()
+      if (!value || value.length > 8192) throw new Error()
+      const claims = JSON.parse(atob(value.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { sub?: unknown; role?: unknown; is_anonymous?: unknown }
+      if (uuid(claims.sub).toLowerCase() !== this.#owner || claims.role !== 'authenticated' || claims.is_anonymous === true) throw new Error()
+      token = value
+    } catch { throw new ConnectError('auth') }
+    return this.#http.request(true, path, body, token, signal, this.#lifetime.signal, method)
+  }
 }
 export class ConnectError extends Error {
   constructor(readonly kind: ConnectErrorKind, readonly retryAfterMs = 0) {
