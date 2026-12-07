@@ -1,6 +1,6 @@
 import { emptyWorkspace, LOCAL_OWNER, parseWorkspace, sampleWorkspace, WORKSPACE_KEY } from './model.js'
 import type { Workspace } from './model.js'
-import type { Profile, UserPreferences } from '@oculyr/shared-types'
+import type { Profile, Script, UserPreferences } from '@oculyr/shared-types'
 
 export type SaveStatus = 'ready' | 'dirty' | 'saving' | 'saved' | 'error' | 'temporary' | 'loading'
 export interface StudioSnapshot {
@@ -17,6 +17,7 @@ export interface StudioStorePort {
   getSnapshot(): StudioSnapshot
   subscribe(listener: () => void): () => void
   hasUnsavedChanges(): boolean
+  savedScript?(id: string): Script | null
   mutate(change: (workspace: Workspace) => Workspace): boolean
   flush(): Promise<void>
   reload(): void

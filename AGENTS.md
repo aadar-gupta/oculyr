@@ -12,7 +12,7 @@
 ## Architecture
 
 - Use npm workspaces and strict TypeScript. Preserve the root lockfile; do not commit dependency directories or build output.
-- `apps/studio`: text library/editor, React Router, Tailwind, authentication/account settings, and explicit one-text session sending. The committed device-management UI is legacy compatibility until its separate replacement checkpoint. Dashboard and setlists are retired.
+- `apps/studio`: text library/editor, React Router, Tailwind, authentication/account settings, and explicit one-text session sending. Legacy device-management UI was replaced in 10b; legacy backend/shared routes remain until 10d. Dashboard and setlists are retired.
 - `apps/live`: lightweight wearable UI, official Meta UI Toolkit, one-time complete-text handoff and independent in-memory performance. Do not integrate the legacy owner-wide device API.
 - `packages/shared-types`: transport/domain types, runtime validation, timing limits, reusable branding constants.
 - `packages/sync`: framework-independent playback/tap logic. No React, DOM, network, storage, or Supabase dependencies.
@@ -49,6 +49,7 @@
 - Let the Toolkit/browser handle ordinary arrow navigation and select. Preserve system Back and reserved gestures; keep meaningful history within the documented five-entry limit.
 - Continuous drag is optional, must follow official opt-in rules, and must retain discrete directional alternatives.
 - Feature-detect storage/offline capabilities; catch failures and eviction. Stop unnecessary UI updates, polling, and listeners when hidden/unmounted.
+- Meta's published web-app build capability guide lists camera access as unsupported on glasses. Camera QR scanning may run only in supporting browsers after an explicit action; keep a camera-free code fallback and never claim a desktop camera fixture proves glasses scanning. Do not treat Meta's native app-install QR recognition as a web-app camera API.
 - Do not assume background execution, wake locks, display persistence, secure durable token storage, or continuity through suspension. Record device evidence before claiming support.
 - Never claim the official simulator or physical hardware was tested unless actually used. Browser emulation alone is neither.
 
@@ -69,6 +70,7 @@
 - Do not persist device bearer credentials in ordinary Web Storage without an explicit threat model and documented limitation.
 - Connect proofs/credentials remain in memory; do not automatically replay exchange or rotation after an uncertain response. Lost credentials require re-pairing. Keep downloaded private content and one-time credentials out of caches, logs, URLs and test artifacts.
 - Studio uses the SDK's namespaced user-session storage only; authenticated document content remains account-scoped in memory and is never written to the browser-local workspace key. Keep data clients bound to the verified owner/generation and last server-verified token; ignore stale responses and clear private state on logout/account changes. A cloud failure never silently substitutes local samples.
+- Studio sending uses the acknowledged saved record, not an optimistic UI version or a successful return from `flush()`. Dirty/conflicting/changed text invalidates review; recheck the captured saved record and server version before attachment. Keep uncertain send receipts cancellable and never label offered text as received/playing. Effect-owned clients must survive Strict Mode restart without reviving old responses.
 
 ## Quality gates
 

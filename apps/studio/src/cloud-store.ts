@@ -28,6 +28,12 @@ export class CloudStore implements StudioStorePort {
   constructor(repository: CloudStore['repository'], authRequired: () => void = () => {}) {
     this.repository = repository; this.authRequired = authRequired; this.owner = repository.owner
   }
+  savedScript(id: string): Script | null {
+    if (this.#disposed || !this.#loaded || this.#conflict || this.#snapshot.blocked) return null
+    const saved = this.#scripts.get(id)
+    const current = this.#snapshot.workspace.scripts.find(script => script.id === id)
+    return saved && current && signature(saved) === signature(current) ? saved : null
+  }
   getSnapshot = () => this.#snapshot
   subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener) } }
   #publish(patch: Partial<StudioSnapshot>) {

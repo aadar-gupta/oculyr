@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { AccountConnectClient, supabaseTransport, UserRepository } from '@oculyr/api-client'
+import { HandoffAccountClient, supabaseTransport, UserRepository } from '@oculyr/api-client'
 import type { SupabaseDataClient } from '@oculyr/api-client'
 import { useAuth } from './auth-context'
 import { CloudStore } from './cloud-store'
 import { StudioContext } from './context'
-import { ConnectStore } from './connect-store'
-import { ConnectContext } from './connect-context'
+import { HandoffStore } from './handoff-store'
+import { HandoffContext } from './handoff-context'
 
 export function CloudStudioProvider({ children }: { children: ReactNode }) {
   const auth = useAuth()
@@ -20,18 +20,19 @@ export function CloudStudioProvider({ children }: { children: ReactNode }) {
     return new CloudStore(new UserRepository(supabaseTransport(client as unknown as SupabaseDataClient), owner),
       () => controller.invalidate('Your cloud session expired. Sign in again.'))
   })
-  const [connect] = useState(() => {
+  const [handoff] = useState(() => {
     if (!auth.user || auth.config.kind !== 'configured' || !auth.controller) throw new Error('Verified cloud account required')
-    const owner = auth.user.id; const epoch = auth.epoch; const controller = auth.controller
-    return new ConnectStore(new AccountConnectClient({
-      projectUrl: auth.config.url, publishableKey: auth.config.key, allowLocalhost: true,
-    }, owner, () => controller.tokenFor(owner, epoch)), () => {
+    const owner = auth.user.id; const epoch = auth.epoch; const controller = auth.controller; const config = auth.config
+    return new HandoffStore(() => new HandoffAccountClient({
+      projectUrl: config.url, publishableKey: config.key, allowLocalhost: true,
+    }, owner, () => controller.tokenFor(owner, epoch)), store, () => {
       const current = controller.getSnapshot()
-      if (current.user?.id === owner && current.epoch === epoch) controller.invalidate('Your Connect session expired. Sign in again.')
+      if (current.user?.id === owner && current.epoch === epoch) controller.invalidate('Your session could not be verified. Sign in again.')
     })
   })
   useEffect(() => {
     store.reload()
+    handoff.start()
     function closing(event: BeforeUnloadEvent) { if (store.hasUnsavedChanges()) event.preventDefault() }
     function hidden() { if (document.hidden) void store.flush() }
     window.addEventListener('beforeunload', closing)
@@ -40,8 +41,8 @@ export function CloudStudioProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('beforeunload', closing)
       document.removeEventListener('visibilitychange', hidden)
       store.dispose()
-      connect.dispose()
+      handoff.dispose()
     }
-  }, [store, connect])
-  return <StudioContext.Provider value={store}><ConnectContext.Provider value={connect}>{children}</ConnectContext.Provider></StudioContext.Provider>
+  }, [store, handoff])
+  return <StudioContext.Provider value={store}><HandoffContext.Provider value={handoff}>{children}</HandoffContext.Provider></StudioContext.Provider>
 }

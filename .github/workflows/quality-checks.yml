@@ -204,7 +204,7 @@ jobs:
         run: npm run db:stop
 
   studio_auth:
-    name: Playwright - Studio Auth, Cloud Isolation and Connect Management
+    name: Playwright - Studio Auth, Cloud Isolation and Session Sending
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -219,9 +219,9 @@ jobs:
         run: npm ci
       - name: Install Chromium and Linux dependencies
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
-      - name: Test real local Auth, cloud saves, Connect approval, device management and isolation
+      - name: Test real local Auth, cloud saves, one-text sending, pending cancellation and isolation
         run: npm run test:browser:studio:auth
-      - name: Upload credential-scanned Auth/cloud/Connect reports
+      - name: Upload credential-scanned Auth/cloud/session reports
         if: always()
         uses: actions/upload-artifact@v4
         with:

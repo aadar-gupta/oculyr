@@ -18,6 +18,26 @@ async function fixture() {
   return { store, transport, repository, expired }
 }
 describe('cloud workspace queue', () => {
+  it('exposes only acknowledged saved text whose current draft still matches', async () => {
+    const { store } = await fixture()
+    const saved = store.savedScript(id(10))!
+    expect(saved.version).toBe(1)
+    expect(store.savedScript(id(999))).toBeNull()
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Pending version' })))
+    expect(store.savedScript(id(10))).toBeNull()
+    await store.flush()
+    expect(store.savedScript(id(10))!.version).toBe(2)
+    store.dispose()
+    expect(store.savedScript(id(10))).toBeNull()
+  })
+  it('returns the acknowledged version rather than optimistic counters after an edit is reverted', async () => {
+    const { store } = await fixture()
+    const saved = store.savedScript(id(10))!
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Temporary' })))
+    store.mutate(state => editText(state, id(10), () => ({ title: saved.title })))
+    expect(store.getSnapshot().workspace.scripts[0]!.version).toBeGreaterThan(saved.version)
+    expect(store.savedScript(id(10))).toBe(saved)
+  })
   it('has stable snapshots and coalesces edits using server acknowledgements', async () => {
     const { store, transport } = await fixture()
     const before = store.getSnapshot()

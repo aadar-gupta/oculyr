@@ -7,7 +7,7 @@ import type { StudioScript } from './model'
 import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
 import { AccountSettings } from './AccountSettings'
-import { ConnectSettings } from './ConnectSettings'
+import { HandoffSettings } from './HandoffSettings'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store } = useStudio()
@@ -93,7 +93,7 @@ export function SettingsPage() {
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button>
             <button className="secondary" onClick={() => void store.flush()}>Save now</button></div></section>
         {store.kind === 'cloud' && <AccountSettings />}
-        <ConnectSettings />
+        <HandoffSettings />
       </div>
     </>
   )
