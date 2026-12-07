@@ -24,7 +24,7 @@
     "typecheck": "npm run typecheck:packages && npm run typecheck:tests && npm run typecheck:connect",
     "lint": "npm run lint:deployment && npm run lint:live && npm run lint:packages && npm run lint:database && npm run lint:connect && npm run lint --workspaces --if-present",
     "lint:live": "node --check scripts/live-browser.mjs && node --check scripts/live-session.mjs",
-    "lint:deployment": "node --check scripts/studio-release-config.mjs && node --check scripts/deployment.test.mjs",
+    "lint:deployment": "node --check scripts/studio-release-config.mjs && node --check scripts/live-release-config.mjs && node --check scripts/deployment.test.mjs",
     "lint:database": "node --check scripts/database.mjs && node --check scripts/database-network.mjs && node --check scripts/database-lock.mjs && node --check scripts/database-concurrency.mjs && node --check scripts/connect-concurrency.mjs && node --check scripts/connect.mjs && node --check scripts/connect-runtime.mjs && node --check scripts/connect-runtime.test.mjs && node --check scripts/secret-redaction.mjs && node --check scripts/secret-redaction.test.mjs && node --check scripts/connect-runner.test.mjs && node --check scripts/database-runner.test.mjs && node --check scripts/studio-auth.mjs && node --check scripts/studio-browser.mjs",
     "ci": "npm run test:deployment && npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run test:browser:live && npm run test:browser:studio && npm run test:db && npm run test:browser:studio:auth && npm run test:browser:live:session && npm run test:connect",
     "dev:studio": "npm run dev -w apps/studio",

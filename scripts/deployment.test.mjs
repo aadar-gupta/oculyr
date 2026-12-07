@@ -4,15 +4,19 @@ import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { validateStudioReleaseConfig } from './studio-release-config.mjs'
+import { validateLiveReleaseConfig } from './live-release-config.mjs'
 
 const workflow = readFileSync(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8')
-const build = workflow.split('\n  studio_release_build:\n')[1]?.split('\n  studio_pages_deploy:\n')[0]
-const deploy = workflow.split('\n  studio_pages_deploy:\n')[1]
+const job = name => workflow.split(`\n  ${name}:\n`)[1]?.split(/\n  [a-z_]+:\n/)[0]
+const build = job('studio_release_build')
+const deploy = job('studio_pages_deploy')
+const liveBuild = job('live_release_build')
+const liveDeploy = job('live_pages_deploy')
 const publicEnv = {
   VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_nonAuthorizingTestFixture',
 }
-const jwt = role => `e30.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.fixture`
+const jwt = role => `${Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')}.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.fixture`
 
 test('production configuration accepts public hosted builds, including legacy anon keys', () => {
   validateStudioReleaseConfig(publicEnv)
@@ -89,8 +93,8 @@ test('publishing is isolated, pinned, serialized and rejects outdated revisions'
   assert.doesNotMatch(deploy, /pull_request_target|deployments: write|contents: write/)
 })
 
-async function runPublishGuard({ current = true, account = 'a'.repeat(32), token = 'non-authorizing-fixture', apiError = false } = {}) {
-  const script = deploy.match(/          script: \|\n([\s\S]*?)      - name: Publish/)[1]
+async function runPublishGuard({ current = true, account = 'a'.repeat(32), token = 'non-authorizing-fixture', apiError = false, source = deploy } = {}) {
+  const script = source.match(/          script: \|\n([\s\S]*?)      - name: Publish/)[1]
     .replace(/^            /gm, '')
   const result = { outputs: {}, failures: [], notices: [], calls: 0 }
   await runInNewContext(`(async () => { ${script} })()`, {
@@ -128,4 +132,52 @@ test('the embedded publish guard fails closed on missing settings or GitHub API 
     assert.equal(result.outputs.current, undefined)
   }
   await assert.rejects(runPublishGuard({ apiError: true }), /fixture API unavailable/)
+})
+
+test('Live release jobs mirror all Studio gates, credential isolation, pins and stale-SHA restrictions', () => {
+  const forLive = source => source.replaceAll('studio', 'live').replaceAll('Studio', 'Live').replaceAll('STUDIO', 'LIVE').trim()
+  assert.equal(liveBuild?.trim(), forLive(build))
+  assert.equal(liveDeploy?.trim(), forLive(deploy))
+})
+
+test('Live production configuration accepts hosted public keys and rejects unsafe inputs', () => {
+  validateLiveReleaseConfig(publicEnv)
+  validateLiveReleaseConfig({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: jwt('anon') })
+  for (const env of [
+    {}, { VITE_SUPABASE_URL: publicEnv.VITE_SUPABASE_URL },
+    { ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: '' },
+    ...['http://127.0.0.1:55321', 'https://localhost', 'https://example.com',
+      'http://abcdefghijklmnopqrst.supabase.co', `${publicEnv.VITE_SUPABASE_URL}:8443`,
+      `${publicEnv.VITE_SUPABASE_URL}/path`, `${publicEnv.VITE_SUPABASE_URL}?private=value`,
+      `${publicEnv.VITE_SUPABASE_URL}/..`, `${publicEnv.VITE_SUPABASE_URL}#`,
+      'https://user:password@abcdefghijklmnopqrst.supabase.co',
+    ].map(VITE_SUPABASE_URL => ({ ...publicEnv, VITE_SUPABASE_URL })),
+    ...['sb_secret_fixture', jwt('service_role'), jwt('authenticated'),
+      'sb_publishable_YOUR_PUBLIC_KEY', 'sb_publishable_placeholder', 'malformed.jwt.value',
+      `e30.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url')}.fixture`,
+    ].map(VITE_SUPABASE_PUBLISHABLE_KEY => ({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY })),
+  ]) assert.throws(() => validateLiveReleaseConfig(env), /^Error: Live release requires/)
+})
+
+test('Live configuration CLI fails closed without reflecting input', () => {
+  const marker = 'PRIVATE_INPUT_MUST_NOT_APPEAR'
+  const result = spawnSync(process.execPath, ['scripts/live-release-config.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, VITE_SUPABASE_URL: marker, VITE_SUPABASE_PUBLISHABLE_KEY: marker },
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 1)
+  assert.doesNotMatch(result.stdout + result.stderr, new RegExp(marker))
+})
+
+test('Live publish guard permits current main, rejects stale main and fails closed', async () => {
+  assert.equal((await runPublishGuard({ source: liveDeploy })).outputs.current, 'true')
+  assert.equal((await runPublishGuard({ source: liveDeploy, current: false })).outputs.current, 'false')
+  for (const config of [{ account: '' }, { account: 'invalid' }, { token: '' }, { token: ' ' }]) {
+    const result = await runPublishGuard({ ...config, source: liveDeploy })
+    assert.equal(result.failures.length, 1)
+    assert.equal(result.calls, 0)
+    assert.equal(result.outputs.current, undefined)
+  }
+  await assert.rejects(runPublishGuard({ source: liveDeploy, apiError: true }), /fixture API unavailable/)
 })

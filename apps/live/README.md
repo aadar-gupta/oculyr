@@ -1,6 +1,6 @@
 # Oculyr Live
 
-Receive one Studio-generated session QR, choose synchronization and perform from a complete in-memory text snapshot. Published at https://oculyr-live.pages.dev (deployment `e155c30f`, validated worktree based on `816bc94`; source changes remain uncommitted).
+Receive one Studio-generated session QR, choose synchronization and perform from a complete in-memory text snapshot. Published at https://oculyr-live.pages.dev (deployment `ad603270`, committed revision `af488ef`).
 
 ## Session flow
 
@@ -33,7 +33,13 @@ No persistent local preview is left running. After a build, start one with `npm 
 
 ## Deployment
 
-Cloudflare Pages project: `oculyr-live`; production branch: `main`; output: `apps/live/dist`. Direct Upload is not automatic Git deployment. Deployments require explicit approval. Keep the exact backend CORS origins and `public/_headers` CSP synchronized with the approved public hosts/backend; never allow arbitrary preview origins.
+Cloudflare Pages project: `oculyr-live`; production branch: `main`; output: `apps/live/dist`.
+
+The proposed GitHub Actions integration in `.github/workflows/quality-checks.yml` publishes pushes to `main`, including merged pull requests, after every required quality check succeeds. Commit/push the pipeline changes to activate it. Pull requests, other branches and manual workflow dispatch run checks without publishing.
+
+The configured release build validates hosted public configuration with `scripts/live-release-config.mjs`, then creates a same-run, commit-specific artifact. A separate pinned upload job has no checkout/install/build scripts, serializes Live production uploads and rejects stale main commits. Cloudflare credentials are available only to the publishing/settings-check steps, never dependency installation or the app build.
+
+Repository variables `LIVE_SUPABASE_URL`, `LIVE_SUPABASE_PUBLISHABLE_KEY` and `CLOUDFLARE_ACCOUNT_ID` are configured. Publishing reuses the existing `CLOUDFLARE_API_TOKEN` repository secret used by Studio; no interactive OAuth credential was exported. Direct Upload itself does not enable auto-deployment without the committed workflow. Keep the exact backend CORS origins and `public/_headers` CSP synchronized with the approved public hosts/backend; never allow arbitrary preview origins.
 
 The stable Pages URL works. `live.oculyr.app` and `www.live.oculyr.app` are bound but pending DNS/validation. In Cloudflare DNS, add DNS-only CNAME records named `live` and `www.live`, both targeting `oculyr-live.pages.dev`. Do not change root, Studio or mail records.
 
