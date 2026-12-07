@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { accountRequest, create, emailLink, expect, library, password, saved, signIn, signup, signupPending, test } from './fixtures.js'
 
-test('real confirmation, cloud editing, reload, account settings and logout work', async ({ page }, info) => {
+test('real confirmation, cloud editing, reload, account settings and logout work', async ({ page }) => {
   await page.goto('/library')
   await expect(page.getByRole('heading', { name: 'Sign in to Studio' })).toBeVisible()
   const email = await signup(page)
@@ -18,7 +18,6 @@ test('real confirmation, cloud editing, reload, account settings and logout work
   await saved(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await page.screenshot({ path: info.outputPath('cloud-editor.png'), fullPage: true })
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Display name').fill('Local test writer')
   await page.getByLabel('Account theme').selectOption('light')
@@ -224,14 +223,13 @@ test('cloud folders and destructive script actions round trip through authorized
   await expect(page.locator('.text-card')).toHaveCount(1)
 })
 
-test('authentication is keyboard usable and auth forms pass mobile/desktop accessibility', async ({ page }, info) => {
+test('authentication is keyboard usable and auth forms pass mobile/desktop accessibility', async ({ page }) => {
   await page.goto('/auth/sign-in')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByLabel('Email', { exact: true }).focus()
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: info.outputPath('sign-in.png'), fullPage: true })
   await page.getByRole('link', { name: 'Create an account', exact: true }).click()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('link', { name: 'Return to sign in', exact: true }).click()

@@ -2,7 +2,22 @@ import { randomUUID } from 'node:crypto'
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-export const test = base
+export const test = base.extend<{ privateCaptureGuard: void }>({
+  privateCaptureGuard: [async ({ context }, use) => {
+    const deny = async () => { throw new Error('Private browser capture is prohibited.') }
+    const protect = (page: Page) => {
+      page.screenshot = deny
+      page.pdf = deny
+      page.video = () => null
+    }
+    context.pages().forEach(protect)
+    context.on('page', protect)
+    context.tracing.start = deny
+    context.tracing.startChunk = deny
+    await use()
+    context.off('page', protect)
+  }, { auto: true }],
+})
 export { expect }
 export const saved = (page: Page) => expect(page.locator('[data-workspace="cloud"]')).toHaveAttribute('data-save-state','saved')
 export const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()

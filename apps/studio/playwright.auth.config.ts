@@ -4,12 +4,14 @@ import process from 'node:process'
 const override = process.env.PLAYWRIGHT_WORKERS?.trim()
 const workers = override === undefined ? 2 : Number(override)
 if ((override !== undefined && !/^\d+$/.test(override)) || !Number.isSafeInteger(workers) || workers < 1) throw new Error('PLAYWRIGHT_WORKERS must be a positive safe integer')
-if (process.env.VITE_SUPABASE_URL !== 'http://127.0.0.1:55321' || !process.env.OCULYR_TEST_PASSWORD) throw new Error('Run the isolated local Auth test wrapper.')
+if (process.env.VITE_SUPABASE_URL !== 'http://127.0.0.1:55321' || !process.env.OCULYR_TEST_PASSWORD
+  || process.env.OCULYR_AUTH_ARTIFACT_GUARD !== '1') throw new Error('Run the isolated local Auth test wrapper.')
 export default defineConfig({
   testDir: './e2e-auth', fullyParallel: true, workers, timeout: 60_000, forbidOnly: Boolean(process.env.CI),
-  retries: 0, outputDir: '../../test-results/studio-auth',
-  reporter: [['list'], ['junit', { outputFile: '../../test-results/studio-auth.xml' }],
-    ['html', { outputFolder: '../../playwright-report/studio-auth', open: 'never' }]],
+  retries: 0, outputDir: '../../test-results/studio-auth', preserveOutput: 'never',
+  // Never use list/HTML/built-in JUnit: even escaped or compressed failure
+  // diagnostics can include a bearer QR or the complete private snapshot.
+  reporter: [['../../scripts/secret-redaction.mjs']],
   use: { baseURL: 'http://127.0.0.1:4176', browserName: 'chromium', trace: 'off', screenshot: 'off', video: 'off' },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 1000 } } },

@@ -54,7 +54,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
             if (store.mutate(state => duplicateText(state, script.id, id))) navigate(`/scripts/${id}`)
           }}><Copy size={16} />Duplicate</button>
           <button className="primary" onClick={() => setPreview(true)}><Play size={17} />Preview</button>
-          {store.kind === 'cloud' && <Link className="secondary" to="/settings" state={{ sendScriptId: script.id }}>Send to Live</Link>}
+          {store.kind === 'cloud' && <Link className="secondary button-link" to="/settings" state={{ sendScriptId: script.id }}>Generate session QR</Link>}
         </div>
       </div>
       <div className="editor-layout">

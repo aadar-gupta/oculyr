@@ -1,4 +1,4 @@
 import { createContext } from 'react'
-import type { HandoffStore } from './handoff-store'
+import type { OfferStore } from './offer-store'
 
-export const HandoffContext = createContext<HandoffStore | null>(null)
+export const HandoffContext = createContext<OfferStore | null>(null)

@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { readFile, readdir, rm } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { databaseLock, studioTestLock } from './database-lock.mjs'
 import { startLocalConnect } from './connect-runtime.mjs'
-import { hasSecrets, redactSecrets } from './secret-redaction.mjs'
+import { assertNoAuthCaptures, clearAuthReports, redactSecrets, scanAuthReports, validateAuthJUnit } from './secret-redaction.mjs'
 
 if (process.argv.length !== 2) throw new Error('Auth browser tests accept no remote targets or extra flags.')
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -34,21 +34,17 @@ env.OCULYR_STUDIO_TEST_LOCK_TOKEN = preview.token
 env.OCULYR_DB_LOCK_TOKEN = lock.token
 let runtime
 const protectedValues = []
-const reports = ['test-results/studio-auth', 'test-results/studio-auth.xml', 'playwright-report/studio-auth']
-async function scanReports(path) {
-  const entries = await readdir(path, { withFileTypes: true }).catch(() => null)
-  if (entries) {
-    for (const entry of entries) await scanReports(`${path}/${entry.name}`)
-    return
-  }
-  const content = await readFile(path, 'utf8').catch(() => '')
-  if (hasSecrets(content, protectedValues)) {
-    for (const report of reports) await rm(`${root}/${report}`, { recursive: true, force: true })
-    throw new Error('Unsafe credential-bearing Auth/Connect reports were suppressed.')
+async function checkCaptureSources(path) {
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.isDirectory()) await checkCaptureSources(`${path}/${entry.name}`)
+    else if (entry.isFile() && /\.(?:[cm]?[jt]s|tsx)$/.test(entry.name)) {
+      if (/\.spec\./.test(entry.name)) assertNoAuthCaptures(await readFile(`${path}/${entry.name}`, 'utf8'))
+    } else throw new Error('Unexpected protected Auth test source.')
   }
 }
 try {
-  for (const report of reports) await rm(`${root}/${report}`, { recursive: true, force: true })
+  await clearAuthReports()
+  await checkCaptureSources(`${root}/apps/studio/e2e-auth`)
   await run(process.execPath, ['scripts/database.mjs','stop'])
   await run(process.execPath, ['scripts/database.mjs','start'])
   await run(process.execPath, ['scripts/database.mjs','reset'])
@@ -75,8 +71,23 @@ try {
     const content = await readFile(`${root}/apps/studio/dist-auth/assets/${name}`,'utf8')
     if (content.includes(env.OCULYR_TEST_PASSWORD)) throw new Error('Refusing a bundle containing a private test credential.')
   }
-  try { await run('npm', ['run','test:browser:auth','-w','apps/studio']) }
-  finally { for (const report of reports) await scanReports(`${root}/${report}`) }
+  // Do not print browser subprocess output, even after plaintext redaction:
+  // assertion diagnostics can contain encoded QR images or private text.
+  // Preload in the runner and every Node worker before Playwright imports fs.
+  env.OCULYR_AUTH_ARTIFACT_GUARD = '1'
+  env.NODE_OPTIONS = `--import=${new URL('./secret-redaction.mjs', import.meta.url).href}`
+  try { await run('npm', ['run','test:browser:auth','-w','apps/studio'], true) }
+  finally {
+    await scanAuthReports(root, protectedValues)
+    const report = await readFile(`${root}/test-results/studio-auth.xml`)
+    const counts = validateAuthJUnit(report, protectedValues)
+    console.log(`Studio Auth: ${counts.tests} checks, ${counts.failures} failures, ${counts.skipped} skipped.`)
+    // Attributes are safe only because the complete XML passed the canonical
+    // allowlist above; never print test-provided titles or failure messages.
+    for (const match of report.toString().matchAll(/<testcase ([^>]+)><failure\/>/g)) {
+      console.log(`Auth failure metadata: ${match[1]}`)
+    }
+  }
 } finally {
   try {
     try { await runtime?.stop() }

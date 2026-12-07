@@ -221,17 +221,18 @@ jobs:
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
       - name: Test real local Auth, cloud saves, one-text sending, pending cancellation and isolation
         run: npm run test:browser:studio:auth
-      - name: Upload credential-scanned Auth/cloud/session reports
+      - name: Validate metadata-only Auth JUnit after success or failure
+        id: auth_artifacts
         if: always()
+        run: node scripts/secret-redaction.mjs --scan-auth-reports
+      - name: Upload only structurally validated metadata-only Auth JUnit
+        if: always() && steps.auth_artifacts.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: studio-auth-reports
-          path: |
-            test-results/studio-auth/
-            test-results/studio-auth.xml
-            playwright-report/studio-auth/
+          path: test-results/studio-auth.xml
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
       - name: Stop isolated local services
         if: always()
         run: npm run db:stop
