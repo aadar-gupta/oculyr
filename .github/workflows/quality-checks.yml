@@ -144,6 +144,8 @@ jobs:
         run: npm exec -w apps/live -- playwright install --with-deps chromium
       - name: Build Live and test production routes, input, playback and accessibility
         run: npm run test:browser:live
+        env:
+          PLAYWRIGHT_WORKERS: '5'
       - name: Upload Live browser reports, failure traces and screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -174,6 +176,8 @@ jobs:
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
       - name: Build Studio and test fail-closed configuration and absence of local fallback
         run: npm run test:browser:studio
+        env:
+          PLAYWRIGHT_WORKERS: '5'
       - name: Upload Studio browser reports, failure traces and screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -224,6 +228,8 @@ jobs:
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
       - name: Test Supabase-only Auth, editing, cloud saves, QR offers and account isolation
         run: npm run test:browser:studio:auth
+        env:
+          PLAYWRIGHT_WORKERS: '5'
       - name: Validate metadata-only Auth JUnit after success or failure
         id: auth_artifacts
         if: always()

@@ -18,6 +18,17 @@ const publicEnv = {
 }
 const jwt = role => `${Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')}.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.fixture`
 
+test('CI scopes five workers to parallel browser suites and keeps private Live sessions serial', () => {
+  for (const [name, command] of [
+    ['live_browser', 'test:browser:live'], ['studio_browser', 'test:browser:studio'],
+    ['studio_auth', 'test:browser:studio:auth'],
+  ]) assert.ok(job(name)?.includes(`run: npm run ${command}\n        env:\n          PLAYWRIGHT_WORKERS: '5'\n`))
+  assert.equal((workflow.match(/PLAYWRIGHT_WORKERS:/g) ?? []).length, 3)
+  assert.doesNotMatch(job('live_sessions'), /PLAYWRIGHT_WORKERS:/)
+  const privateConfig = readFileSync(new URL('../apps/live/playwright.session.config.ts', import.meta.url), 'utf8')
+  assert.match(privateConfig, /fullyParallel: false, workers: 1/)
+})
+
 test('production configuration accepts public hosted builds, including legacy anon keys', () => {
   validateStudioReleaseConfig(publicEnv)
   validateStudioReleaseConfig({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: jwt('anon') })
