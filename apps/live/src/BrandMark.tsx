@@ -44,7 +44,7 @@ export function BrandMark() {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             event.preventDefault(); live.goHome()
           }}>
-          <div className="live-identity-content">
+          <div className={compact ? 'live-identity-content' : 'live-identity-content live-identity-inline'}>
           <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
             width={artwork.intrinsicWidth} height={artwork.intrinsicHeight} alt={BRAND.name} />
           {!compact && <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>Live</TextView>}

@@ -154,6 +154,10 @@
   min-inline-size: 0;
 }
 
+.live-identity-inline {
+  display: flex;
+}
+
 .reading-cues {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -223,6 +227,7 @@
 
 .live-wordmark {
   inline-size: 65%;
+  min-inline-size: 0;
   block-size: auto;
   object-fit: contain;
 }

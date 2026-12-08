@@ -1,7 +1,24 @@
 import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { BRAND } from '@oculyr/shared-types'
-import { capture, expect, headerAction, openAdvanced, openTiming, receiveSample, selectSyncMode, test } from './fixtures.js'
+import type { Page } from '@playwright/test'
+import { capture, expect, headerAction, noOverflow, openAdvanced, openTiming, receiveSample, selectSyncMode, test } from './fixtures.js'
+
+async function adjacentIdentity(page: Page) {
+  const banner = page.getByRole('banner', { name: 'Oculyr Live' })
+  const logo = banner.getByRole('img', { name: 'Oculyr', exact: true })
+  const label = banner.getByText('Live', { exact: true })
+  await expect(logo).toBeInViewport({ ratio: 1 })
+  await expect(label).toBeInViewport({ ratio: 1 })
+  const gap = await banner.locator('.live-identity-content').evaluate(element => Number.parseFloat(getComputedStyle(element).columnGap))
+  await expect.poll(async () => {
+    const image = await logo.boundingBox()
+    const text = await label.boundingBox()
+    if (!image || !text) return false
+    return Math.abs(text.x - image.x - image.width - gap) < 1
+      && Math.abs(text.y + text.height / 2 - image.y - image.height / 2) < 1
+  }).toBe(true)
+}
 
 test('full Live branding stays visible across navigation, timing, settings and missing screens', async ({ page }, info) => {
   for (const [name, route] of [
@@ -17,6 +34,7 @@ test('full Live branding stays visible across navigation, timing, settings and m
     await expect(logo).toHaveAttribute('src', '/oculyr-wordmark.webp')
     await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     await expect(banner.getByText('Live', { exact: true })).toBeVisible()
+    await adjacentIdentity(page)
     await expect(banner.getByRole('link', { name: 'Oculyr Live Home', exact: true })).toBeVisible()
     await expect(banner.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     await capture(page, info.outputPath(`branded-${name}.png`))
@@ -25,6 +43,20 @@ test('full Live branding stays visible across navigation, timing, settings and m
   await openAdvanced(page)
   await expect(page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })).toBeInViewport()
   await capture(page, info.outputPath('branded-advanced.png'))
+})
+
+test('wordmark and Live label stay adjacent in Meta, desktop and narrow browser layouts', async ({ page }, info) => {
+  for (const viewport of [{ width: 600, height: 600 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
+    await adjacentIdentity(page)
+    await noOverflow(page)
+    const label = (await page.getByRole('banner').getByText('Live', { exact: true }).boundingBox())!
+    const help = (await page.getByRole('button', { name: 'Help', exact: true }).boundingBox())!
+    expect(label.x + label.width).toBeLessThanOrEqual(help.x)
+    await capture(page, info.outputPath(`adjacent-branding-${viewport.width}.png`))
+  }
 })
 
 test('compact performance keeps the original eye and the previous/current/upcoming hierarchy', async ({ page }, info) => {
