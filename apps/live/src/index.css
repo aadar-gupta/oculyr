@@ -11,6 +11,16 @@ html {
   color-scheme: dark;
 }
 
+.live-startup {
+  max-inline-size: 100%;
+  padding: var(--uit-spacing-large);
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--uit-color-text-primary);
+}
+
+.live-startup a { color: inherit; }
+
 #root {
   display: grid;
   place-items: center;
