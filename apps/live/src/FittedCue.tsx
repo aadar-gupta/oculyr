@@ -8,7 +8,10 @@ export function FittedCue({ text, maximum, primary = false, overflow }: {
   const content = useRef<HTMLDivElement>(null)
   const sizes = useMemo(() => {
     if (!primary) return maximum === TextStyle.META1 ? [TextStyle.META1] : [TextStyle.BODY2, TextStyle.META1]
-    const all: TextStyle[] = [TextStyle.HEADING1, TextStyle.HEADING2, TextStyle.BODY1_EMPHASIZED, TextStyle.BODY2_EMPHASIZED]
+    const all: TextStyle[] = [
+      TextStyle.HEADING1, TextStyle.HEADING2, TextStyle.BODY1_EMPHASIZED,
+      TextStyle.BODY2_EMPHASIZED, TextStyle.LABEL_EMPHASIZED,
+    ]
     return all.slice(Math.max(0, all.indexOf(maximum)))
   }, [maximum, primary])
   const [fit, setFit] = useState({ text, maximum, level: 0, failed: false })

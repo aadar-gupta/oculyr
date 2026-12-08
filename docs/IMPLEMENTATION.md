@@ -633,6 +633,15 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Live correction — Readable fallback for maximum-length emoji cues
+
+- Inspected failed GitHub Actions run `47996768704`: 91 synthetic Live checks passed; the maximum Latin/CJK/emoji cue scenario failed again on retry when the three-cue layout replaced its 80-emoji current cue with “Use Single cue layout.” CI screenshots showed different emoji wrapping from the passing macOS baseline.
+- Extended only the primary cue's existing fitting ladder in `apps/live/src/FittedCue.tsx` with public Toolkit `TextStyle.LABEL_EMPHASIZED` (24px), below the existing 28px body minimum. Larger styles remain preferred; real overflow still retains its warning/pause behavior. No text truncation, custom font metrics, toolkit patches or layout changes were introduced.
+- Added a synthetic browser regression that narrows the app-owned current-cue block, reproducing the same overflow fallback locally before the source fix. After the fix it verifies all 80 emoji remain visible at 24px and fit both measured dimensions without scrolling. The original all-layout Latin/CJK/emoji test and its 24px readability floor are unchanged.
+- Passed `npm run test:browser:live` (93/93, including its production Live build/typecheck), `npm run test:coverage` (359 tests; unchanged coverage thresholds), `npm run typecheck:tests`, Live's lint stage within `npm run lint --workspaces --if-present`, and the unchanged official `validate-app-structure.mjs apps/live/src` validator.
+- Combined-tree `npm run build` stopped in concurrent Studio work because `CloudStudioProvider.tsx`, `handoff-context.ts` and `TextSend.tsx` import missing `./send-store`; Studio was not repaired by this checkpoint. Workspace lint likewise stopped on `apps/studio/e2e-auth/fixtures.ts:41` (`preserve-caught-error`). No full-CI, new Linux CI, simulator or hardware pass is claimed. Existing Vite chunk warnings remain. Studio/shared/backend sources, dependencies and validators were not changed; no commit, push or deployment was performed.
+- Suggested commit: `fix(live): fit maximum emoji cues with readable toolkit fallback`.
+
 ### Studio editor — Inline type/description and Move picker
 
 - Verified the user's per-text save commit/push as `f017441`, then implemented only the requested Studio editor layout. Removed the Text details surface; relocated the existing Song/Speech selector to the line under the project title, put the description beneath it, and moved saved/unsaved/error feedback beside the per-text save controls. Sync settings remain in the inspector. No persistence, timing, account or transport contract changed.

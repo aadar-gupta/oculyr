@@ -69,6 +69,29 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
+test('a maximum emoji cue refits below body size when the reading width shrinks', async ({ page }) => {
+  const text = '🙂'.repeat(80)
+  const source = sampleScript(LONG_ID)
+  await receiveSample(page, LONG_ID, { cues: source.cues.map(cue => ({ ...cue, text })) })
+  await selectSyncMode(page, 'Manual')
+  const cue = page.getByTestId('current-cue')
+  await expect(cue).toHaveText(text)
+  // Exercise wider fallback glyphs without depending on the host's emoji font.
+  await cue.evaluate(element => { element.style.inlineSize = '60%' })
+  await expect(cue.locator('[data-fit-failed]')).toHaveAttribute('data-fit-failed', 'false')
+  await expect(cue).toHaveText(text)
+  await expect.poll(() => cue.getByRole('heading').evaluate(element =>
+    Number.parseFloat(getComputedStyle(element).fontSize),
+  )).toBe(24)
+  await expect.poll(() => cue.evaluate(element => {
+    const viewport = element.querySelector('.fitted-cue')!
+    const content = element.querySelector('.fitted-cue-content')!
+    return content.scrollWidth <= viewport.clientWidth
+      && content.getBoundingClientRect().height <= viewport.clientHeight
+  })).toBe(true)
+  await noInternalScrolling(page)
+})
+
 test('every settings and Advanced page fits the Meta display and exposes unique controls', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
