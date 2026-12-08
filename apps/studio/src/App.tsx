@@ -13,6 +13,7 @@ import { useAuth } from './auth-context'
 import { AuthFrame, AuthScreens } from './AuthScreens'
 import { brandStyle } from './brand-style'
 import { Dialog } from './components'
+import { DeveloperFooter } from './DeveloperFooter'
 import './App.css'
 
 function Shell() {
@@ -89,6 +90,7 @@ function Shell() {
               <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/library">Return to your library</Link></div>} />
             </Routes>}
         </main>
+        <DeveloperFooter />
         {leaving && <Dialog title="Keep your unsaved writing" onClose={() => setLeaving(false)}>
           <p>Your edits have not all reached the cloud. Export them before leaving or explicitly discard them.</p>
           <div className="form-actions">

@@ -45,6 +45,8 @@
 .eyebrow { display: block; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .16em; margin-bottom: 7px; }
 .studio-app .text-action { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; padding: 5px 0; }
 .studio-app .text-action:hover { text-decoration: underline; }
+.developer-footer { padding: 16px 24px 28px; text-align: center; color: var(--muted); font-size: 12px; }
+.studio-app .developer-footer a { text-decoration: underline; }
 .skip-link { position: fixed; top: -100px; left: 20px; z-index: 100; padding: 12px 18px; background: var(--brand-mint); color: var(--brand-obsidian) !important; border-radius: 8px; }
 .skip-link:focus { top: 12px; }
 .studio-brand { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 6px 8px; border-radius: 8px; background: var(--brand-obsidian); }

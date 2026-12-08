@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { safeDestination } from './auth-config'
 import { brandStyle } from './brand-style'
+import { DeveloperFooter } from './DeveloperFooter'
 
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return <div className="studio-app auth-app" data-theme="dark" style={brandStyle}>
@@ -11,6 +12,7 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
       <img src="/oculyr-wordmark.webp" alt="Oculyr" width={384} height={75} /><span>STUDIO</span>
     </Link></header>
     <main className="auth-main"><section className="surface auth-card"><h1>{title}</h1>{children}</section></main>
+    <DeveloperFooter />
   </div>
 }
 
