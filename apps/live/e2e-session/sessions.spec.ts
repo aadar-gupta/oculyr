@@ -123,6 +123,11 @@ test('short code cannot authorize receipt and the actual receiver proof cannot r
 for (const terminal of ['cancelled', 'expired'] as const) {
   test(`a ${terminal} pending handoff cannot install text or automatically retry`, async ({ page, owner }) => {
     const script = await owner.save('speech', 3)
+    let starts = 0; let consumes = 0
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
+      if (/\/handoffs\/[^/]+\/consume$/.test(request.url())) consumes++
+    })
     let release = () => {}; const held = new Promise<void>(resolve => { release = resolve })
     await page.route(polls, async route => { await held; await route.continue().catch(() => {}) })
     try {
@@ -130,12 +135,47 @@ for (const terminal of ['cancelled', 'expired'] as const) {
       if (terminal === 'cancelled') await owner.cancel(receipt.id)
       else await owner.expire(receipt.id)
       release()
-      await expect(page.getByRole('alert')).toBeVisible()
+      // Traffic cleanup clears expired proof authority too, so its 404 cannot
+      // distinguish expiry from cancellation. Both end the pending session.
+      await expect(page.getByRole('status')).toHaveText('Session ended.')
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'End session', exact: true })).toHaveCount(0)
       await expect(page.getByTestId('session-code')).toHaveCount(0)
       await expect(page.getByTestId('current-cue')).toHaveCount(0); await privateStateEmpty(page, script)
+      const before = starts
+      await page.waitForTimeout(500)
+      expect(starts).toBe(before); expect(consumes).toBe(0)
     } finally { release(); await page.unrouteAll({ behavior: 'wait' }) }
   })
 }
+
+test('Studio cancellation wins an in-flight consume and Live starts clean only on explicit activation', async ({ page, owner }) => {
+  const script = await owner.save('speech', 3)
+  let release = () => {}; let arrived = () => {}; let calls = 0
+  const held = new Promise<void>(resolve => { release = resolve })
+  const entered = new Promise<void>(resolve => { arrived = resolve })
+  await page.route(consumes, async route => {
+    calls++; arrived(); await held
+    await route.continue().catch(() => {})
+  })
+  try {
+    await page.goto('/'); const code = await start(page)
+    const receipt = await owner.send(script, code); await entered
+    await owner.cancel(receipt.id); release()
+    await expect(page.getByRole('status')).toHaveText('Session ended.')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByTestId('session-code')).toHaveCount(0)
+    await expect(page.getByTestId('current-cue')).toHaveCount(0)
+    await page.waitForTimeout(500); expect(calls).toBe(1)
+    await privateStateEmpty(page, script)
+    const fresh = await start(page)
+    expect(fresh === code).toBe(false)
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await page.getByRole('button', { name: 'End session', exact: true }).click()
+    await expect(page.getByTestId('session-code')).toHaveCount(0)
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }) }
+})
 
 test('lost successful consume response is never replayed or installed', async ({ page, owner }) => {
   const script = await owner.save('speech', 3); let calls = 0

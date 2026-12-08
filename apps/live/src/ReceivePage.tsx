@@ -47,7 +47,7 @@ export function ReceivePage() {
         </> : <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}>
           {phase === 'starting' ? 'Starting session…' : phase === 'loading' || script ? 'Loading text…' : 'Live session'}
         </TextView>}
-        {issue && <div role="alert"><TextView as="p" textStyle={TextStyle.BODY2}>{issue}</TextView></div>}
+        {issue && <div role={phase === 'idle' && !live.receiveIssue ? 'status' : 'alert'}><TextView as="p" textStyle={TextStyle.BODY2}>{issue}</TextView></div>}
         {live.receive.cooldownUntil > now && <TextView as="p" textStyle={TextStyle.META1}
           textColor={TextColor.SECONDARY} role="status">
           Try again at {new Date(live.receive.cooldownUntil).toLocaleTimeString()}

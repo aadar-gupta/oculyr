@@ -133,6 +133,13 @@ export class ReceiverStore {
     } catch (error) {
       loaded?.end()
       if (generation !== this.#generation || (operation.signal.aborted && !consuming)) return
+      if (!loaded && error instanceof ConnectError && error.kind === 'unavailable') {
+        // Sender cancellation removes the receiver authority. A missing request
+        // can also have another terminal cause; never infer cancellation or replay.
+        this.#release(false)
+        this.#publish({ phase: 'idle', ticket: null, script: null, error: 'Session ended.' })
+        return
+      }
       this.#failure(error, overLimit
         ? `A line exceeds ${MAX_CUE_CHARACTERS} characters. Split it in Studio and start a new session.` : failed)
     } finally {
