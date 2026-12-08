@@ -216,19 +216,38 @@ test('over-limit text still saves unchanged but cannot attach until manually spl
 test('uncertain attachment retains a text-scoped status and cancellation target without replay', async ({ page, liveSession }) => {
   const receiver = await liveSession()
   await signup(page); await create(page, 'Uncertain delivery')
-  let sends = 0
-  await page.route(endpoint, async route => {
-    sends++; const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
-    await response.dispose(); await route.abort('failed')
+  let sends = 0; let posts = 0
+  let dropped!: (succeeded: boolean) => void
+  const lostResponse = new Promise<boolean>(resolve => { dropped = resolve })
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/handoffs/attach')) posts++
   })
-  await popup(page); await submit(page, receiver.ticket.code)
-  await expect(dialog(page).getByText('Delivery status unknown — check status', { exact: true })).toBeVisible()
-  await page.unrouteAll({ behavior: 'wait' }); await close(page); await popup(page)
-  expect(sends).toBe(1)
-  await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveValue('')
-  await dialog(page).getByRole('button', { name: 'Check status', exact: true }).click(); await sent(page)
-  await cancel(page); await expect(dialog(page).getByText('Delivery cancelled', { exact: true })).toBeVisible()
-  expect(await receiver.consume().then(value => { value.end(); return false }, () => true)).toBe(true)
+  await page.route(endpoint, async route => {
+    if (route.request().method() !== 'POST') { await route.continue(); return }
+    sends++
+    let succeeded = false
+    try {
+      const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
+      succeeded = response.status() === 200
+      await response.dispose(); await route.abort('failed')
+    } finally { dropped(succeeded) }
+  })
+  try {
+    await popup(page); await submit(page, receiver.ticket.code)
+    expect(await lostResponse).toBe(true)
+    await expect(dialog(page).getByText('Delivery status unknown — check status', { exact: true })).toBeVisible()
+    await expect(dialog(page).getByRole('button', { name: 'Check status', exact: true })).toBeEnabled()
+    await page.unrouteAll({ behavior: 'wait' }); await close(page); await popup(page)
+    expect(sends).toBe(1); expect(posts).toBe(1)
+    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveValue('')
+    await submit(page, receiver.ticket.code)
+    await expect(dialog(page).getByRole('alert')).toHaveText('This session is unavailable. Start a fresh session in Live.')
+    expect(posts).toBe(1)
+    await dialog(page).getByRole('button', { name: 'Check status', exact: true }).click(); await sent(page)
+    await cancel(page); await expect(dialog(page).getByText('Delivery cancelled', { exact: true })).toBeVisible()
+    expect(posts).toBe(1)
+    expect(await receiver.consume().then(value => { value.end(); return false }, () => true)).toBe(true)
+  } finally { await page.unrouteAll({ behavior: 'wait' }) }
 })
 
 test('closing during lookup prevents attachment and clears the entered code', async ({ page, liveSession }) => {

@@ -637,6 +637,14 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Studio Auth correction — Synchronize the lost-success attachment test
+
+- Investigated the recurring `offers.spec.ts:227` failure against its committed source: the single-send assertion in the uncertain-attachment scenario. The original route counter included non-POST traffic and the test could treat a provisional unknown receipt as a completed network failure. The protected report does not expose the counter's actual value, so no production duplicate-send cause is inferred from that line alone.
+- Changed only the protected Studio spec: forward non-POST traffic normally, count attachment POSTs independently at the page/request and route-interception boundaries, require HTTP 200 before dropping the response, and wait until Check status is enabled before closing/reopening the popup. Retained the one-send, cleared-entry, explicit reconciliation, cancellation and consume-denial checks, with guaranteed route cleanup.
+- Strengthened the scenario with an explicit same-code reuse attempt and final one-POST assertions. The first validation exposed an incorrect new expected-error assumption on both viewports: service-only `handoff_account` permits lookup only while waiting, so a successful attachment causes lookup to return unavailable before the client attempted-ID guard. Corrected that assertion to the exact unavailable message; no application/server behavior was changed.
+- Passed the normal privacy-preserving wrapper twice: `PLAYWRIGHT_WORKERS=5 npm run test:browser:studio:auth` and `CI=1 PLAYWRIGHT_WORKERS=5 npm run test:browser:studio:auth`, each with 36 safety tests and 70 real local Auth/cloud/sending checks, zero failures/skips and no browser retries. Independent `--scan-auth-reports` passed. No private captures, raw child diagnostics, credentials, payloads or DOM were inspected/exported; all artifact guards, quotas and timeouts remain unchanged.
+- `npm run test:browser:studio` passed 20 boundary cases; `npm run test:coverage` passed 401 units; full `npm run typecheck`, `npm run lint`, both production builds and `git diff --check` passed. Studio's existing chunk warning remains. Live and production sender code were not modified. These are local results, not a new hosted CI/full-CI/production transfer claim. No staging, commit, push or deployment performed. Suggested commit: `test(studio): synchronize uncertain attachment regression`.
+
 ### Live reliability — First-visit offline screens, menu focus and deterministic CI tests
 
 - Executed plan `d14a2319-f5e3-489a-a4e4-bbcb450fdfd9`. Reproduced the missing-screen regression before the application fix: the five-worker public run passed 107 cases and failed the new first-visit offline test fetching PerformanceControls with no service-worker controller. Installed shell caching alone does not control an already-open first-visit document.
