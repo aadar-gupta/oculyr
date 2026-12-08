@@ -147,8 +147,18 @@ test('the embedded publish guard fails closed on missing settings or GitHub API 
 
 test('Live release jobs mirror all Studio gates, credential isolation, pins and stale-SHA restrictions', () => {
   const forLive = source => source.replaceAll('studio', 'live').replaceAll('Studio', 'Live').replaceAll('STUDIO', 'LIVE').trim()
-  assert.equal(liveBuild?.trim(), forLive(build))
+  // The public Meta well-known manifest must survive the Live-only artifact upload.
+  assert.equal(liveBuild?.replace('          include-hidden-files: true\n', '').trim(), forLive(build))
   assert.equal(liveDeploy?.trim(), forLive(deploy))
+})
+
+test('only public Live dist uploads retain the hidden Meta manifest directory', () => {
+  const review = job('production_builds')
+  assert.match(review, /path: apps\/\$\{\{ matrix\.app \}\}\/dist\/\n\s+include-hidden-files: \$\{\{ matrix\.app == 'live' \}\}/)
+  assert.match(liveBuild, /path: apps\/live\/dist\/\n\s+include-hidden-files: true\n/)
+  assert.doesNotMatch(build, /include-hidden-files:/)
+  assert.equal((workflow.match(/include-hidden-files:/g) ?? []).length, 2)
+  assert.doesNotMatch(liveBuild, /path: (?:\.|\/|~)|secrets\.|CLOUDFLARE_API_TOKEN/)
 })
 
 test('Live production configuration accepts hosted public keys and rejects unsafe inputs', () => {

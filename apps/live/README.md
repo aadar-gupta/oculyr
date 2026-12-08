@@ -1,12 +1,12 @@
 # Oculyr Live
 
-Start a temporary session, read its nine-character letters-and-numbers code, receive one complete Studio text and perform from memory. This camera-free source revision is not deployed; the public release remains at https://oculyr-live.pages.dev until the separate Studio Save and send checkpoint and approved backend cutover are ready.
+Start a temporary session, read its nine-character letters-and-numbers code, receive one complete Studio text and perform from memory. Studio Save and send is committed as `c99be03`; production handoff availability still requires the approved Supabase migration/function cutover. This launcher-icon revision has not been deployed by this work.
 
 ## Session flow
 
 - Live is optimized for Meta's 600 × 600 display and also works in ordinary laptop/desktop browsers. A centered square is capped at 600 × 600 and bounded by the available viewport; controls are not transform-scaled. The glasses viewport is filled edge to edge. Browser resizing preserves the pending code or received session. Smaller windows have less reading space; 600 × 600 remains the primary layout/readability target.
 - Start session creates one ten-minute request and displays a code such as `ABC 234 XYZ`, plus its expiry time. No camera, pasted payload or Live account login is needed.
-- The intended sender enters that code on the text's Studio page and chooses Save and send. **That Studio frontend is the next checkpoint, not implemented here.** This checkpoint verifies the same authenticated lookup/attachment through real local sender fixtures.
+- The intended sender enters that code on the text's Studio page and chooses Save and send. Studio saves only that selected text, verifies the acknowledged version and sends it without saving unrelated drafts or automatically replaying uncertain delivery.
 - The code routes an attachment, not a download. Live keeps a separate 256-bit proof in memory and consumes exactly one complete saved-version snapshot. Waiting polls only while active/visible; receipt stops polling and needs no continuing connection.
 - Song offers BPM/Manual; Speech offers Manual/Time. Independent timing presets and current cue survive session adjustments. Display controls belong to Live and ignore legacy Studio display values.
 - Home/Exit/End session and Back to the start screen end a loaded session. Settings/help pause without discarding text; closing them never silently resumes playback.
@@ -14,6 +14,18 @@ Start a temporary session, read its nine-character letters-and-numbers code, rec
 - Offline playback works after receiving the whole snapshot. The service worker caches only the public shell/assets; cold offline reload cannot restore private content.
 
 Share the routing code only with your intended sender: someone knowing it could attempt to send their own text first, but cannot download without the receiver proof. Lost creation/attachment/consume responses are never automatically replayed. Interrupted consumption requires a fresh session. Local End clears its proof/text immediately and attempts cancellation once; unreachable requests expire server-side. It cannot recall copies already held elsewhere.
+
+## Launcher icons
+
+The selected artwork is the supplied `Downloads/app-icon-1.png`, matching Oculyr's mint identity. Both original candidates remain unchanged. Derived PNG files are optimized; no image-generation dependency was added.
+
+- Meta fetches `/.well-known/meta-wearables-manifest.json` directly for a root launch such as `https://live.oculyr.app/`. It does not discover its launcher icon from HTML favicon links.
+- The v1 manifest names Oculyr Live, uses the existing brand mint and references `/icons/oculyr-meta.png`. That image is a transparent white-alpha eye symbol, not the finished rounded tile; the system owns its tint/material.
+- `/manifest.webmanifest` and the 64/192/512 PNG assets supply ordinary browser identity. They do not claim maskable treatment or replace the in-app wordmark.
+- `_headers` declares the Meta JSON and standard web-manifest MIME types. Offline caching admits only the six named public launcher files, never handoff responses or private directories.
+- GitHub's Live public-build artifact uploads explicitly retain hidden files so `.well-known` survives delivery. Studio uploads and all release gates, credential isolation, pins and stale-main checks remain intact.
+
+Source: [Meta app icons and manifests](https://wearables.developer.meta.com/docs/develop/webapps/build/app-icons/). Local browser decoding/MIME checks are not evidence that a physical glasses launcher displayed the icon. Installation and native refresh behavior remain unverified.
 
 ## Development and verification
 
@@ -47,6 +59,8 @@ The stable Pages URL, https://live.oculyr.app and https://www.live.oculyr.app no
 Noto Sans Latin is self-hosted with its SIL license at `public/OFL-NotoSans.txt`. External font/style loading is blocked; the toolkit may still log an expected CSP denial for its fallback request.
 
 ## Evidence and limitations
+
+The launcher integration's focused checks pass: 15 icon/offline tests and 14 deployment safeguards, strict test types, both production builds and the unchanged Meta structure validator. Accumulated CI is **not green**: current functional runs failed Studio Auth and private Live scenarios. Those failures are recorded in `docs/IMPLEMENTATION.md`; no private diagnostics/captures were exposed and no assertion, quota or guard was relaxed. Resolve them in a separate functional checkpoint before release.
 
 The reload repair obtained a full `npm run ci` pass: 354 unit tests, 168 synthetic Live checks, 15 real private Live-session checks, both Studio suites, database/concurrency/HTTP gates, strict checks, lint and both builds. The unchanged official Meta structure validator passed. A subsequent browser run after strengthening worker-activation assertions passed the new regressions but reproduced the previously recorded timing-input flake (167/168); do not call that follow-up run all-green. No real production text transfer was tested.
 

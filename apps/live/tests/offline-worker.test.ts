@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
-import { createOfflineWorker } from '../offline-build.js'
+import { createOfflineWorker, LIVE_LAUNCHER_ASSETS } from '../offline-build.js'
 
 interface WorkerEvent {
   waitUntil?: (promise: Promise<unknown>) => void
@@ -8,7 +8,7 @@ interface WorkerEvent {
   request?: { method: string; mode: string; url: string }
 }
 
-function fixture() {
+function fixture(files: readonly string[] = ['index.html', 'assets/app.js']) {
   const handlers = new Map<string, (event: WorkerEvent) => void>()
   const cache = {
     addAll: vi.fn<(urls: string[]) => Promise<void>>().mockResolvedValue(undefined),
@@ -21,7 +21,7 @@ function fixture() {
     delete: vi.fn<(name: string) => Promise<boolean>>().mockResolvedValue(true),
   }
   const fetch = vi.fn<(request: unknown) => Promise<Response>>().mockImplementation(async () => new Response('online'))
-  runInNewContext(createOfflineWorker(['index.html', 'assets/app.js'], 'test'), {
+  runInNewContext(createOfflineWorker(files, 'test'), {
     self: { registration: { scope: 'https://oculyr.test/live/' },
       addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
     caches, fetch, URL, Response,
@@ -30,6 +30,26 @@ function fixture() {
 }
 
 describe('offline worker boundaries', () => {
+  it('caches only explicitly owned public launcher metadata/artwork with their response types intact', async () => {
+    const { handlers, cache, fetch } = fixture(['index.html', ...LIVE_LAUNCHER_ASSETS])
+    for (const path of LIVE_LAUNCHER_ASSETS) {
+      const type = path.endsWith('.png') ? 'image/png' : 'application/json; charset=utf-8'
+      cache.match.mockResolvedValue(new Response('public asset', { headers: { 'Content-Type': type } }))
+      let response: Promise<Response> | undefined
+      handlers.get('fetch')!({
+        request: { method: 'GET', mode: 'cors', url: `https://oculyr.test/live/${path}` },
+        respondWith: promise => { response = promise },
+      })
+      expect((await response!).headers.get('Content-Type')).toBe(type)
+      expect(await (await response!).text()).toBe('public asset')
+    }
+    expect(fetch).not.toHaveBeenCalled()
+    for (const path of ['.well-known/private.json', 'icons/private.png', 'manifest.webmanifest?session=private']) {
+      const respondWith = vi.fn()
+      handlers.get('fetch')!({ request: { method: 'GET', mode: 'cors', url: `https://oculyr.test/live/${path}` }, respondWith })
+      expect(respondWith).not.toHaveBeenCalled()
+    }
+  })
   it('preloads relative assets and cleans only its own obsolete cache versions', async () => {
     const { handlers, cache, caches } = fixture()
     const work: Promise<unknown>[] = []

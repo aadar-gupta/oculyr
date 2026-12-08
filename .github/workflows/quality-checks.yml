@@ -114,6 +114,7 @@ jobs:
         with:
           name: ${{ matrix.app }}-production-build
           path: apps/${{ matrix.app }}/dist/
+          include-hidden-files: ${{ matrix.app == 'live' }}
           if-no-files-found: error
           retention-days: 14
 
@@ -456,6 +457,7 @@ jobs:
         with:
           name: live-pages-release-${{ github.sha }}
           path: apps/live/dist/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 

@@ -7,6 +7,12 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://cbgvfxiissvrcujfkjiz.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
   Cache-Control: no-store
 
+/.well-known/meta-wearables-manifest.json
+  Content-Type: application/json; charset=utf-8
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

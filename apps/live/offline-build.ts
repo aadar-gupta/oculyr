@@ -3,6 +3,12 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
+// Explicit public artwork/metadata only; never cache arbitrary well-known files.
+export const LIVE_LAUNCHER_ASSETS = Object.freeze([
+  '.well-known/meta-wearables-manifest.json', 'manifest.webmanifest',
+  'icons/oculyr-meta.png', 'icons/oculyr-64.png', 'icons/oculyr-192.png', 'icons/oculyr-512.png',
+])
+
 export function createOfflineWorker(files: readonly string[], version: string): string {
   return `
 const PREFIX = 'oculyr-live-shell-v1-';
@@ -70,7 +76,7 @@ export function offlineShellPlugin(): Plugin {
     configResolved(config) { directory = resolve(config.root, config.build.outDir) },
     async closeBundle() {
       const names = (await readdir(directory, { recursive: true })).filter(name =>
-        name.startsWith('assets/') || ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', 'settings-cog.svg'].includes(name),
+        name.startsWith('assets/') || ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', 'settings-cog.svg', ...LIVE_LAUNCHER_ASSETS].includes(name),
       ).filter(name => !name.endsWith('.map')).sort()
       const files: string[] = []
       const hash = createHash('sha256')

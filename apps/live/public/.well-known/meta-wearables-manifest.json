@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Oculyr Live",
+  "description": "Keep your words in sight and in sync with a temporary Live session.",
+  "appearance": {
+    "theme_color": "#B4F6D8",
+    "icon": {
+      "src": "/icons/oculyr-meta.png",
+      "type": "monochrome"
+    }
+  }
+}
