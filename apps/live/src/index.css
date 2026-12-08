@@ -11,6 +11,11 @@ html {
   color-scheme: dark;
 }
 
+#root {
+  display: grid;
+  place-items: center;
+}
+
 body {
   touch-action: none;
   min-inline-size: 0;

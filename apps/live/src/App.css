@@ -1,3 +1,10 @@
+.live-display {
+  inline-size: var(--live-display-width);
+  block-size: var(--live-display-height);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .live-frame {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -435,5 +442,3 @@
 
 .tap-action-groups { display: grid; gap: var(--uit-spacing-xsmall); }
 .timing-presentation-tap .timing-focus { gap: var(--uit-spacing-2xs); }
-
-.display-required { block-size: 100%; box-sizing: border-box; }

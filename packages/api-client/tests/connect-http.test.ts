@@ -38,15 +38,32 @@ describe('bounded Connect HTTP',()=>{
       .rejects.toMatchObject({kind,message:expect.not.stringContaining('private diagnostic')})
     expect(fetch).toHaveBeenCalledTimes(1)
   })
-  it('honors bounded Retry-After and rejects malformed values',async()=>{
-    for(const [raw,kind,retryAfterMs] of [['3','rate',3000],['','protocol',0],['-1','protocol',0],['601','protocol',0],['0','protocol',0]]) {
+  it('preserves rate errors with bounded seconds and safe fallback for malformed Retry-After',async()=>{
+    for(const [raw,retryAfterMs] of [['3',3000],[' 60 ',60000],['',2000],['-1',2000],
+      ['601',600000],['0',0],['1.5',2000],['Infinity',2000],['9'.repeat(128),600000],
+      ['9'.repeat(129),2000],['private diagnostic',2000]]) {
       const fetch=vi.fn(async()=>new Response(null,{status:429,headers:{'retry-after':String(raw)}}))
       await expect(new ConnectHttp({...config,fetch}).request(false,'/device',undefined,null))
-        .rejects.toMatchObject({kind,retryAfterMs})
+        .rejects.toMatchObject({kind:'rate',retryAfterMs,message:expect.not.stringContaining('private diagnostic')})
+      expect(fetch).toHaveBeenCalledOnce()
     }
     const fetch=vi.fn(async()=>new Response(null,{status:429}))
     await expect(new ConnectHttp({...config,fetch}).request(false,'/device',undefined,null))
       .rejects.toMatchObject({kind:'rate',retryAfterMs:2000})
+  })
+  it('parses HTTP-date Retry-After without treating expired or invalid dates as protocol errors',async()=>{
+    vi.useFakeTimers();vi.setSystemTime(new Date('2026-12-08T06:00:00Z'))
+    for(const [raw,retryAfterMs] of [
+      ['Tue, 08 Dec 2026 06:01:00 GMT',60000],['Tue, 08 Dec 2026 06:30:00 GMT',600000],
+      ['Tue, 08 Dec 2026 05:59:00 GMT',0],['Tue, 08 Dec 2026 06:00:00 GMT',0],
+      ['Mon, 08 Dec 2026 06:01:00 GMT',2000],['Tue, 99 Dec 2026 06:01:00 GMT',2000],
+      ['2026-12-08',2000],['NaN',2000],
+    ]) {
+      const fetch=vi.fn(async()=>new Response(null,{status:429,headers:{'retry-after':String(raw)}}))
+      await expect(new ConnectHttp({...config,fetch}).request(false,'/handoffs',{},null))
+        .rejects.toMatchObject({kind:'rate',retryAfterMs})
+      expect(fetch).toHaveBeenCalledOnce()
+    }
   })
   it('bounds outbound JSON before network access',async()=>{
     const fetch=vi.fn(async()=>Response.json({}))

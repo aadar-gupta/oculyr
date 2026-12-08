@@ -1,4 +1,4 @@
-import { App, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { App } from '@wearables-ui-toolkit/mrbd'
 import type { CSSProperties } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { BRAND } from '@oculyr/shared-types'
@@ -17,7 +17,6 @@ import { PerformanceRoute } from './Performance'
 import { BrandMark } from './BrandMark'
 import { PerformanceControls } from './PerformanceControls'
 import { HelpProvider } from './HelpProvider'
-import { LivePage } from './live-theme'
 import './App.css'
 
 const liveTheme = {
@@ -42,45 +41,42 @@ function LiveApp() {
     update()
     return () => { observer.disconnect(); window.removeEventListener('resize', update) }
   }, [])
-  const supportedDisplay = size.width === 600 && size.height === 600
+  const displaySize = Math.min(600, size.width, size.height)
   const syncFocus = useRef<HTMLDivElement>(null)
   const restoreSyncFocus = () => syncFocus.current?.focus({ preventScroll: true })
   return (
     <BrowserRouter>
       <ReactRouterNavigationProvider>
-        <App style={{ ...liveTheme, '--live-display-width': `${size.width}px`, '--live-display-height': `${size.height}px` } as CSSProperties}>
-          {supportedDisplay ? <LiveProvider>
-            <HelpProvider>
-            <div className="live-frame">
-              <BrandMark />
-              <div className="live-route">
-                <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
-                  onTransitionEnd={restoreSyncFocus}>
-                  {({ location }) => (
-                    <Routes location={location}>
-                      <Route path="/" element={<ReceivePage />} />
-                      <Route path="/settings" element={<SettingsPage />} />
-                      <Route path="/scripts/:id" element={<SetupPage focusTarget={syncFocus} />} />
-                      <Route path="/scripts/:id/bpm" element={<BpmPage />} />
-                      <Route path="/scripts/:id/timing" element={<TimingPage />} />
-                      <Route path="/scripts/:id/perform" element={<PerformanceRoute />} />
-                      <Route path="/scripts/:id/controls" element={<PerformanceControls />} />
-                      <Route path="*" element={<MissingPage />} />
-                    </Routes>
-                  )}
-                </ReactRouterPageTransition>
-              </div>
-            </div>
-            </HelpProvider>
-          </LiveProvider> : <LivePage headerText="Meta display required" enableSystemBarInset={false}>
-            <div className="live-copy compact-message display-required" role="status">
-              <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}>Meta display required</TextView>
-              <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                Open Oculyr Live on a 600 × 600 Meta display.
-              </TextView>
-            </div>
-          </LivePage>}
-        </App>
+        <div className="live-display" style={{
+          '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
+        } as CSSProperties}>
+          <App style={liveTheme}>
+            <LiveProvider>
+              <HelpProvider>
+                <div className="live-frame">
+                  <BrandMark />
+                  <div className="live-route">
+                    <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
+                      onTransitionEnd={restoreSyncFocus}>
+                      {({ location }) => (
+                        <Routes location={location}>
+                          <Route path="/" element={<ReceivePage />} />
+                          <Route path="/settings" element={<SettingsPage />} />
+                          <Route path="/scripts/:id" element={<SetupPage focusTarget={syncFocus} />} />
+                          <Route path="/scripts/:id/bpm" element={<BpmPage />} />
+                          <Route path="/scripts/:id/timing" element={<TimingPage />} />
+                          <Route path="/scripts/:id/perform" element={<PerformanceRoute />} />
+                          <Route path="/scripts/:id/controls" element={<PerformanceControls />} />
+                          <Route path="*" element={<MissingPage />} />
+                        </Routes>
+                      )}
+                    </ReactRouterPageTransition>
+                  </div>
+                </div>
+              </HelpProvider>
+            </LiveProvider>
+          </App>
+        </div>
       </ReactRouterNavigationProvider>
     </BrowserRouter>
   )

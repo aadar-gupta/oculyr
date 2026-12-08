@@ -25,7 +25,7 @@
 - `packages/api-client`: transport interfaces/adapters and response validation; do not couple shared domain logic to browser storage.
 - `supabase`: migrations, RLS, transactional operations, Edge Functions, and backend security tests.
 - Keep sample/local data explicitly labeled. Never report local demo data as synchronized or authenticated.
-- Latest approved direction is Live starts/displays code → Studio's open text page saves and sends that exact acknowledged version → Live receives/plays independently. Live targets only Meta's 600 × 600 display; Studio retains desktop/mobile support. Current backend/shared and Live integration is checkpoint A; Studio Save and send is checkpoint B, not yet implemented. Keep frontend checkpoints separate. Legacy QR/device contracts remain tested until explicit retirement; no intermediate incompatible frontend is ready for main's automatic deployment.
+- Latest approved direction is Live starts/displays code → Studio's open text page saves and sends that exact acknowledged version → Live receives/plays independently. Live is optimized for Meta's 600 × 600 display but also works in ordinary browsers in a centered square capped at 600 × 600, bounded by the available viewport without scaling controls. Do not require an exact browser viewport size or discard a session on resize. Studio retains desktop/mobile support. Current backend/shared and Live integration is checkpoint A; Studio Save and send is checkpoint B, not yet implemented. Keep frontend checkpoints separate. Legacy QR/device contracts remain tested until explicit retirement; no intermediate incompatible frontend is ready for main's automatic deployment.
 
 ## Playback correctness
 
@@ -56,7 +56,7 @@
 - Let the Toolkit/browser handle ordinary arrow navigation and select. Preserve system Back and reserved gestures; keep meaningful history within the documented five-entry limit.
 - Continuous drag is optional, must follow official opt-in rules, and must retain discrete directional alternatives.
 - Feature-detect storage/offline capabilities; catch failures and eviction. Stop unnecessary UI updates, polling, and listeners when hidden/unmounted.
-- Meta's published web-app build capability guide lists camera access as unsupported on glasses. The receiver-started code flow replaces scanning entirely, using standard network calls and memory-only proof. Live rejects unsupported viewport sizes without mounting receiver work; this is a support check, not hardware authentication. Public installation QR links are distinct from session transfer. Never claim browser fixtures prove glasses operation or treat native app-install QR recognition as a web-app camera API.
+- Meta's published web-app build capability guide lists camera access as unsupported on glasses. The receiver-started code flow replaces scanning entirely, using standard network calls and memory-only proof. Live's browser-compatible display cap is layout policy, not hardware authentication; receiver initiation still requires explicit Start session. Public installation QR links are distinct from session transfer. Never claim browser fixtures prove glasses operation or treat native app-install QR recognition as a web-app camera API.
 - Do not assume background execution, wake locks, display persistence, secure durable token storage, or continuity through suspension. Record device evidence before claiming support.
 - Never claim the official simulator or physical hardware was tested unless actually used. Browser emulation alone is neither.
 

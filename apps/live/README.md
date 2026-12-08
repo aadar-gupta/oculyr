@@ -4,7 +4,7 @@ Start a temporary session, read its nine-character letters-and-numbers code, rec
 
 ## Session flow
 
-- Live supports only the Meta 600 × 600 display. It sizes from available space; other viewports show an unsupported-display state without mounting receiver work. Studio still supports desktop/mobile.
+- Live is optimized for Meta's 600 × 600 display and also works in ordinary laptop/desktop browsers. A centered square is capped at 600 × 600 and bounded by the available viewport; controls are not transform-scaled. The glasses viewport is filled edge to edge. Browser resizing preserves the pending code or received session. Smaller windows have less reading space; 600 × 600 remains the primary layout/readability target.
 - Start session creates one ten-minute request and displays a code such as `ABC 234 XYZ`, plus its expiry time. No camera, pasted payload or Live account login is needed.
 - The intended sender enters that code on the text's Studio page and chooses Save and send. **That Studio frontend is the next checkpoint, not implemented here.** This checkpoint verifies the same authenticated lookup/attachment through real local sender fixtures.
 - The code routes an attachment, not a download. Live keeps a separate 256-bit proof in memory and consumes exactly one complete saved-version snapshot. Waiting polls only while active/visible; receipt stops polling and needs no continuing connection.

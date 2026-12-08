@@ -48,6 +48,10 @@ export function ReceivePage() {
           {phase === 'starting' ? 'Starting session…' : phase === 'loading' || script ? 'Loading text…' : 'Live session'}
         </TextView>}
         {issue && <div role="alert"><TextView as="p" textStyle={TextStyle.BODY2}>{issue}</TextView></div>}
+        {live.receive.cooldownUntil > now && <TextView as="p" textStyle={TextStyle.META1}
+          textColor={TextColor.SECONDARY} role="status">
+          Try again at {new Date(live.receive.cooldownUntil).toLocaleTimeString()}
+        </TextView>}
       </div>
       <div className="live-action-dock"><ButtonGroup>
         <LiveButton title={pending ? 'End session' : 'Start session'} data-oculyr-primary=""

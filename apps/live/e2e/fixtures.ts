@@ -4,20 +4,29 @@ import { FIRST_ID, SPEECH_ID, installSyntheticSessions, receiveSample } from './
 
 export { FIRST_ID, SPEECH_ID, LONG_ID, receiveSample, sampleScript } from './receive-fixtures.js'
 
-export const test = base.extend<{ runtimeErrors: string[] }>({
-  runtimeErrors: [async ({ page }, use) => {
+export const test = base.extend<{ runtimeErrors: string[]; expectedSessionRateLimit: boolean }>({
+  expectedSessionRateLimit: [false, { option: true }],
+  runtimeErrors: [async ({ page, expectedSessionRateLimit }, use) => {
     await installSyntheticSessions(page)
     const errors: string[] = []
+    let rateLimitErrors = 0
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
       if (message.type() !== 'error') return
       const text = message.text()
+      if (expectedSessionRateLimit
+        && text === 'Failed to load resource: the server responded with a status of 429 (Too Many Requests)'
+        && message.location().url === 'http://127.0.0.1:55321/functions/v1/connect/handoffs') {
+        rateLimitErrors++
+        return
+      }
       const expectedFontDenial = text.startsWith("Loading the stylesheet 'https://fonts.googleapis.com/css2?family=Noto+Sans:")
         && text.includes('violates the following Content Security Policy directive:')
         && text.includes('The action has been blocked.')
       if (!expectedFontDenial) errors.push(text)
     })
     await use(errors)
+    if (expectedSessionRateLimit) expect(rateLimitErrors, 'Only the deliberate session 429 is expected').toBe(1)
     expect(errors, 'No browser runtime or console errors').toEqual([])
   }, { auto: true }],
 })
@@ -227,6 +236,8 @@ export async function railAction(page: Page, name: string, direction: 'ArrowLeft
 }
 
 export async function noOverflow(page: Page) {
+  const viewport = page.viewportSize()!
+  const displaySize = Math.min(600, viewport.width, viewport.height)
   await expect.poll(() => page.evaluate(() => ({
     width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
     height: document.documentElement.clientHeight, scrollHeight: document.documentElement.scrollHeight,
@@ -237,7 +248,7 @@ export async function noOverflow(page: Page) {
   await expect.poll(() => page.locator('.live-frame').evaluate(element => {
     const bounds = element.getBoundingClientRect()
     return { width: bounds.width, height: bounds.height }
-  })).toEqual({ width: 600, height: 600 })
+  })).toEqual({ width: displaySize, height: displaySize })
 }
 
 export async function capture(page: Page, path: string) {

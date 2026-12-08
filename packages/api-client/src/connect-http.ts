@@ -57,6 +57,17 @@ function publicKey(value: string) {
 export function decoded<T>(read: () => T): T {
   try { return read() } catch { throw new ConnectError('protocol') }
 }
+function retryAfterMs(value: string | null): number {
+  const fallback = 2000
+  if (value === null || value.length > 128) return fallback
+  const raw = value.trim()
+  if (/^\d+$/.test(raw)) return Math.min(600_000, Number(raw) * 1000)
+  // Do not let Date.parse interpret malformed numeric delays as calendar dates.
+  if (!/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(raw)) return fallback
+  const date = Date.parse(raw)
+  if (!Number.isFinite(date) || new Date(date).toUTCString() !== raw) return fallback
+  return Math.min(600_000, Math.max(0, date - Date.now()))
+}
 async function boundedResponse(response: Response, signal: AbortSignal): Promise<unknown> {
   const length = response.headers.get('content-length')
   if (length && (!/^\d+$/.test(length) || Number(length) > CONNECT_DOCUMENT_BYTES)) {
@@ -133,12 +144,7 @@ export class ConnectHttp {
           : response.status === 404 ? 'unavailable' : response.status === 409 ? 'conflict'
           : response.status === 410 ? 'expired' : response.status === 429 ? 'rate'
           : response.status >= 500 ? 'network' : 'invalid'
-        let retry = 0
-        if (kind === 'rate') {
-          const raw = response.headers.get('retry-after') ?? '2'
-          if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 600) throw new ConnectError('protocol')
-          retry = Number(raw) * 1000
-        }
+        const retry = kind === 'rate' ? retryAfterMs(response.headers.get('retry-after')) : 0
         throw new ConnectError(kind, retry)
       }
       return await boundedResponse(response, controller.signal)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ConnectError, LoadedSession } from '@oculyr/api-client'
+import { ConnectError, HandoffClient, LoadedSession } from '@oculyr/api-client'
 import { createDefaultDisplay, createDefaultPresets, parseScript } from '@oculyr/shared-types'
 import type { HandoffStatus } from '@oculyr/shared-types'
 import { ReceiverStore } from '../src/receiver-store.js'
@@ -164,6 +164,33 @@ describe('receiver-started memory-only session controller', () => {
     expect(deadline >= 3000 && deadline <= 601_000).toBe(true)
     store.end(); expect(await store.startSession()).toBe(false)
     now = deadline; await store.startSession(); expect(start).toHaveBeenCalledTimes(2)
+  })
+  it.each(['60', 'Tue, 08 Dec 2026 06:01:00 GMT'])('carries HTTP 429 Retry-After %s through session creation', async retryAfter => {
+    let now = Date.parse('2026-12-08T06:00:00Z')
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const fetch = vi.fn(async () => new Response('private gateway diagnostic', {
+      status: 429, headers: { 'retry-after': retryAfter },
+    }))
+    const store = new ReceiverStore(() => new HandoffClient({
+      projectUrl: 'https://fixture.example.invalid',
+      publishableKey: 'sb_publishable_nonAuthorizingUnitFixture', fetch,
+    }), () => now)
+    try {
+      store.start()
+      expect(await store.startSession()).toBe(false)
+      expect(store.getSnapshot()).toMatchObject({
+        phase: 'error', error: 'Too many requests. Wait before starting a new session.',
+        cooldownUntil: now + 60_000, ticket: null, script: null,
+      })
+      store.end()
+      now += 59_999
+      expect(await store.startSession()).toBe(false)
+      expect(fetch).toHaveBeenCalledOnce()
+      now++
+      expect(fetch).toHaveBeenCalledOnce()
+      await store.startSession()
+      expect(fetch).toHaveBeenCalledTimes(2)
+    } finally { store.dispose(); clock.mockRestore() }
   })
   it('does not dispatch creation after synchronous subscriber cancellation', async () => {
     const t = setup(); t.store.start()
