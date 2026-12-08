@@ -32,7 +32,7 @@ export function AuthScreens() {
     : verify ? 'Check your email' : 'Sign in to Studio'
   if (auth.config.kind !== 'configured') return <AuthFrame title="Cloud connection unavailable">
     <p className="muted">{auth.config.kind === 'invalid' ? auth.config.message : 'Cloud authentication is not configured for this build.'}</p>
-    <button className="secondary" onClick={() => { auth.setLocal(true); navigate('/library', { replace: true }) }}>Use local workspace</button>
+    <p>Studio requires a Supabase connection and a signed-in account. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then restart or rebuild Studio.</p>
   </AuthFrame>
   if (location.pathname === '/auth/callback') return <AuthCallback />
   if (update && auth.checking) return <AuthFrame title="Verifying recovery session"><p role="status">Please wait…</p></AuthFrame>
@@ -68,14 +68,14 @@ export function AuthScreens() {
             : 'Sign-in failed. Check your email and password, or reset your password.')
           return
         }
-        setPassword(''); auth.setLocal(false); navigate('/library', { replace: true })
+        setPassword(''); navigate('/library', { replace: true })
       }
     } catch { setIssue('The authentication service could not be reached. Check your connection and retry.') }
     finally { setPending(false) }
   }
   return <AuthFrame title={title}>
     {verify ? <>
-      <p className="muted">Follow the confirmation link to finish signing up. Open it in the same browser. Your local writing has not been uploaded.</p>
+      <p className="muted">Follow the confirmation link to finish signing up. Open it in the same browser.</p>
       <button className="secondary" disabled={pending} onClick={() => {
         const address = (location.state as { email?: string } | null)?.email
         if (!address || !auth.client) { navigate('/auth/sign-up'); return }
@@ -103,13 +103,12 @@ export function AuthScreens() {
       {!signup && !update && <Link to="/auth/sign-up">Create an account</Link>}
       {!forgot && !update && <Link to="/auth/forgot-password">Forgot password?</Link>}
       {(signup || forgot) && <Link to="/auth/sign-in">Return to sign in</Link>}
-      <button className="text-action" onClick={() => { auth.setLocal(true); navigate('/library', { replace: true }) }}>Use local workspace</button>
     </div>
   </AuthFrame>
 }
 
 function AuthCallback() {
-  const { client, controller, setLocal } = useAuth()
+  const { client, controller } = useAuth()
   const navigate = useNavigate()
   const [url] = useState(() => new URL(window.location.href))
   const [issue, setIssue] = useState('')
@@ -127,12 +126,11 @@ function AuthCallback() {
     void exchange.current.then(({ error, recovery }) => {
       if (!active) return
       if (error) { setIssue('This link expired, was already used, or belongs to another browser. Request a fresh link.'); return }
-      setLocal(false)
       if (recovery) controller?.recovery()
       navigate(recovery ? '/auth/update-password' : safeDestination(url.searchParams.get('next')), { replace: true })
     }).catch(() => { if (active) setIssue('The link could not be verified. Check your connection and request a fresh link.') })
     return () => { active = false }
-  }, [client, controller, navigate, url, setLocal])
+  }, [client, controller, navigate, url])
   return <AuthFrame title={issue ? 'Link could not be verified' : 'Verifying your link'}>
     {issue ? <><p role="alert" className="error-copy">{issue}</p><Link to="/auth/sign-in">Return to sign in</Link>
       <Link to="/auth/forgot-password">Request a recovery link</Link></> : <p role="status">Please wait…</p>}

@@ -38,21 +38,24 @@ describe('cloud workspace queue', () => {
     expect(store.getSnapshot().workspace.scripts[0]!.version).toBeGreaterThan(saved.version)
     expect(store.savedScript(id(10))).toBe(saved)
   })
-  it('has stable snapshots and coalesces edits using server acknowledgements', async () => {
+  it('has stable snapshots and writes nothing until an explicit save', async () => {
     const { store, transport } = await fixture()
     const before = store.getSnapshot()
     expect(store.getSnapshot()).toBe(before)
     const listener = vi.fn(); const stop = store.subscribe(listener)
     store.mutate(state => editText(state, id(10), () => ({ title: 'One' })))
     store.mutate(state => editText(state, id(10), () => ({ title: 'Latest' })))
-    await vi.advanceTimersByTimeAsync(350)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(transport.rpc).not.toHaveBeenCalled()
+    expect(store.getSnapshot().status).toBe('dirty')
+    await store.flush()
     expect(transport.rpc).toHaveBeenCalledTimes(1)
     expect(store.getSnapshot().workspace.scripts[0]!.title).toBe('Latest')
     expect(store.getSnapshot().workspace.scripts[0]!.version).toBe(2)
     expect(store.hasUnsavedChanges()).toBe(false)
     expect(listener).toHaveBeenCalled(); stop()
   })
-  it('keeps edits made while a save is waiting and serializes the following save', async () => {
+  it('keeps edits made during an in-flight save dirty until the next explicit save', async () => {
     const { store, repository } = await fixture()
     let release: () => void = () => {}
     const gate = new Promise<void>(resolve => { release = resolve })
@@ -64,9 +67,30 @@ describe('cloud workspace queue', () => {
     release(); await saving
     expect(store.getSnapshot().workspace.scripts[0]!.title).toBe('During request')
     expect(store.hasUnsavedChanges()).toBe(true)
-    await vi.advanceTimersByTimeAsync(350)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().status).toBe('dirty')
+    await store.flush()
     expect(spy).toHaveBeenCalledTimes(2)
     expect(spy.mock.calls[1]![1]).toBe(2)
+    expect(store.hasUnsavedChanges()).toBe(false)
+  })
+  it('coalesces duplicate save activations and never retries failures in the background', async () => {
+    const { store, repository } = await fixture()
+    let reject: (error: Error) => void = () => {}
+    const spy = vi.spyOn(repository, 'saveScript').mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Explicit save' })))
+    const first = store.flush()
+    const second = store.flush()
+    expect(spy).toHaveBeenCalledTimes(1)
+    reject(new RepositoryError('network', 'Disconnected'))
+    await Promise.all([first, second])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().status).toBe('error')
+    expect(store.hasUnsavedChanges()).toBe(true)
+    await store.flush()
+    expect(spy).toHaveBeenCalledTimes(2)
     expect(store.hasUnsavedChanges()).toBe(false)
   })
   it('retains edits on network failure and supports retry without a false success', async () => {
@@ -112,7 +136,7 @@ describe('cloud workspace queue', () => {
   it('creates account-owned writing and rejects invalid cross-account mutations', async () => {
     const { store } = await fixture()
     const before = store.getSnapshot().workspace
-    expect(store.mutate(state => ({ ...state, scripts: [createText()] }))).toBe(false)
+    expect(store.mutate(state => ({ ...state, scripts: [createText('Foreign', id(11), undefined, 'different-owner')] }))).toBe(false)
     expect(store.getSnapshot().workspace).toBe(before)
     expect(store.mutate(state => ({ ...state, scripts: [...state.scripts, createText('New',id(11),undefined,owner)] }))).toBe(true)
     await store.flush()
@@ -126,8 +150,8 @@ describe('cloud workspace queue', () => {
     await vi.waitFor(() => expect(store.getSnapshot().status).toBe('error'))
     expect(store.getSnapshot().blocked).toBe(true)
     expect(store.getSnapshot().workspace.scripts).toHaveLength(0)
-    store.useTemporaryWorkspace()
-    expect(store.getSnapshot().error).toContain('never falls back')
+    expect(store).not.toHaveProperty('useTemporaryWorkspace')
+    expect(store.kind).toBe('cloud')
   })
   it('clears private content and ignores an in-flight response after disposal', async () => {
     const { store, repository } = await fixture()

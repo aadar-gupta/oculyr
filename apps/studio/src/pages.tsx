@@ -23,7 +23,6 @@ export function TextCard({ script }: { script: StudioScript }) {
         <p>{script.cues.find(cue => cue.text.trim())?.text || 'An empty canvas for your next performance.'}</p></Link>
       <div className="card-bottom"><span>{TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues</span>
         <span className="mode-pill">{script.defaultMode === 'bpm' ? `${script.presets.bpm.bpm} BPM` : script.defaultMode === 'time' ? `${script.presets.time.durationMs / 1000}s / cue` : 'Manual'}</span></div>
-      {script.id.startsWith('sample-') && <small className="sample-label">Original local sample</small>}
     </article>
   )
 }
@@ -85,12 +84,11 @@ export function SettingsPage() {
     <>
       <div className="page-heading"><div><span className="eyebrow">MAKE ROOM FOR YOUR PERFORMANCE</span><h1>Workspace settings</h1></div></div>
       <div className="settings-grid">
-        <section className="surface"><h2>{store.kind === 'cloud' ? 'Cloud workspace' : 'Local workspace'}</h2>
-          <p className="muted">{store.kind === 'cloud' ? 'Your library is saved to your signed-in account. Pending edits remain in memory until acknowledged by the server. Keep a backup before leaving with save errors.'
-            : 'Texts and settings are stored in this browser, not in Supabase or on your glasses. Browser storage can be cleared or evicted. Keep a backup of important writing.'}</p>
+        <section className="surface"><h2>Cloud workspace</h2>
+          <p className="muted">Select Save changes to save your texts and folders to your signed-in Supabase account. Edits remain in memory until you save successfully. Keep a backup before leaving with unsaved changes.</p>
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button>
             <button className="secondary" onClick={() => void store.flush()}>Save now</button></div></section>
-        {store.kind === 'cloud' && <AccountSettings />}
+        <AccountSettings />
       </div>
     </>
   )

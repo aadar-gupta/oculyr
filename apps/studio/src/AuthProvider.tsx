@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { cloudConfig } from './auth-config'
@@ -19,20 +19,12 @@ const subscribe = (listener: () => void) => controller?.subscribe(listener) ?? (
 export function AuthProvider({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(subscribe, read)
   const storageIssue = useSyncExternalStore(storage.subscribe, storage.getSnapshot)
-  const [local, setLocalState] = useState(() => {
-    if (config.kind === 'unconfigured') return true
-    try { return sessionStorage.getItem('oculyr.studio.local-mode') === 'true' } catch { return false }
-  })
   useEffect(() => { controller?.start(); return () => controller?.stop() }, [])
-  const setLocal = useCallback((value: boolean) => {
-    setLocalState(value)
-    try { sessionStorage.setItem('oculyr.studio.local-mode', String(value)) } catch { /* Choice remains tab-memory-only. */ }
-  }, [])
   async function logout() {
     controller?.invalidate('Signed out.')
     try { await client?.auth.signOut({ scope: 'local' }) } finally { storage.clear() }
   }
-  return <AuthContext.Provider value={{ ...state, config, client, controller, storageIssue, local, setLocal, logout }}>
+  return <AuthContext.Provider value={{ ...state, config, client, controller, storageIssue, logout }}>
     {children}
   </AuthContext.Provider>
 }

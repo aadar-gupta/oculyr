@@ -3,8 +3,6 @@ import {
 } from '@oculyr/shared-types'
 import type { Cue, Folder, Script, SyncMode } from '@oculyr/shared-types'
 
-export const LOCAL_OWNER = 'studio-local'
-export const WORKSPACE_KEY = 'oculyr.studio.workspace.v1'
 export type { TextType } from '@oculyr/shared-types'
 export const TEXT_TYPE_LABELS = { song: 'Song', speech: 'Speech' } as const
 export type StudioScript = Script
@@ -66,7 +64,7 @@ function unique<T extends { readonly id: string }>(values: readonly T[], field: 
   if (new Set(values.map(value => value.id)).size !== values.length) throw new Error(`Duplicate ${field} IDs`)
 }
 
-export function parseWorkspace(value: unknown, owner: string = LOCAL_OWNER): Workspace {
+export function parseWorkspace(value: unknown, owner: string): Workspace {
   const data = parseRecord(value, 'workspace')
   if (data.schema !== 1) throw new Error('Unsupported workspace version')
   if (!Array.isArray(data.scripts) || !Array.isArray(data.folders)) {
@@ -103,7 +101,7 @@ export function parseWorkspace(value: unknown, owner: string = LOCAL_OWNER): Wor
 }
 
 export function emptyWorkspace(): Workspace {
-  return parseWorkspace({ schema: 1, revision: 0, scripts: [], folders: [] })
+  return Object.freeze({ schema: 1, revision: 0, scripts: Object.freeze([]), folders: Object.freeze([]) })
 }
 
 export function linesFromText(text: string, id: () => string = newId): readonly Cue[] {
@@ -112,30 +110,13 @@ export function linesFromText(text: string, id: () => string = newId): readonly 
   }))
 }
 
-export function createText(title = 'Untitled text', id = newId(), now = nowIso(), owner: string = LOCAL_OWNER): StudioScript {
+export function createText(title = 'Untitled text', id = newId(), now = nowIso(), owner: string): StudioScript {
   return parseStudioScript({
     textType: 'speech',
     id, ownerId: owner, folderId: null, title, description: '',
     defaultMode: 'manual', presets: createDefaultPresets(), display: createDefaultDisplay(),
     favourite: false, cues: linesFromText(''), createdAt: now, updatedAt: now,
     lastPerformedAt: null, version: 0,
-  })
-}
-
-export function sampleWorkspace(): Workspace {
-  const now = '2026-12-06T00:00:00Z'
-  const samples = [
-    ['sample-first-light', 'First Light', 'Find your rhythm.\n\nKeep your words in sight.\nLet the moment carry you.\nStay in sync.'],
-    ['sample-opening-notes', 'Opening Notes', 'Every performance starts with a moment of courage.\nTake a breath. Make space for your voice.\nYour next word is already in sight.'],
-    ['sample-long-verse', 'Long Verse', 'Take your time with every line, and let the words find their own rhythm.\nThe stage is yours.\nFinish with confidence.'],
-  ]
-  return parseWorkspace({
-    schema: 1, revision: 0, folders: [],
-    scripts: samples.map(([id, title, text], index) => ({
-      ...createText(title!, id!, now), description: 'Original local sample · not synced',
-      textType: index === 0 ? 'song' : 'speech', defaultMode: index === 0 ? 'bpm' : 'manual',
-      favourite: index === 0, cues: linesFromText(text!),
-    })),
   })
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createText, cuesFromText, deleteFolder, deleteText, editText, emptyWorkspace,
-  linesFromText, LOCAL_OWNER, modeForText, modesForText, moveCue, parseWorkspace, pasteIntoCue, reorder, sampleWorkspace,
+  cuesFromText, deleteFolder, deleteText, editText, emptyWorkspace,
+  linesFromText, modeForText, modesForText, moveCue, pasteIntoCue, reorder,
 } from '../src/model.js'
+import { createText, FIXTURE_OWNER, parseWorkspace, sampleWorkspace } from './workspace-fixtures.js'
 
 describe('Studio workspace model', () => {
   it('persists types and preserves cues and independent timing when changing a text', () => {
@@ -25,10 +26,9 @@ describe('Studio workspace model', () => {
       expect(() => parseWorkspace({ ...state, scripts: [{ ...state.scripts[0], textType }] })).toThrow('script.textType')
     }
   })
-  it('labels original samples and never invents performed timestamps', () => {
+  it('keeps parsed cue data immutable and never invents performed timestamps', () => {
     const state = sampleWorkspace()
     expect(state.scripts).toHaveLength(3)
-    expect(state.scripts.every(script => script.description.includes('local sample'))).toBe(true)
     expect(state.scripts.every(script => script.lastPerformedAt === null)).toBe(true)
     expect(Object.isFrozen(state.scripts[0]!.cues)).toBe(true)
   })
@@ -127,7 +127,7 @@ describe('Studio workspace model', () => {
   it('deleting a folder keeps its texts and moves them to Unfiled', () => {
     const base = sampleWorkspace()
     const state = parseWorkspace({
-      ...base, folders: [{ id: 'folder', ownerId: LOCAL_OWNER, name: 'Lyrics',
+      ...base, folders: [{ id: 'folder', ownerId: FIXTURE_OWNER, name: 'Lyrics',
         createdAt: base.scripts[0]!.createdAt, updatedAt: base.scripts[0]!.updatedAt }],
       scripts: base.scripts.map(script => ({ ...script, folderId: 'folder' })),
     })
@@ -135,14 +135,14 @@ describe('Studio workspace model', () => {
     expect(next.scripts).toHaveLength(3)
     expect(next.scripts.every(script => script.folderId === null)).toBe(true)
   })
-  it('rejects broken relationships, duplicate identities and invalid local ownership', () => {
+  it('rejects broken relationships, duplicate identities and invalid account ownership', () => {
     const state = sampleWorkspace()
     expect(() => parseWorkspace({ ...state, scripts: [state.scripts[0], state.scripts[0]] })).toThrow()
     expect(() => parseWorkspace({ ...state, scripts: [{ ...state.scripts[0], folderId: 'unknown' }] })).toThrow()
     expect(() => parseWorkspace({ ...state, scripts: [{ ...state.scripts[0], ownerId: 'other' }] })).toThrow()
     expect(() => parseWorkspace({ ...state, schema: 2 })).toThrow()
     expect(() => parseWorkspace({ ...state, folders: null })).toThrow()
-    expect(createText('Draft', 'draft').ownerId).toBe(LOCAL_OWNER)
+    expect(createText('Draft', 'draft').ownerId).toBe(FIXTURE_OWNER)
     expect(emptyWorkspace().scripts).toEqual([])
   })
 

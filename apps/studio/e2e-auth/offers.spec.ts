@@ -224,6 +224,7 @@ test('dirty drafts and stale server versions cannot silently generate a differen
   await page.route('**/rest/v1/rpc/save_script', async route => { await waiting; await route.continue() })
   await page.getByLabel('Text description', { exact: true }).fill('Still saving')
   await expect(trigger(page)).toBeDisabled()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   release(); await page.unrouteAll({ behavior: 'wait' }); await saved(page)
   const other = await context.newPage(); await other.goto(path); await saved(other)
   await other.getByLabel('Text description', { exact: true }).fill('Saved elsewhere'); await saved(other); await other.close()
@@ -244,7 +245,8 @@ test('expiry clears the popup QR and sign-out clears all private offer metadata'
   await signIn(page, email)
   await page.getByRole('link', { name: /^Private QR title/ }).click(); await issue(page)
   await expect(page.getByText('Receive window expired', { exact: true })).toHaveCount(0)
-  await close(page); await page.getByRole('button', { name: 'Use local workspace', exact: true }).click()
+  await close(page); await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to Studio' })).toBeVisible()
   await expect(trigger(page)).toHaveCount(0)
 })
 

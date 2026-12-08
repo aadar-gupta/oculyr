@@ -8,8 +8,6 @@ export interface AuthState extends AuthSnapshot {
   readonly client: SupabaseClient | null
   readonly controller: AuthController | null
   readonly storageIssue: boolean
-  readonly local: boolean
-  setLocal(value: boolean): void
   logout(): Promise<void>
 }
 export const AuthContext = createContext<AuthState | null>(null)

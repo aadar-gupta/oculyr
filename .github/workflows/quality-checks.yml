@@ -157,7 +157,7 @@ jobs:
           retention-days: 14
 
   studio_browser:
-    name: Playwright - Studio Editing, Persistence and Accessibility
+    name: Playwright - Studio Configuration Boundaries and Accessibility
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -172,7 +172,7 @@ jobs:
         run: npm ci
       - name: Install Chromium and Linux browser dependencies
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
-      - name: Build Studio and test production editing, storage and accessibility
+      - name: Build Studio and test fail-closed configuration and absence of local fallback
         run: npm run test:browser:studio
       - name: Upload Studio browser reports, failure traces and screenshots
         if: always()
@@ -222,7 +222,7 @@ jobs:
         run: npm ci
       - name: Install Chromium and Linux dependencies
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
-      - name: Test real local Auth, cloud saves, one-text sending, pending cancellation and isolation
+      - name: Test Supabase-only Auth, editing, cloud saves, QR offers and account isolation
         run: npm run test:browser:studio:auth
       - name: Validate metadata-only Auth JUnit after success or failure
         id: auth_artifacts

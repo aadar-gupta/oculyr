@@ -19,7 +19,15 @@ export const test = base.extend<{ privateCaptureGuard: void }>({
   }, { auto: true }],
 })
 export { expect }
-export const saved = (page: Page) => expect(page.locator('[data-workspace="cloud"]')).toHaveAttribute('data-save-state','saved')
+/** Explicitly activate the user's Save action; never wait for an autosave. */
+export async function saved(page: Page) {
+  const app = page.locator('[data-workspace="cloud"]')
+  await expect(app).toHaveAttribute('data-save-state', /^(dirty|saving|saved)$/)
+  if (await app.getAttribute('data-save-state') !== 'saving') {
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  }
+  await expect(app).toHaveAttribute('data-save-state', 'saved')
+}
 export const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
 export async function password(page: Page, confirmation = false, replacement?: string) {
   const value = replacement ?? process.env.OCULYR_TEST_PASSWORD
@@ -69,7 +77,10 @@ export async function signIn(page: Page, email: string, replacement?: string) {
   await saved(page)
 }
 export async function create(page: Page, title: string, text = 'First\n\nLast') {
+  const previousPath = new URL(page.url()).pathname
   await page.getByRole('button', { name: 'New text', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(previousPath)
+  await expect(page.getByLabel('Text title')).toHaveValue('Untitled text')
   await page.getByLabel('Text title').fill(title)
   await page.getByLabel('Text title').press('Tab')
   await page.getByLabel('Lyrics or script', { exact: true }).fill(text)

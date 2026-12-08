@@ -3,7 +3,7 @@ import type { UserRepository } from '@oculyr/api-client'
 import type { Folder, Script, UserPreferences } from '@oculyr/shared-types'
 import { emptyWorkspace, parseWorkspace } from './model.js'
 import type { Workspace } from './model.js'
-import type { StudioSnapshot, StudioStorePort } from './store.js'
+import type { StudioSnapshot, StudioStorePort } from './store-types.js'
 
 const signature = (script: Script) => JSON.stringify([scriptPatch(script), cueRows(script.cues)])
 const message = (error: unknown) => error instanceof RepositoryError ? error.message
@@ -19,7 +19,6 @@ export class CloudStore implements StudioStorePort {
   readonly #folders = new Map<string, Folder>()
   #snapshot: StudioSnapshot = Object.freeze({ workspace: emptyWorkspace(), status: 'loading', error: null, blocked: true })
   #controller = new AbortController()
-  #timer: ReturnType<typeof setTimeout> | undefined
   #inflight: Promise<void> | undefined
   #generation = 0
   #disposed = false
@@ -53,7 +52,6 @@ export class CloudStore implements StudioStorePort {
     this.#controller.abort()
     this.#controller = new AbortController()
     this.#inflight = undefined
-    if (this.#timer) clearTimeout(this.#timer)
     const generation = ++this.#generation
     const { signal } = this.#controller
     this.#conflict = false
@@ -72,28 +70,18 @@ export class CloudStore implements StudioStorePort {
       if (error instanceof RepositoryError && error.kind === 'auth') this.authRequired()
     })
   }
-  useTemporaryWorkspace() {
-    this.#publish({ error: 'Cloud mode never falls back to local data. Use the explicitly separate local workspace instead.' })
-  }
   mutate(change: (workspace: Workspace) => Workspace): boolean {
     if (this.#disposed || this.#snapshot.blocked) return false
     try {
       const workspace = parseWorkspace({ ...change(this.#snapshot.workspace), revision: this.#snapshot.workspace.revision + 1 }, this.owner)
-      this.#publish({ workspace, status: this.#conflict ? 'error' : 'dirty', error: this.#conflict ? this.#snapshot.error : null })
-      this.#schedule()
+      this.#publish({ workspace, status: this.#inflight ? 'saving' : this.#conflict ? 'error' : 'dirty', error: this.#conflict ? this.#snapshot.error : null })
       return true
     } catch {
       this.#publish({ status: 'error', error: 'Invalid account workspace change. The previous valid content is retained.' })
       return false
     }
   }
-  #schedule() {
-    if (this.#timer) clearTimeout(this.#timer)
-    if (!this.#disposed && !this.#conflict) this.#timer = setTimeout(() => { this.#timer = undefined; void this.flush() }, 350)
-  }
   async flush(): Promise<void> {
-    if (this.#timer) clearTimeout(this.#timer)
-    this.#timer = undefined
     if (this.#inflight) return this.#inflight
     if (this.#disposed || this.#snapshot.blocked || this.#conflict || !this.hasUnsavedChanges()) return
     const target = this.#snapshot.workspace
@@ -141,7 +129,6 @@ export class CloudStore implements StudioStorePort {
     }).finally(() => {
       if (!active()) return
       this.#inflight = undefined
-      if (this.hasUnsavedChanges() && this.#snapshot.status !== 'error') this.#schedule()
     })
     return this.#inflight
   }
@@ -156,7 +143,6 @@ export class CloudStore implements StudioStorePort {
     if (generation === this.#generation) this.#publish({ preferences })
   }
   dispose() {
-    if (this.#timer) clearTimeout(this.#timer)
     this.#controller.abort(); ++this.#generation
     this.#scripts.clear(); this.#folders.clear(); this.#loaded = false; this.#inflight = undefined
     this.#publish({ workspace: emptyWorkspace(), profile: undefined, preferences: undefined, status: 'loading', blocked: true })

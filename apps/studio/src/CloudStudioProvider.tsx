@@ -33,13 +33,14 @@ export function CloudStudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     store.reload()
     handoff.start()
-    function closing(event: BeforeUnloadEvent) { if (store.hasUnsavedChanges()) event.preventDefault() }
-    function hidden() { if (document.hidden) void store.flush() }
+    function closing(event: BeforeUnloadEvent) {
+      if (!store.hasUnsavedChanges()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
     window.addEventListener('beforeunload', closing)
-    document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('beforeunload', closing)
-      document.removeEventListener('visibilitychange', hidden)
       store.dispose()
       handoff.dispose()
     }
