@@ -55,7 +55,7 @@ export function LibraryPage() {
           <option value="all">All types</option><option value="song">Song</option><option value="speech">Speech</option>
         </select></label>
         <label className="compact-select">Folder<select aria-label="Filter by folder" value={folder} onChange={event => setFolder(event.target.value)}>
-          <option value="all">All folders</option><option value="none">Unfiled</option>
+          <option value="all">All</option><option value="none">No folder</option>
           {workspace.folders.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <button className={`secondary ${favourites ? 'selected' : ''}`} aria-pressed={favourites} onClick={() => setFavourites(!favourites)}><Star size={16} />Favourites</button>
       </div>
@@ -64,7 +64,7 @@ export function LibraryPage() {
           <button aria-label={`Rename folder ${item.name}`} disabled={status === 'saving'} onClick={() => setDialog({ kind: 'rename', id: item.id, name: item.name })}>Rename</button>
           <button aria-label={`Save folder ${item.name}`} disabled={status === 'saving'} onClick={() => void store.saveFolder(item.id)}>Save folder</button>
           <button className="icon-button" aria-label={`Delete folder ${item.name}`} disabled={status === 'saving'} onClick={() => {
-            if (window.confirm(`Delete folder "${item.name}"? Its texts will become unfiled.`)) {
+            if (window.confirm(`Delete folder "${item.name}"? Its texts will have no folder.`)) {
               void store.removeFolder(item.id); if (folder === item.id) setFolder('all')
             }
           }}><Trash2 size={14} /></button></div>

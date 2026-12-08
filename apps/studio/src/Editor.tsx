@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Save, Star } from 'lucide-react'
+import { ArrowLeft, FolderInput, Save, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
 import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
-import { EmptyState, NumericField, TextTypeIcon } from './components'
+import { Dialog, EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
 import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
@@ -22,6 +23,9 @@ function EditorScreen({ script }: { script: StudioScript }) {
   const { workspace, store } = useStudio()
   const [titleIssue, setTitleIssue] = useState('')
   const [showCounts, setShowCounts] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const moveButton = useRef<HTMLButtonElement>(null)
+  const folder = workspace.folders.find(item => item.id === script.folderId)
   const status = store.textStatus(script.id)
   const lengthIssues = useMemo(() => cueLengthIssues(script.cues), [script.cues])
   function cueChange(cueId: string, patch: Partial<Cue>) {
@@ -43,10 +47,31 @@ function EditorScreen({ script }: { script: StudioScript }) {
               if (title !== script.title) store.mutate(state => editText(state, script.id, () => ({ title })))
             }} />
           {titleIssue && <p className="error-copy" role="alert">{titleIssue}</p>}
-          <p className="muted type-label"><TextTypeIcon type={script.textType} size={16} />
-            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues</p>
-          <p role="status">{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
-            : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</p>
+          <div className="editor-metadata">
+            <label className="editor-type"><TextTypeIcon type={script.textType} size={16} />
+              <span className="sr-only">Text type</span>
+              <select className="editor-type-select" aria-label="Text type" value={script.textType}
+                onChange={event => {
+                  const textType = event.target.value
+                  if (textType === 'song' || textType === 'speech') store.mutate(state => editText(state, script.id, () => ({ textType })))
+                }}>
+                <option value="song">{TEXT_TYPE_LABELS.song}</option>
+                <option value="speech">{TEXT_TYPE_LABELS.speech}</option>
+              </select>
+            </label>
+            <span className="muted type-label">{script.cues.length} cues</span>
+            {folder && <span className="muted editor-folder-name">{folder.name}</span>}
+            <button ref={moveButton} className="text-action" aria-label="Move to folder" onClick={() => setMoving(true)}>
+              <FolderInput size={16} />Move
+            </button>
+          </div>
+          <label className="sr-only" htmlFor="text-description">Description</label>
+          <textarea id="text-description" className="editor-description" aria-label="Text description"
+            rows={2} placeholder="Add a description…" value={script.description}
+            onChange={event => {
+              const description = event.target.value
+              store.mutate(state => editText(state, script.id, () => ({ description })))
+            }} />
         </div>
         <div className="editor-heading-actions">
           <button className="secondary" onClick={() => void store.saveText(script.id)}
@@ -55,6 +80,8 @@ function EditorScreen({ script }: { script: StudioScript }) {
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>
           <TextQr scriptId={script.id} />
+          <p className="muted editor-save-state" role="status">{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
+            : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</p>
         </div>
       </div>
       <div className="editor-layout">
@@ -101,27 +128,44 @@ function EditorScreen({ script }: { script: StudioScript }) {
           </details>}
         </section>
         <aside className="editor-inspector" aria-label="Text configuration">
-          <section className="surface"><h2>Text details</h2>
-            <label className="field">Text type<select aria-label="Text type" value={script.textType}
-              onChange={event => {
-                const textType = event.target.value
-                if (textType === 'song' || textType === 'speech') store.mutate(state => editText(state, script.id, () => ({ textType })))
-              }}>
-              <option value="song">{TEXT_TYPE_LABELS.song}</option>
-              <option value="speech">{TEXT_TYPE_LABELS.speech}</option>
-            </select></label>
-            <label className="field">Description<textarea aria-label="Text description" rows={2} value={script.description}
-              onChange={event => {
-                const description = event.target.value
-                store.mutate(state => editText(state, script.id, () => ({ description })))
-              }} /></label>
-            <label className="field">Folder<select aria-label="Text folder" value={script.folderId ?? ''}
-              onChange={event => { const folderId = event.target.value || null; store.mutate(state => editText(state, script.id, () => ({ folderId }))) }}>
-              <option value="">Unfiled</option>{workspace.folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
-          </section>
           <TimingSettings script={script} />
         </aside>
       </div>
+      {moving && <MoveTextDialog script={script} returnFocus={moveButton} onClose={() => setMoving(false)} />}
     </>
   )
+}
+
+function MoveTextDialog({ script, onClose, returnFocus }: {
+  script: StudioScript; onClose(): void; returnFocus: RefObject<HTMLElement | null>
+}) {
+  const { workspace, store } = useStudio()
+  const [folderId, setFolderId] = useState(script.folderId ?? '')
+  const [issue, setIssue] = useState('')
+  const destination = useRef<HTMLSelectElement>(null)
+  useEffect(() => { destination.current?.focus() }, [])
+  return <Dialog title="Move text" onClose={onClose} returnFocus={returnFocus}>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (folderId && !workspace.folders.some(folder => folder.id === folderId)) {
+        setIssue('This folder is no longer available. Choose another destination.')
+        return
+      }
+      if (folderId === (script.folderId ?? '')) { onClose(); return }
+      if (store.mutate(state => editText(state, script.id, () => ({ folderId: folderId || null })))) onClose()
+      else setIssue('This text could not be moved. Your previous folder is unchanged.')
+    }}>
+      <label className="field">Destination folder<select ref={destination} aria-label="Destination folder" value={folderId} onChange={event => { setFolderId(event.target.value); setIssue('') }}>
+        <option value="">No folder</option>
+        {workspace.folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+      </select></label>
+      {workspace.folders.length === 0 && <p className="muted">Create a folder from the library to organize this text.</p>}
+      <p className="muted">Select Move, then Save text to update this text's folder in Supabase.</p>
+      {issue && <p role="alert" className="error-copy">{issue}</p>}
+      <div className="form-actions">
+        <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+        <button type="submit" className="primary">Move</button>
+      </div>
+    </form>
+  </Dialog>
 }

@@ -121,11 +121,19 @@
 .studio-dialog .form-actions { margin-top: 24px; }
 .editor-breadcrumb { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 20px; }
 .editor-breadcrumb a { display: inline-flex; gap: 7px; align-items: center; }
-.editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
+.editor-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
 .editor-heading > div:first-child { flex: 1; min-width: 200px; }
 .studio-app .editor-title { font-size: clamp(26px, 3vw, 38px); font-weight: 650; letter-spacing: -.035em; padding: 0; background: transparent; border-color: transparent; border-radius: 3px; }
 .editor-heading p { font-size: 12px; margin-top: 6px; }
+.editor-metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 12px; }
+.editor-type { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.studio-app .editor-type-select { width: auto; min-height: 32px; padding: 4px 8px; font-size: 12px; background: transparent; }
+.editor-metadata .type-label { margin: 0; }
+.editor-folder-name { overflow-wrap: anywhere; }
+.studio-app .editor-description { margin-top: 12px; padding: 6px 0; background: transparent; border-color: transparent; font-size: 14px; color: var(--muted); }
+.studio-app .editor-description:focus { color: var(--text); border-color: var(--border); }
 .editor-heading-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.editor-heading-actions .editor-save-state { flex-basis: 100%; max-width: 320px; margin: 0; }
 .editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
 .editor-inspector { display: grid; gap: 20px; min-width: 0; }
 .studio-app .script-content { min-height: 400px; margin-top: 16px; padding: 18px; font-size: 16px; line-height: 1.85; }
@@ -152,7 +160,7 @@
 .tap-actions button { font-size: 11px; padding: 7px 10px; min-height: 34px; }
 @media (max-width: 1180px) {
   .editor-layout { grid-template-columns: minmax(0, 1fr); }
-  .editor-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor-inspector { grid-template-columns: minmax(0, 1fr); }
   .editor-inspector > :last-child { align-self: start; }
   .studio-main { padding-inline: 28px; }
   .studio-topbar { padding-inline: 28px; }

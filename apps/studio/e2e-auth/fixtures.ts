@@ -34,6 +34,13 @@ export async function saved(page: Page) {
   await expect(app).toHaveAttribute('data-save-state', 'saved')
 }
 export const library = (page: Page) => page.getByRole('link', { name: 'Oculyr Studio library', exact: true }).click()
+export async function moveToFolder(page: Page, folder: string) {
+  await page.getByRole('button', { name: 'Move to folder', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move text', exact: true })
+  await dialog.getByLabel('Destination folder', { exact: true }).selectOption({ label: folder })
+  await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+}
 export async function password(page: Page, confirmation = false, replacement?: string) {
   const value = replacement ?? process.env.OCULYR_TEST_PASSWORD
   if (!value) throw new Error('Local test credentials unavailable')
