@@ -6,7 +6,7 @@ import {
   openTiming, pressButton, railAction, setExact,
 } from './fixtures.js'
 
-test('BPM directional adjustment replaces all increment buttons and clamps without wrapping', async ({ page }, info) => {
+test('BPM directional adjustment replaces increment buttons and moves one step per input', async ({ page }) => {
   await openTiming(page)
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
@@ -16,17 +16,20 @@ test('BPM directional adjustment replaces all increment buttons and clamps witho
   await expect(page.getByRole('heading', { name: '129 BPM', exact: true })).toBeVisible()
   await adjustDial(page, -10)
   await expect(page.getByRole('heading', { name: '119 BPM', exact: true })).toBeVisible()
-  await setExact(page, '5')
-  await adjustDial(page, -10)
-  await expect(page.getByRole('heading', { name: '1 BPM', exact: true })).toBeVisible()
-  await setExact(page, '295')
-  await adjustDial(page, 10)
-  await expect(page.getByRole('heading', { name: '300 BPM', exact: true })).toBeVisible()
-  await pressButton(page, 'Options')
-  await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
-  await pressButton(page, 'Done')
-  await capture(page, info.outputPath('bpm-dial.png'))
 })
+
+for (const [value, adjustment, boundary] of [['5', -10, 1], ['295', 10, 300]] as const) {
+  test(`BPM directional adjustment clamps at ${boundary} without wrapping`, async ({ page }, info) => {
+    await openTiming(page)
+    await setExact(page, value)
+    await adjustDial(page, adjustment)
+    await expect(page.getByRole('heading', { name: `${boundary} BPM`, exact: true })).toBeVisible()
+    await pressButton(page, 'Options')
+    await expect(page.getByRole('button', { name: /^(?:[+-](?:1|10)|Increase|Decrease)/ })).toHaveCount(0)
+    await pressButton(page, 'Done')
+    await capture(page, info.outputPath(`bpm-dial-${boundary}.png`))
+  })
+}
 
 test('focused Select confirms timing without a permanent strip of action buttons', async ({ page }) => {
   await openTiming(page)

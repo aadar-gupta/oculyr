@@ -186,10 +186,10 @@ export async function performanceAction(page: Page, name: string) {
   return action
 }
 export async function timingAction(page: Page, name: string) {
-  const options = page.getByRole('button', { name: 'Options', exact: true })
-  if (await options.isVisible()) await options.click()
   const action = page.getByRole('button', { name, exact: true })
-  if (!await action.isVisible()) await page.getByRole('button', { name: 'Next timing actions page', exact: true }).click()
+  const next = page.getByRole('button', { name: 'Next timing actions page', exact: true })
+  await expect(next).toBeVisible()
+  if (!await action.isVisible()) await next.click()
   await expect(action).toBeVisible()
   return action
 }

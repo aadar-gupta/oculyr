@@ -1,12 +1,13 @@
 import { ButtonGroup } from '@wearables-ui-toolkit/mrbd'
 import { useCallback } from 'react'
 import { LiveButton as Button } from './live-theme'
+import confirmIcon from './assets/confirm-check.svg'
 
 export function DialActions({ options, confirm, mode }: {
   options: () => void; confirm: () => void; mode: 'bpm' | 'time'
 }) {
   return <ButtonGroup>
-    <Button icon="/confirm-check.svg" aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
+    <Button icon={confirmIcon} aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
     <Button title="Options" icon="/settings-cog.svg" onClick={options} />
   </ButtonGroup>
 }
@@ -34,7 +35,7 @@ export function TapActions(props: {
         <Button title="Reset" onClick={props.reset} />
       </ButtonGroup>
       <ButtonGroup>
-        <Button icon="/confirm-check.svg" aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
+        <Button icon={confirmIcon} aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
         <Button title="Adjust manually" onClick={props.adjust} />
       </ButtonGroup>
     </div>

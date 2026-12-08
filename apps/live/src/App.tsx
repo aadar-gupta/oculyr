@@ -13,14 +13,17 @@ import { BrandMark } from './BrandMark'
 import { HelpProvider } from './HelpProvider'
 import { ScreenBoundary, ScreenLoading } from './ScreenBoundary'
 import { useLive } from './context'
+import {
+  loadBpm, loadPerformance, loadPerformanceControls, loadSettings, loadSetup, loadTiming,
+} from './screen-loaders'
 import './App.css'
 
-const SettingsPage = lazy(() => import('./SettingsPage').then(module => ({ default: module.SettingsPage })))
-const BpmPage = lazy(() => import('./BpmPage').then(module => ({ default: module.BpmPage })))
-const TimingPage = lazy(() => import('./TimingPage').then(module => ({ default: module.TimingPage })))
-const SetupPage = lazy(() => import('./SetupPage').then(module => ({ default: module.SetupPage })))
-const PerformanceRoute = lazy(() => import('./Performance').then(module => ({ default: module.PerformanceRoute })))
-const PerformanceControls = lazy(() => import('./PerformanceControls').then(module => ({ default: module.PerformanceControls })))
+const SettingsPage = lazy(() => loadSettings().then(module => ({ default: module.SettingsPage })))
+const BpmPage = lazy(() => loadBpm().then(module => ({ default: module.BpmPage })))
+const TimingPage = lazy(() => loadTiming().then(module => ({ default: module.TimingPage })))
+const SetupPage = lazy(() => loadSetup().then(module => ({ default: module.SetupPage })))
+const PerformanceRoute = lazy(() => loadPerformance().then(module => ({ default: module.PerformanceRoute })))
+const PerformanceControls = lazy(() => loadPerformanceControls().then(module => ({ default: module.PerformanceControls })))
 
 const liveTheme = {
   inlineSize: '100%',

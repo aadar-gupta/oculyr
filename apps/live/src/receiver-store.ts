@@ -18,10 +18,22 @@ const initial = (): ReceiverSnapshot => Object.freeze({
 const failed = 'Unable to receive text. Start a fresh session.'
 const interrupted = 'Receiving was interrupted. Start a fresh session.'
 
+async function prepareUntilAborted(prepare: () => Promise<void>, signal: AbortSignal) {
+  if (signal.aborted) throw new ConnectError('cancelled')
+  let abort = () => {}
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(new ConnectError('cancelled'))
+    signal.addEventListener('abort', abort, { once: true })
+  })
+  try { await Promise.race([prepare(), cancelled]) }
+  finally { signal.removeEventListener('abort', abort) }
+}
+
 /** Effect-owned controller. No network, timers, storage or proof is created by construction. */
 export class ReceiverStore {
   readonly #factory: () => Client | Pick<HandoffClient, 'start'>
   readonly #clock: () => number
+  readonly #prepare: () => Promise<void>
   readonly #listeners = new Set<() => void>()
   #snapshot = initial()
   #handoff: Pending | null = null
@@ -33,7 +45,9 @@ export class ReceiverStore {
   #active = true
   #visible = true
 
-  constructor(factory: () => Client, clock = () => Date.now()) { this.#factory = factory; this.#clock = clock }
+  constructor(factory: () => Client, clock = () => Date.now(), prepare = async () => {}) {
+    this.#factory = factory; this.#clock = clock; this.#prepare = prepare
+  }
   getSnapshot = (): ReceiverSnapshot => this.#snapshot
   subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener) } }
   #publish(patch: Partial<ReceiverSnapshot>) {
@@ -112,6 +126,8 @@ export class ReceiverStore {
       overLimit = cueLengthIssues(script.cues).length > 0
       if (overLimit) throw new Error()
       this.#loaded = loaded
+      await prepareUntilAborted(this.#prepare, operation.signal)
+      if (generation !== this.#generation || !this.#canReceive() || operation.signal.aborted) { loaded.end(); return }
       pending.close(); this.#handoff = null
       this.#publish({ phase: 'ready', ticket: null, script, error: null })
     } catch (error) {

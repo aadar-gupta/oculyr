@@ -114,11 +114,16 @@ test('hamburger pauses once and Resume preserves cue and bounded history', async
   await page.clock.install()
   await openTiming(page)
   await launch(page)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await page.clock.fastForward(2100)
   const historyLength = await page.evaluate(() => history.length)
   for (let index = 0; index < 3; index++) {
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/controls')
+    await expect.poll(async () => {
+      await page.clock.runFor(100)
+      return page.getByRole('button', { name: /^Resume\b/ }).isVisible()
+    }).toBe(true)
     await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
     await expect(page.getByRole('button', { name: /^Resume\b/ })).toContainText('Cue 2 of 5')
     const menu = page.getByRole('main')

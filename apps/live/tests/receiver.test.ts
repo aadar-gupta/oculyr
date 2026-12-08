@@ -23,7 +23,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 const settle = async () => { for (let n = 0; n < 12; n++) await Promise.resolve() }
-function setup() {
+function setup(prepare?: () => Promise<void>) {
   let now = Date.now()
   const ready = deferred<HandoffStatus>()
   const response = deferred<LoadedSession>()
@@ -41,7 +41,7 @@ function setup() {
   const pending = { ticket, waitUntilReady, consume, cancel, close }
   const start = vi.fn(async () => pending)
   const factory = vi.fn(() => ({ start }))
-  const store = new ReceiverStore(factory, () => now)
+  const store = new ReceiverStore(factory, () => now, prepare)
   return { store, pending, start, factory, ready, response, consume, cancel, close, waitUntilReady,
     advance: (value: number) => { now += value },
     async receiving() {
@@ -86,6 +86,53 @@ describe('receiver-started memory-only session controller', () => {
     t.store.end(); expect(loaded.ended).toBe(true)
     expect(t.store.getSnapshot().ticket).toBeNull()
     expect(t.store.getSnapshot().script).toBeNull()
+  })
+  it('does not install a consumed snapshot until its playback screens are prepared', async () => {
+    const prepared = deferred<void>()
+    const prepare = vi.fn(() => prepared.promise)
+    const t = setup(prepare)
+    expect(prepare).not.toHaveBeenCalled()
+    await t.receiving()
+    const loaded = new LoadedSession(id(), script())
+    t.response.resolve(loaded); await settle()
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(t.store.getSnapshot()).toMatchObject({ phase: 'loading', script: null })
+    expect(t.consume).toHaveBeenCalledOnce()
+    prepared.resolve(); await settle()
+    expect(t.store.getSnapshot().phase).toBe('ready')
+    expect(t.store.getSnapshot().script?.cues).toHaveLength(1201)
+    t.store.dispose()
+  })
+  it.each(['end', 'dispose', 'hidden', 'help'] as const)('clears consumed text immediately during screen preparation after %s', async action => {
+    const prepared = deferred<void>()
+    const t = setup(() => prepared.promise)
+    await t.receiving()
+    const loaded = new LoadedSession(id(), script())
+    t.response.resolve(loaded); await settle()
+    expect(t.store.getSnapshot().phase).toBe('loading')
+    if (action === 'end') t.store.end()
+    if (action === 'dispose') t.store.dispose()
+    if (action === 'hidden') t.store.setVisible(false)
+    if (action === 'help') t.store.cancelPending()
+    expect(loaded.ended).toBe(true)
+    const snapshot = t.store.getSnapshot()
+    prepared.resolve(); await settle()
+    expect(t.store.getSnapshot()).toBe(snapshot)
+    expect(t.store.getSnapshot().script).toBeNull()
+    expect(t.consume).toHaveBeenCalledOnce()
+    t.store.dispose()
+  })
+  it('clears a snapshot when screen preparation fails without exposing details or replaying consume', async () => {
+    const t = setup(async () => { throw new Error('untrusted asset diagnostic') })
+    await t.receiving()
+    const loaded = new LoadedSession(id(), script())
+    t.response.resolve(loaded); await settle()
+    expect(loaded.ended).toBe(true)
+    expect(t.store.getSnapshot()).toMatchObject({ phase: 'error', script: null })
+    expect(t.store.getSnapshot().error).not.toContain('untrusted')
+    t.store.setVisible(true); t.store.setActive(true); await settle()
+    expect(t.consume).toHaveBeenCalledOnce()
+    t.store.dispose()
   })
   it.each(['x', '界', '🙂'])('independently enforces 80 Unicode code points (%s)', async glyph => {
     for (const length of [80, 81]) {

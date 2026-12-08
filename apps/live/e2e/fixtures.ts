@@ -129,7 +129,8 @@ export async function pressButton(page: Page, name: string) {
     const options = page.getByRole('button', { name: 'Options', exact: true })
     const next = page.getByRole('button', { name: 'Next timing actions page', exact: true })
     await expect.poll(async () => await requested.isVisible() || await options.isVisible() || await next.isVisible()).toBe(true)
-    if (await options.isVisible()) {
+    if (!await next.isVisible()) {
+      await expect(options).toBeVisible()
       await options.focus()
       await options.press('Enter')
     }
@@ -147,6 +148,7 @@ export async function pressButton(page: Page, name: string) {
   await expect.poll(() => button.evaluate(element => !element.closest('[inert]'))).toBe(true)
   await button.focus()
   await button.press('Enter')
+  if (target === 'Options') await expect(page.getByRole('button', { name: 'Next timing actions page', exact: true })).toBeVisible()
   if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()
   if (['Resume', 'Restart'].includes(target) && new URL(page.url()).pathname.includes('/scripts/')) {
     await expect(page).toHaveURL(/\/perform$/)

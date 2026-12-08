@@ -13,6 +13,7 @@ import { modeForContent, modesForContent } from './content-policy'
 import { ReceiverStore } from './receiver-store'
 import { receiveConfig } from './receive-config'
 import { navigationDepth, recordNavigation } from './live-navigation'
+import { prepareSessionScreens } from './screen-loaders'
 
 const RENDER_INTERVAL_MS = 100
 const defaultDisplay = () => parseDisplayPreferences({
@@ -26,7 +27,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }))
   const [receiver] = useState(() => new ReceiverStore(() => config.kind === 'configured'
     ? new HandoffClient(config.options)
-    : { start: async () => { throw new ConnectError('invalid') } }))
+    : { start: async () => { throw new ConnectError('invalid') } }, undefined, prepareSessionScreens))
   const receive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
   const headerTargets = useRef<HeaderTargets | null>(null)
   const registerHeaderTargets = useCallback((targets: HeaderTargets) => {

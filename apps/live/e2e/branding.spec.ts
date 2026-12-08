@@ -20,12 +20,12 @@ async function adjacentIdentity(page: Page) {
   }).toBe(true)
 }
 
-test('full Live branding stays visible across navigation, timing, settings and missing screens', async ({ page }, info) => {
-  for (const [name, route] of [
+for (const [name, route] of [
     ['library', '/'], ['settings', '/settings'], ['methods', '/scripts/11111111-1111-4111-8111-111111111111'],
     ['bpm', '/scripts/11111111-1111-4111-8111-111111111111/bpm'], ['timing', '/scripts/11111111-1111-4111-8111-111111111111/timing'],
     ['tap', '/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap'], ['missing', '/not-a-route'],
-  ]) {
+  ] as const) {
+  test(`full Live branding stays visible on ${name}`, async ({ page }, info) => {
     await visitLive(page, route!)
     const banner = page.getByRole('banner', { name: 'Oculyr Live' })
     const logo = banner.getByRole('img', { name: 'Oculyr', exact: true })
@@ -38,7 +38,10 @@ test('full Live branding stays visible across navigation, timing, settings and m
     await expect(banner.getByRole('link', { name: 'Oculyr Live Home', exact: true })).toBeVisible()
     await expect(banner.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     await capture(page, info.outputPath(`branded-${name}.png`))
-  }
+  })
+}
+
+test('full Live branding stays visible on Advanced timing', async ({ page }, info) => {
   await openTiming(page)
   await openAdvanced(page)
   await expect(page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })).toBeInViewport()

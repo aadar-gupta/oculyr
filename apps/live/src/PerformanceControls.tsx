@@ -1,5 +1,5 @@
 import { usePageHeaderMeasurement } from './page-layout'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { createLiveMaterial, useLiveShape } from './live-material'
 import { ListItem,  VerticalList } from '@wearables-ui-toolkit/mrbd'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -33,6 +33,9 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
   const location = useLocation()
   const live = useLive()
   const state = useSyncExternalStore(engine.subscribe.bind(engine), engine.getSnapshot.bind(engine))
+  const focusPrimary = useCallback((element: HTMLDivElement | null) => {
+    if (live.activePath === `/scripts/${script.id}/controls`) element?.focus({ preventScroll: true })
+  }, [live.activePath, script.id])
   const [page, setPage] = useState(0)
   const ended = state.status === 'ended'
   function closeControls() {
@@ -52,7 +55,7 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
       <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Performance controls">
         {page === 0 ? <>
-        <ListItem material={materials[0]} shapeProvider={shape} data-oculyr-primary="" title={ended ? 'Restart ' : 'Resume '}
+        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" title={ended ? 'Restart ' : 'Resume '}
           subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onClick={() => {
           if (ended) restart()
           else { engine.resume(); closeControls() }

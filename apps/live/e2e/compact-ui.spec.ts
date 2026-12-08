@@ -80,7 +80,7 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
-test('every settings and Advanced page fits the Meta display and exposes unique controls', async ({ page }, info) => {
+test('every settings page fits the Meta display and exposes unique controls', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
   for (let index = 0; index < 4; index++) {
@@ -90,7 +90,10 @@ test('every settings and Advanced page fits the Meta display and exposes unique 
     await capture(page, info.outputPath(`settings-compact-${index}.png`))
     if (index < 3) await page.getByRole('button', { name: 'Next settings page', exact: true }).press('Enter')
   }
-  await page.goBack()
+})
+
+test('every Advanced page fits the Meta display and exposes unique fields and errors', async ({ page }, info) => {
+  await openTiming(page)
   await openAdvanced(page)
   for (const label of ['Exact BPM', 'Beats per cue', 'Start offset in seconds', 'Count in amount']) {
     await advancedField(page, label)
@@ -107,6 +110,9 @@ test('every settings and Advanced page fits the Meta display and exposes unique 
   await pressButton(page, 'Apply options')
   await expect(page.getByRole('slider')).toBeFocused()
   await noInternalScrolling(page)
+})
+
+test('decimal and maximum durations fit the Meta display without scrolling', async ({ page }) => {
   await openTiming(page, 'time')
   for (const seconds of ['1.2345', '599.999', '600']) {
     await setExact(page, seconds)

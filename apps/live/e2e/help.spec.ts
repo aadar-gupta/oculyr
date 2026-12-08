@@ -13,13 +13,13 @@ async function helpContent(page: Page) {
   }
 }
 
-test('question-mark popup gives screen-specific guidance and restores focus on close', async ({ page }, info) => {
-  for (const [route, title] of [
+for (const [route, title] of [
     ['/', 'Session code'], ['/settings', 'Display settings'],
     ['/scripts/11111111-1111-4111-8111-111111111111', 'Synchronization'], ['/scripts/11111111-1111-4111-8111-111111111111/bpm', 'Tempo setup'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing', 'Set BPM'], ['/scripts/22222222-2222-4222-8222-222222222222/timing', 'Set duration'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap', 'Tap sync'], ['/not-a-route', 'Unavailable text'],
-  ]) {
+  ] as const) {
+  test(`question-mark popup gives ${title} guidance and restores focus on close`, async ({ page }, info) => {
     await visitLive(page, route!)
     const help = page.getByRole('button', { name: 'Help', exact: true, includeHidden: true })
     await help.press('Enter')
@@ -34,8 +34,8 @@ test('question-mark popup gives screen-specific guidance and restores focus on c
     await expect(help).toBeFocused()
     await expect(help).toHaveAttribute('aria-expanded', 'false')
     await noOverflow(page)
-  }
-})
+  })
+}
 
 test('timing help follows the local substep and the circular checkmark confirms the chosen BPM', async ({ page }, info) => {
   await openTiming(page)
