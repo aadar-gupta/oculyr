@@ -1,0 +1,46 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+
+export function FittedCue({ text, maximum, primary = false, overflow }: {
+  text: string; maximum: TextStyle; primary?: boolean; overflow?: () => void
+}) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const sizes = useMemo(() => {
+    if (!primary) return maximum === TextStyle.META1 ? [TextStyle.META1] : [TextStyle.BODY2, TextStyle.META1]
+    const all: TextStyle[] = [TextStyle.HEADING1, TextStyle.HEADING2, TextStyle.BODY1_EMPHASIZED, TextStyle.BODY2_EMPHASIZED]
+    return all.slice(Math.max(0, all.indexOf(maximum)))
+  }, [maximum, primary])
+  const [fit, setFit] = useState({ text, maximum, level: 0, failed: false })
+  const current = fit.text === text && fit.maximum === maximum ? fit : { text, maximum, level: 0, failed: false }
+  const { level, failed } = current
+  useLayoutEffect(() => {
+    const outer = viewport.current
+    const inner = content.current
+    if (!outer || !inner) return
+    let width = outer.clientWidth
+    let height = outer.clientHeight
+    if (!failed && width > 0 && height > 0
+      && (inner.scrollWidth > width || inner.getBoundingClientRect().height > height)) {
+      const next = level + 1
+      const failed = next >= sizes.length
+      setFit({ text, maximum, level: failed ? level : next, failed })
+      if (failed) overflow?.()
+    }
+    const observer = new ResizeObserver(() => {
+      if (outer.clientWidth === width && outer.clientHeight === height) return
+      width = outer.clientWidth; height = outer.clientHeight
+      setFit({ text, maximum, level: 0, failed: false })
+    })
+    observer.observe(outer)
+    return () => observer.disconnect()
+  }, [text, maximum, level, failed, sizes, overflow])
+  return <div ref={viewport} className="fitted-cue" data-fit-failed={failed}>
+    <div ref={content} className="fitted-cue-content">
+      <TextView as={primary ? 'h1' : 'p'} textStyle={failed ? TextStyle.META1 : sizes[level]}
+        textColor={failed ? TextColor.SECONDARY : undefined} role={failed ? 'alert' : undefined}>
+        {failed ? primary ? 'Use Single cue layout.' : 'Cannot fit.' : primary ? <strong>{text}</strong> : text}
+      </TextView>
+    </div>
+  </div>
+}

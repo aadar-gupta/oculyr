@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { IsolatedControl } from '@wearables-ui-toolkit/mrbd'
 import type { TapMode } from '@oculyr/sync'
 import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
@@ -21,6 +21,9 @@ export function TimingDial({ mode, value, active, change, confirm }: {
   const releasedDirection = useRef<-1 | 1 | null>(null)
   const choices = mode === 'bpm' ? STANDARD_BPM_VALUES : STANDARD_DURATION_VALUES_MS
   const position = dialPosition(value, choices)
+  const focusControl = useCallback((control: { getElement(): HTMLElement | null } | null) => {
+    if (active) control?.getElement()?.focus({ preventScroll: true })
+  }, [active])
 
   function finish(cancel: boolean) {
     const id = drag.current.pointerId
@@ -81,7 +84,7 @@ export function TimingDial({ mode, value, active, change, confirm }: {
         drag.current.begin(event.pointerId, event.clientX, event.clientY,
           event.currentTarget.getBoundingClientRect().width, latestValue.current, mode)
       }}
-      onKeyUpCapture={event => {
+      onKeyDownCapture={event => {
         releasedDirection.current = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : null
       }}
       onPointerMoveCapture={event => {
@@ -112,7 +115,7 @@ export function TimingDial({ mode, value, active, change, confirm }: {
           event.stopPropagation()
         }
       }}>
-      <IsolatedControl data-oculyr-primary="" material={material} shapeProvider={shape} width="100%"
+      <IsolatedControl ref={focusControl} data-oculyr-primary="" material={material} shapeProvider={shape} width="100%"
         value={position} minimumValue={0} maximumValue={choices.length - 1}
         incrementPercentage={1 / (choices.length - 1)} animated={false}
         role="slider"

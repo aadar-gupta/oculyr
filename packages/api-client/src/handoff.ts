@@ -1,15 +1,21 @@
-import { CONNECT_PAIRING_TTL_MS, CONNECT_POLL_MS, parseIndex, parseRecord } from '@oculyr/shared-types'
-import type { HandoffCandidate, HandoffReceipt, HandoffStatus, HandoffTicket, Script } from '@oculyr/shared-types'
+import { CONNECT_PAIRING_TTL_MS, CONNECT_POLL_MS, normalizeHandoffCode, parseIndex, parseRecord } from '@oculyr/shared-types'
+import type { HandoffCandidate, HandoffManagementStatus, HandoffReceipt, HandoffStatus, HandoffTicket, Script } from '@oculyr/shared-types'
 import { AccountHttp, ConnectError, ConnectHttp, decoded } from './connect-http.js'
 import type { ConnectOptions } from './connect-http.js'
 import { delay, proofSecret } from './connect-secrets.js'
-import { code, ticket as readTicket } from './connect-shapes.js'
+import { code } from './connect-shapes.js'
 import { readScript, timestamp, uuid } from './mapping.js'
 
 function input<T>(read: () => T) { try { return read() } catch { throw new ConnectError('invalid') } }
 function candidate(value: unknown): HandoffCandidate {
   const row = parseRecord(value, 'handoff')
   return Object.freeze({ id: uuid(row.id), expiresAt: timestamp(row.expiresAt) })
+}
+function readTicket(value: unknown): HandoffTicket {
+  const row = parseRecord(value, 'handoff ticket')
+  const pollAfterMs = parseIndex(row.pollAfterMs, 'pollAfterMs')
+  if (pollAfterMs < CONNECT_POLL_MS || pollAfterMs > 10_000) throw new Error('Invalid polling interval')
+  return Object.freeze({ ...candidate(row), code: normalizeHandoffCode(row.code), pollAfterMs })
 }
 function cancelled(value: unknown) {
   if (parseRecord(value, 'cancellation').status !== 'cancelled') throw new Error('Invalid cancellation')
@@ -28,23 +34,46 @@ export function readHandoffQrPayload(value: string) {
 
 export class HandoffAccountClient {
   readonly #http: AccountHttp
+  readonly #expiries = new Map<string, string>()
   constructor(options: ConnectOptions, owner: string, verifiedToken: () => string | null | Promise<string | null>) {
     this.#http = new AccountHttp(options, owner, verifiedToken)
   }
-  close() { this.#http.close() }
+  close() { this.#http.close(); this.#expiries.clear() }
+  #remember<T extends HandoffCandidate>(value: T): T {
+    const before = this.#expiries.get(value.id)
+    if (before !== undefined && Date.parse(before) !== Date.parse(value.expiresAt)) throw new Error('Unexpected expiry')
+    // Only public metadata is retained, bounded to this account client lifetime.
+    this.#expiries.delete(value.id)
+    this.#expiries.set(value.id, value.expiresAt)
+    if (this.#expiries.size > 256) this.#expiries.delete(this.#expiries.keys().next().value!)
+    return value
+  }
   async lookup(displayedCode: string, signal?: AbortSignal): Promise<HandoffCandidate> {
-    const result = await this.#http.request('/handoffs/lookup', { code: input(() => code(displayedCode)) }, signal)
-    return decoded(() => candidate(result))
+    const result = await this.#http.request('/handoffs/lookup', { code: input(() => normalizeHandoffCode(displayedCode)) }, signal)
+    return decoded(() => this.#remember(candidate(result)))
   }
   async attach(request: HandoffCandidate, displayedCode: string, scriptId: string, expectedVersion: number, signal?: AbortSignal): Promise<HandoffReceipt> {
-    const body = input(() => ({ id: uuid(request.id), code: code(displayedCode), scriptId: uuid(scriptId),
+    const expiresAt = input(() => this.#remember({ id: uuid(request.id), expiresAt: timestamp(request.expiresAt) }).expiresAt)
+    const body = input(() => ({ id: uuid(request.id), code: normalizeHandoffCode(displayedCode), scriptId: uuid(scriptId),
       expectedVersion: parseIndex(expectedVersion, 'version') }))
     const result = await this.#http.request('/handoffs/attach', body, signal)
     return decoded(() => {
       const row = parseRecord(result, 'receipt')
       const response = { ...candidate(row), scriptId: uuid(row.scriptId), version: parseIndex(row.version, 'version') }
-      if (response.id !== body.id || response.scriptId !== body.scriptId || response.version !== body.expectedVersion) throw new Error('Unexpected receipt')
-      return Object.freeze(response)
+      if (response.id !== body.id || response.scriptId !== body.scriptId || response.version !== body.expectedVersion ||
+        Date.parse(response.expiresAt) !== Date.parse(expiresAt)) throw new Error('Unexpected receipt')
+      return this.#remember(Object.freeze(response))
+    })
+  }
+  async status(requestId: string, signal?: AbortSignal): Promise<HandoffManagementStatus> {
+    const id = input(() => uuid(requestId))
+    const result = await this.#http.request(`/handoffs/${id}/status`, {}, signal)
+    return decoded(() => {
+      const row = parseRecord(result, 'handoff management status')
+      const response = candidate(row)
+      if (response.id !== id || (row.state !== 'ready' && row.state !== 'consumed' &&
+        row.state !== 'cancelled' && row.state !== 'expired')) throw new Error('Invalid management status')
+      return this.#remember(Object.freeze({ ...response, state: row.state }))
     })
   }
   async cancel(requestId: string, signal?: AbortSignal) {
@@ -114,7 +143,9 @@ export class PendingHandoff {
         if (row.status !== 'waiting' && row.status !== 'ready') throw new Error('Invalid handoff state')
         const pollAfterMs = parseIndex(row.pollAfterMs, 'pollAfterMs')
         if (pollAfterMs < CONNECT_POLL_MS || pollAfterMs > 10_000) throw new Error('Invalid polling interval')
-        return Object.freeze({ status: row.status, expiresAt: timestamp(row.expiresAt), pollAfterMs })
+        const expiresAt = timestamp(row.expiresAt)
+        if (Date.parse(expiresAt) !== Date.parse(this.ticket.expiresAt)) throw new Error('Unexpected expiry')
+        return Object.freeze({ status: row.status, expiresAt, pollAfterMs })
       })
       this.#nextPoll = this.#clock() + status.pollAfterMs
       return status

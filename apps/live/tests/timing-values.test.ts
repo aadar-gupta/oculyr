@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
-import { adjustTiming, decimalInput, dialPosition, normalizeLivePresets, timingInput, timingText } from '../src/timing-values.js'
-import { createDefaultPresets } from '@oculyr/shared-types'
+import { adjustTiming, decimalInput, dialPosition, normalizeLivePresets, timingInput, timingText, timingProblem } from '../src/timing-values.js'
+import { createDefaultPresets, ValidationError } from '@oculyr/shared-types'
 
 describe('Live timing values', () => {
+  it.each([
+    ['BPM', 'exact'], ['bpm', 'exact'], ['Seconds', 'exact'], ['durationMs', 'exact'],
+    ['Beats per cue', 'beats'], ['beatsPerCue', 'beats'],
+    ['Start offset', 'offset'], ['startOffsetMs', 'offset'],
+    ['Count in', 'countdown'], ['countdown', 'countdown'], ['countdownMs', 'countdown'], ['countdownBeats', 'countdown'],
+  ])('maps %s to concise editable %s feedback without reflecting diagnostics', (field, expected) => {
+    const problem = timingProblem(new ValidationError(field, 'untrusted diagnostic marker'))
+    expect(problem.field).toBe(expected)
+    expect(problem.message.length).toBeLessThanOrEqual(40)
+    expect(problem.message).not.toContain('untrusted')
+  })
+  it('uses fixed fallback feedback for unknown errors and validation fields', () => {
+    for (const error of [new Error('untrusted'), null, new ValidationError('unknown', 'untrusted')]) {
+      expect(timingProblem(error)).toEqual({ field: 'unknown', message: 'Check the timing values.' })
+    }
+  })
   it.each(['', '-1', 'NaN', 'Infinity', '1e3', '1,25', '1.2.3'])('rejects invalid decimal %s', text => {
     expect(() => decimalInput(text, 'value')).toThrow()
   })

@@ -161,6 +161,28 @@ try {
   await contended(`update private.session_handoffs set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${expires}'`,
     `select public.handoff_receive('${expires}',${hash('b8')},'consume');`,'P0410',250)
   console.log('PASS: consume rechecks handoff expiry after its protected lock wait.')
+  const statusConsumed=await handoff('bb','bc')
+  await success(attach(statusConsumed,'bb')+';')
+  const afterConsume=await contended(`select public.handoff_receive('${statusConsumed}',${hash('bc')},'consume')`,
+    `select public.handoff_status('${actor}','${statusConsumed}');`,'success')
+  assert.match(afterConsume.loser,/"state": "consumed"/)
+  assert.doesNotMatch(afterConsume.loser,/"(?:snapshot|proof_hash|code_hash|script|cues)"\s*:/)
+  console.log('PASS: owner status waiting behind consume reports consumed metadata, never private text.')
+  const statusCancelled=await handoff('bd','be')
+  await success(attach(statusCancelled,'bd')+';')
+  const afterCancel=await contended(`select public.handoff_account('${actor}','cancel','${statusCancelled}')`,
+    `select public.handoff_status('${actor}','${statusCancelled}');`,'success')
+  assert.match(afterCancel.loser,/"state": "cancelled"/)
+  console.log('PASS: owner status waiting behind cancellation reports cancelled.')
+  const statusExpired=await handoff('bf','c0')
+  await success(attach(statusExpired,'bf')+';')
+  const afterExpiry=await contended(
+    `update private.session_handoffs set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${statusExpired}'`,
+    `select public.handoff_status('${actor}','${statusExpired}');`,'success',250)
+  assert.match(afterExpiry.loser,/"state": "expired"/)
+  assert.match(await success(`select snapshot is null and proof_hash is null and code_hash is null
+    from private.session_handoffs where id='${statusExpired}';`),/t/)
+  console.log('PASS: owner status rechecks expiry after waiting and clears expired authority.')
   const blocked=await handoff('b9','ba')
   await success(`update private.session_handoffs set expires_at=clock_timestamp()+interval '2 seconds' where id='${blocked}';`)
   await contended(`select id from public.scripts where id='${script}' for update`,attach(blocked,'b9')+';','P0410',2100)

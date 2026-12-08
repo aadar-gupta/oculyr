@@ -1,12 +1,12 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { FIRST_ID, SPEECH_ID, installSyntheticClaims, receiveSample } from './receive-fixtures.js'
+import { FIRST_ID, SPEECH_ID, installSyntheticSessions, receiveSample } from './receive-fixtures.js'
 
 export { FIRST_ID, SPEECH_ID, LONG_ID, receiveSample, sampleScript } from './receive-fixtures.js'
 
 export const test = base.extend<{ runtimeErrors: string[] }>({
   runtimeErrors: [async ({ page }, use) => {
-    await installSyntheticClaims(page)
+    await installSyntheticSessions(page)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
@@ -51,6 +51,35 @@ export async function visitLive(page: Page, path: string) {
   if (stage === 'controls') await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
 }
 
+export async function advancedField(page: Page, label: string) {
+  const field = page.getByRole('textbox', { name: label, exact: true })
+  for (let index = 0; index < 4 && !await field.isVisible(); index++) {
+    const next = page.getByRole('button', { name: 'Next timing fields page', exact: true })
+    if (await next.isEnabled()) await next.click()
+    else {
+      const previous = page.getByRole('button', { name: 'Previous timing fields page', exact: true })
+      while (await previous.isEnabled()) await previous.click()
+    }
+  }
+  await expect(field).toBeVisible()
+  return field
+}
+
+export async function setting(page: Page, name: string) {
+  const field = page.getByRole('button', { name: new RegExp(`^${name}\\b`) })
+    .or(page.getByRole('switch', { name, exact: true }))
+  for (let index = 0; index < 4 && !await field.isVisible(); index++) {
+    const next = page.getByRole('button', { name: 'Next settings page', exact: true })
+    if (await next.isEnabled()) await next.click()
+    else {
+      const previous = page.getByRole('button', { name: 'Previous settings page', exact: true })
+      while (await previous.isEnabled()) await previous.click()
+    }
+  }
+  await expect(field).toBeVisible()
+  return field
+}
+
 export async function selectSyncMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
   const current = page.getByRole('main').locator('[data-oculyr-primary]')
   await expect(current).toHaveAttribute('data-sync-mode', /^(BPM|Manual|Time)$/)
@@ -74,27 +103,39 @@ export async function pressButton(page: Page, name: string) {
   if (new URL(page.url()).pathname.endsWith('/perform') && ['Pause', 'Resume', 'Restart', 'Adjust sync', 'End session'].includes(name)) {
     await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
     await expect(page).toHaveURL(/\/controls$/)
-    await expect(page.getByRole('region', { name: 'Performance controls', exact: true })).toBeVisible()
     if (name === 'Pause') return
   }
   if (new URL(page.url()).pathname.endsWith('/controls')) {
+    const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
+    const previous = page.getByRole('button', { name: 'Previous performance actions page', exact: true })
+    await expect(next).toBeVisible()
+    const second = !['Resume', 'Restart', 'End session'].includes(name)
+    if (second && await next.isEnabled()) await next.click()
+    if (!second && await previous.isEnabled()) await previous.click()
     target = name === 'Adjust sync'
       ? (await page.getByRole('button', { name: /^Use (BPM|Time|Manual)$/ }).innerText()).trim() : name
   }
-  if (new URL(page.url()).pathname.endsWith('/timing')
-    && ['Advanced', 'Tap sync', 'Continue'].includes(target)) {
+  if (new URL(page.url()).pathname.endsWith('/timing') && ['Advanced', 'Tap sync', 'Continue', 'Done'].includes(target)) {
     const requested = page.getByRole('button', { name: target, exact: true })
     const options = page.getByRole('button', { name: 'Options', exact: true })
-    await expect(requested.or(options)).toBeVisible()
-    if (!await requested.isVisible()) {
+    const next = page.getByRole('button', { name: 'Next timing actions page', exact: true })
+    await expect.poll(async () => await requested.isVisible() || await options.isVisible() || await next.isVisible()).toBe(true)
+    if (await options.isVisible()) {
+      await options.focus()
       await options.press('Enter')
-      await expect(requested).toBeVisible()
     }
+    await expect(next).toBeVisible()
+    const previous = page.getByRole('button', { name: 'Previous timing actions page', exact: true })
+    const second = target === 'Advanced' || target === 'Done'
+    if (second && await next.isEnabled()) await next.click()
+    if (!second && await previous.isEnabled()) await previous.click()
   }
-  const stateAction = target === 'Resume' || target === 'Restart'
+  const stateAction = /^(Resume|Restart|Adjust BPM|Adjust time)$/.test(target)
   const button = page.getByRole('button', {
     name: stateAction ? new RegExp(`^${target}\\b`) : target, exact: !stateAction,
   })
+  await expect(button).toBeVisible()
+  await expect.poll(() => button.evaluate(element => !element.closest('[inert]'))).toBe(true)
   await button.focus()
   await button.press('Enter')
   if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()
@@ -129,6 +170,7 @@ export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap =
   await receiveSample(page, mode === 'time' ? SPEECH_ID : FIRST_ID)
   if (mode === 'time') {
     await selectSyncMode(page, 'Time')
+    if (tap) await pressButton(page, 'Tap sync')
   } else {
     await selectSyncMode(page, 'BPM')
     await page.getByRole('button', { name: tap ? /^Tap sync\b/ : /^Set BPM$/ }).click()
@@ -151,14 +193,18 @@ export async function setExact(page: Page, value: string) {
 }
 
 export async function launch(page: Page) {
-  if (await page.getByRole('slider').isVisible()) await page.getByRole('slider').press('Enter')
+  const dial = page.getByRole('slider')
+  const confirm = page.getByRole('button', { name: 'Continue', exact: true })
+  const options = page.getByRole('button', { name: 'Options', exact: true })
+  await expect.poll(async () => await dial.isVisible() || await confirm.isVisible() || await options.isVisible()).toBe(true)
+  if (await dial.isVisible()) await dial.press('Enter')
   else await pressButton(page, 'Continue')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText(/^(Playing|Count in)/)
 }
 
 export async function railAction(page: Page, name: string, direction: 'ArrowLeft' | 'ArrowRight' = 'ArrowRight') {
-  if (new URL(page.url()).pathname.endsWith('/perform')) return pressButton(page, name)
+  if (/(\/perform|\/controls)$/.test(new URL(page.url()).pathname)) return pressButton(page, name)
   const action = page.getByRole('main').getByRole('button', { name, exact: true })
   await expect.poll(async () => {
     if (await action.evaluate(element => element === document.activeElement)) return true
@@ -167,7 +213,11 @@ export async function railAction(page: Page, name: string, direction: 'ArrowLeft
     const horizontal = onText ? direction : await action.evaluate((element, fallback) => {
       const focused = document.activeElement
       if (!focused) return fallback
-      return element.getBoundingClientRect().x < focused.getBoundingClientRect().x ? 'ArrowLeft' : 'ArrowRight'
+      const target = element.getBoundingClientRect()
+      const current = focused.getBoundingClientRect()
+      const dy = target.y + target.height / 2 - current.y - current.height / 2
+      if (Math.abs(dy) > Math.min(target.height, current.height) / 2) return dy < 0 ? 'ArrowUp' : 'ArrowDown'
+      return target.x < current.x ? 'ArrowLeft' : 'ArrowRight'
     }, direction)
     await page.keyboard.press(onText ? 'ArrowDown' : horizontal)
     return action.evaluate(element => element === document.activeElement)
@@ -184,6 +234,10 @@ export async function noOverflow(page: Page) {
     width: page.viewportSize()!.width, scrollWidth: page.viewportSize()!.width,
     height: page.viewportSize()!.height, scrollHeight: page.viewportSize()!.height,
   })
+  await expect.poll(() => page.locator('.live-frame').evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    return { width: bounds.width, height: bounds.height }
+  })).toEqual({ width: 600, height: 600 })
 }
 
 export async function capture(page: Page, path: string) {

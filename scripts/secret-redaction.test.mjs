@@ -153,6 +153,13 @@ test('Live fixed sources and CI require protected metadata-only gate', async () 
   assert.match(runner, /startLocalConnect\(env\)/)
   assert.match(runner, /OCULYR_LIVE_SESSION_ARTIFACT_GUARD: '1'/)
   assert.match(runner, /NODE_OPTIONS: `--import=/)
+  assert.match(runner, /assertNoLiveSessionCaptures\(spec\)/)
+  assert.match(runner, /Unexpected protected Live test dependency/)
+  assert.doesNotMatch(source, /camera-fixture/)
+  const fixture = await readFile(new URL('../apps/live/e2e-session/fixtures.ts', import.meta.url), 'utf8')
+  for (const guard of ['page.screenshot = deny', 'page.pdf = deny', 'context.tracing.start = deny', 'info.attach = deny']) {
+    assert.ok(fixture.includes(guard))
+  }
   const workflow = await readFile(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8')
   assert.match(workflow, /needs: \[[^\n]*live_sessions[^\n]*\]/)
   assert.match(workflow, /test "\$LIVE_SESSIONS_RESULT" = "success"/)

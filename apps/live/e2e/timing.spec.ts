@@ -1,3 +1,4 @@
+import { advancedField } from './fixtures.js'
 import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import {
@@ -65,15 +66,16 @@ test('time adjustment retains decimal values and progresses through standard min
 test('advanced fields round BPM and preserve fractional beats without Save default', async ({ page }) => {
   await openTiming(page)
   await openAdvanced(page)
-  await expect(page.getByText('BEATS PER CUE', { exact: true })).toBeVisible()
-  await expect(page.getByText('START OFFSET IN SECONDS', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Exact BPM', exact: true }).fill('90.5')
-  await page.getByRole('textbox', { name: 'Beats per cue', exact: true }).fill('0.5')
+  await (await advancedField(page, 'Beats per cue')).fill('0.5')
+  await expect(page.getByText('BEATS PER CUE', { exact: true })).toBeVisible()
+  await advancedField(page, 'Start offset in seconds')
+  await expect(page.getByText('START OFFSET IN SECONDS', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save default', exact: true })).toHaveCount(0)
   await pressButton(page, 'Apply options')
   await expect(page.getByRole('heading', { name: '91 BPM', exact: true })).toBeVisible()
   await openAdvanced(page)
-  await expect(page.getByRole('textbox', { name: 'Beats per cue', exact: true })).toHaveValue('0.5')
+  await expect((await advancedField(page, 'Beats per cue'))).toHaveValue('0.5')
 })
 
 test('timing adjustments are discarded by End session and never saved in browser storage', async ({ page }) => {
@@ -97,11 +99,11 @@ test('invalid values and offsets are rejected without losing the editable fields
   await openAdvanced(page)
   await page.getByRole('textbox', { name: 'Exact BPM', exact: true }).fill('301')
   await pressButton(page, 'Apply options')
-  await expect(page.getByRole('status')).toContainText('bpm:')
+  await expect(page.getByRole('status')).toContainText('BPM must be between 1 and 300.')
   await page.getByRole('textbox', { name: 'Exact BPM', exact: true }).fill('120')
-  await page.getByRole('textbox', { name: 'Start offset in seconds', exact: true }).fill('99999')
+  await (await advancedField(page, 'Start offset in seconds')).fill('99999')
   await pressButton(page, 'Apply options')
-  await expect(page.getByRole('status')).toContainText('startOffsetMs')
+  await expect(page.getByRole('status')).toContainText('Start offset must be inside this text.')
   await pressButton(page, 'Cancel')
   await expect(page.getByRole('slider')).toBeFocused()
 })
@@ -186,7 +188,7 @@ test('offline shell cold-loads receive but cannot restore a lost private session
   await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   await page.goto('/')
-  await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
   await page.goto('/scripts/11111111-1111-4111-8111-111111111111')
   await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()

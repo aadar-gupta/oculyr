@@ -1,3 +1,5 @@
+import { setting } from './fixtures.js'
+import { advancedField } from './fixtures.js'
 import { receiveSample } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import {
@@ -121,9 +123,9 @@ test('hamburger pauses once and Resume preserves cue and bounded history', async
     await expect(page.getByRole('button', { name: /^Resume\b/ })).toContainText('Cue 2 of 5')
     const menu = page.getByRole('main')
     await expect(menu.getByRole('button')).toHaveCount(4)
-    for (const name of ['Use Manual', 'End session']) {
-      await expect(menu.getByRole('button', { name, exact: true })).toBeVisible()
-    }
+    await expect(menu.getByRole('button', { name: 'End session', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
+    await expect(menu.getByRole('button', { name: 'Use Manual', exact: true })).toBeVisible()
     await expect(menu.getByRole('button', { name: /^Adjust BPM\b/ })).toBeVisible()
     await expect(menu.getByRole('button', { name: /^Use (BPM|Time)$/ })).toHaveCount(0)
     await page.clock.fastForward(20_000)
@@ -138,7 +140,8 @@ test('manual menus offer only the content-appropriate inactive automatic mode', 
   for (const [id, automatic] of [['11111111-1111-4111-8111-111111111111', 'BPM'], ['22222222-2222-4222-8222-222222222222', 'Time']] as const) {
     await startManual(page, id)
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(3)
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(4)
+    await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
     await expect(page.getByRole('button', { name: /^Adjust\b/ })).toHaveCount(0)
     await page.getByRole('button', { name: `Use ${automatic}`, exact: true }).press('Enter')
     await expect(page).toHaveURL(`/scripts/${id}`)
@@ -156,11 +159,12 @@ test('active BPM and time can be adjusted from the menu without resetting the cu
     await page.clock.fastForward(mode === 'bpm' ? 2100 : 4100)
     const count = mode === 'bpm' ? 'Cue 2 of 5' : 'Cue 2 of 3'
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
-    await page.getByRole('button', { name: mode === 'bpm' ? /^Adjust BPM\b/ : /^Adjust time\b/ }).press('Enter')
+    await pressButton(page, mode === 'bpm' ? 'Adjust BPM' : 'Adjust time')
     await page.getByRole('slider').press('ArrowRight')
     await launch(page)
     await expect(page.getByLabel(count, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
     await expect(page.getByRole('button', { name: mode === 'bpm' ? /^Adjust BPM\b/ : /^Adjust time\b/ }))
       .toContainText(mode === 'bpm' ? '121 BPM' : '5 seconds')
     await page.getByRole('button', { name: 'Use Manual', exact: true }).press('Enter')
@@ -176,7 +180,7 @@ test('End session stops and clears the old text before receiving a new one', asy
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await page.getByRole('button', { name: action, exact: true }).press('Enter')
     await expect(page).toHaveURL('/')
-    await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+    await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
     await receiveSample(page)
     await selectSyncMode(page, 'Manual')
     await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
@@ -187,7 +191,7 @@ test('HUD metadata is optional while status remains available to assistive techn
   await startManual(page)
   await headerAction(page, 'Settings')
   for (const name of ['Progress', 'Cue counter', 'Timing indicator', 'Playback status']) {
-    await page.getByRole('switch', { name, exact: true }).press('Enter')
+    await (await setting(page, name)).press('Enter')
   }
   await page.goBack()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
@@ -196,7 +200,7 @@ test('HUD metadata is optional while status remains available to assistive techn
   await expect(page.getByRole('status')).toHaveText('Paused')
   await headerAction(page, 'Settings')
   for (const name of ['Timing indicator', 'Playback status']) {
-    await page.getByRole('switch', { name, exact: true }).press('Enter')
+    await (await setting(page, name)).press('Enter')
   }
   await page.goBack()
   await expect(page.getByRole('main').getByText('Manual', { exact: true })).toHaveCount(0)
@@ -209,7 +213,7 @@ test('optional countdown presents Get ready and seconds before showing cues', as
   await page.clock.install()
   await openTiming(page)
   await openAdvanced(page)
-  await page.getByRole('textbox', { name: 'Count in amount', exact: true }).fill('6')
+  await (await advancedField(page, 'Count in amount')).fill('6')
   await pressButton(page, 'Apply options')
   await launch(page)
   await expect(page.getByText('GET READY', { exact: true })).toBeVisible()

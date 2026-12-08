@@ -1,5 +1,7 @@
 import { createConnectHandler } from '../../functions/_shared/handler.ts'
 import { digest, hmac, HttpError, normalizeCode, presetPatch, randomCode, randomSecret, readJson, record, secret, uuid } from '../../functions/_shared/core.ts'
+import { normalizeHandoffCode, normalizeSessionCode, randomSessionCode } from '../../functions/_shared/handoff-code.ts'
+import { normalizeHandoffCode as sdkHandoffCode, normalizeSessionCode as sdkSessionCode } from '../../../packages/shared-types/dist/index.js'
 
 function check(value: unknown, message = 'Connect assertion failed'): asserts value {
   if (!value) throw new Error(message)
@@ -12,6 +14,38 @@ function rejects(operation: () => unknown) {
 const owner = '11111111-1111-4111-8111-111111111111'
 const origin = 'http://127.0.0.1:4174'
 const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+Deno.test('handoff code normalization matches the SDK and preserves legacy isolation', () => {
+  for (const value of ['abc234xyz', '2bc def gh3', '2bc-def-gh3', 'ABCDEF23', 'abcd-ef23',
+    null, 234567892, '', 'ABCDEFGHJ', '234567892', 'ABC 234-XYZ', ' ABC234XYZ',
+    'ABC234XYZ\n', 'ＡBC234XYZ', 'abc234xyſ', 'ABC234XYI', 'ABC234XYO', 'ABC234XY0', 'A'.repeat(10000)]) {
+    for (const [server, sdk] of [[normalizeSessionCode, sdkSessionCode], [normalizeHandoffCode, sdkHandoffCode]]) {
+      let serverValue: string | undefined; let sdkValue: string | undefined
+      try { serverValue = server!(value) } catch { /* rejected */ }
+      try { sdkValue = sdk!(value) } catch { /* rejected */ }
+      check(serverValue === sdkValue, 'SDK/server code validation differs')
+    }
+  }
+  rejects(() => normalizeCode('ABC234XYZ'))
+  rejects(() => normalizeSessionCode('ABCDEF23'))
+})
+Deno.test('handoff generator rejects whole unmixed samples, is bounded and preserves leading digits', () => {
+  const original = crypto.getRandomValues
+  let draws = 0
+  try {
+    Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: (bytes: Uint8Array) => {
+      draws++
+      bytes.fill(draws === 1 ? 0 : 24)
+      if (draws === 3) bytes[1] = 0
+      return bytes
+    } })
+    check(randomSessionCode() === '2A2222222' && draws === 3, 'Unmixed draws were not rejected')
+    draws = 0
+    Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: (bytes: Uint8Array) => { draws++; return bytes.fill(0) } })
+    rejects(() => randomSessionCode())
+    check(draws === 128, 'Generation is not bounded')
+  } finally { Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: original }) }
+  for (let i = 0; i < 200; i++) check(normalizeSessionCode(randomSessionCode()).length === 9)
+})
 function request(path: string, body: unknown = {}, headers: Record<string,string> = {}, method = 'POST') {
   return new Request('http://127.0.0.1/functions/v1/connect' + path, {
     method, headers: { origin, 'content-type': 'application/json', ...headers },
@@ -130,6 +164,12 @@ Deno.test('handoff HTTP routes expose only bounded proof and verified-account op
   const attachment = calls.filter(call => call.name === 'handoff_account').at(-1)!
   check(attachment.args.p_owner === owner && attachment.args.p_action === 'attach' && attachment.args.p_version === 1)
   check((await account(accountRequest('/' + owner + '/cancel', {}))).status === 200)
+  check((await account(accountRequest('/' + owner + '/status', {}))).status === 200)
+  const status = calls.filter(call => call.name === 'handoff_status').at(-1)!
+  check(status.args.p_owner === owner && status.args.p_id === owner && Object.keys(status.args).length === 2)
+  check((await account(accountRequest('/' + owner + '/status', { ownerId: owner }))).status === 400)
+  check((await account(accountRequest('/' + owner + '/status', {}, ''))).status === 401)
+  check((await receiver(request('/handoffs/' + owner + '/status', { proof: 'A'.repeat(43) }))).status === 404)
   rate = 17
   const limited = await receiver(request('/handoffs', { proofHash: 'ab'.repeat(32) }))
   check(limited.status === 429 && limited.headers.get('retry-after') === '17')

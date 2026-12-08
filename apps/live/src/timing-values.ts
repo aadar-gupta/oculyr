@@ -1,8 +1,26 @@
 import {
-  MAX_BPM, MIN_BPM, parseBpm, parseDurationMs, parseSyncPresets,
+  MAX_BPM, MAX_DURATION_MS, MIN_BPM, parseBpm, parseDurationMs, parseSyncPresets,
   stepDurationMs, ValidationError,
 } from '@oculyr/shared-types'
 import type { TapMode } from '@oculyr/sync'
+
+export function timingProblem(error: unknown): { field: 'exact' | 'beats' | 'offset' | 'countdown' | 'unknown'; message: string } {
+  const field = error instanceof ValidationError ? error.field : ''
+  switch (field) {
+    case 'BPM': case 'bpm':
+      return { field: 'exact', message: `BPM must be between ${MIN_BPM} and ${MAX_BPM}.` }
+    case 'Seconds': case 'durationMs':
+      return { field: 'exact', message: `Use 1–${MAX_DURATION_MS / 1000} seconds per cue.` }
+    case 'Beats per cue': case 'beatsPerCue':
+      return { field: 'beats', message: 'Beats per cue must be positive.' }
+    case 'Start offset': case 'startOffsetMs':
+      return { field: 'offset', message: 'Start offset must be inside this text.' }
+    case 'Count in': case 'countdown': case 'countdownMs': case 'countdownBeats':
+      return { field: 'countdown', message: 'Use a valid nonnegative count-in.' }
+    default:
+      return { field: 'unknown', message: 'Check the timing values.' }
+  }
+}
 
 export function decimalInput(text: string, field: string): number {
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text.trim())) {

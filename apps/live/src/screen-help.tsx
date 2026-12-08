@@ -16,16 +16,13 @@ export function useScreenHelp() {
   const path = location.pathname
   const script = live.scriptFor(path.split('/')[2])
   const stage = timing.path === path ? timing.stage : location.search.includes('input=tap') ? 'tap' : 'dial'
-  let title = live.receive.script ? 'Current session' : 'Receive text'
+  let title = live.receive.script ? 'Current session' : 'Session code'
   let body = live.receive.script
-    ? 'Open the received text to choose synchronization. Home preserves it. End session stops playback and clears this text and its adjustments. Reloading or closing loses the session.'
-    : 'Generate a QR from the saved text in Studio. Start camera scans locally in supporting browsers; camera access is unsupported inside glasses web apps. Paste QR accepts the payload locally, never an arbitrary URL. A used or uncertain QR needs replacement.'
+    ? 'Choose synchronization for this received text. Exit or Home ends the session and clears its text and adjustments. Reloading or closing also loses the session.'
+    : 'Start a session here. On the text’s Studio page, enter this code and choose Save and send. Share the code only with your intended sender. Codes expire in ten minutes. Exit ends the session; interrupted delivery needs a fresh session.'
   if (path === '/settings') {
     title = 'Display settings'
     body = 'Choose how your cues appear: arrangement, size, alignment, colour and indicators. Changes last for this session and do not change your saved tracks.'
-  } else if (path === '/receive/paste') {
-    title = 'Paste QR'
-    body = 'Paste a Studio text QR payload and receive once. The payload is cleared before loading. Interrupted or uncertain delivery needs a fresh Studio QR. No account or library connection is created.'
   } else if (script && path.endsWith('/timing')) {
     if (stage === 'advanced') {
       title = 'Timing options'
@@ -58,12 +55,13 @@ export function useScreenHelp() {
       : 'Swipe left or right to choose Manual or Time, then select to confirm. Manual opens the text immediately. Time opens the duration-per-cue dial.'
   } else if (path !== '/') {
     title = 'Unavailable text'
-    body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to receive a fresh Studio QR.'
+    body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to start a fresh session.'
   }
 
   function close() {
     restore.current = open
     setOpenFor(null)
+    if (path === '/') live.resumeReceive()
   }
 
   useLayoutEffect(() => {
@@ -80,6 +78,6 @@ export function useScreenHelp() {
       if (open) close()
       else { live.interruptReceive(); live.session?.engine.pause(); setOpenFor(location.key) }
     },
-    overlay: <HelpPopup open={open} title={title} body={body} close={close} />,
+    overlay: <HelpPopup key={openFor ?? 'closed'} open={open} title={title} body={body} close={close} />,
   }
 }

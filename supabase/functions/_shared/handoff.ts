@@ -1,4 +1,5 @@
-import { digest, hexDigest, hmac, HttpError, normalizeCode, randomCode, readJson, record, secret, uuid } from './core.ts'
+import { digest, hexDigest, hmac, HttpError, readJson, record, secret, uuid } from './core.ts'
+import { normalizeHandoffCode, randomSessionCode } from './handoff-code.ts'
 import type { ConnectDependencies } from './handler.ts'
 
 export async function handoffRequest(account: boolean, request: Request, path: string, deps: ConnectDependencies) {
@@ -14,7 +15,7 @@ export async function handoffRequest(account: boolean, request: Request, path: s
     await budget(kind + '-global', global)
     await budget(kind + '-source', source)
   }
-  const codeHash = (code: unknown) => hmac(deps.key, 'handoff:code:' + normalizeCode(code))
+  const codeHash = (code: unknown) => hmac(deps.key, 'handoff:code:' + normalizeHandoffCode(code))
   if (account) {
     await ingress('account')
     const auth = request.headers.get('authorization') ?? ''
@@ -33,9 +34,10 @@ export async function handoffRequest(account: boolean, request: Request, path: s
       args.p_action = 'attach'; args.p_id = uuid(data.id); args.p_code = await codeHash(data.code)
       args.p_script = uuid(data.scriptId); args.p_version = data.expectedVersion
     } else {
-      const match = /^\/handoffs\/([^/]+)\/cancel$/.exec(path)
+      const match = /^\/handoffs\/([^/]+)\/(cancel|status)$/.exec(path)
       if (!match) throw new HttpError(404, 'unavailable')
       record(await readJson(request), [])
+      if (match[2] === 'status') return await deps.rpc('handoff_status', { p_owner: owner, p_id: uuid(match[1]) })
       args.p_action = 'cancel'; args.p_id = uuid(match[1])
     }
     return await deps.rpc('handoff_account', args)
@@ -44,7 +46,7 @@ export async function handoffRequest(account: boolean, request: Request, path: s
     await ingress('start')
     const data = record(await readJson(request), ['proofHash'])
     const proof = hexDigest(data.proofHash)
-    const code = randomCode()
+    const code = randomSessionCode()
     const ticket = record(await deps.rpc('handoff_create', { p_code: await codeHash(code), p_proof: proof }), ['id', 'expiresAt', 'pollAfterMs'])
     return { ...ticket, code }
   }

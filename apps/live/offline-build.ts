@@ -39,7 +39,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== scope.origin || !url.href.startsWith(scope.href)) return;
   const route = url.pathname.slice(scope.pathname.length);
   const navigation = request.mode === 'navigate'
-    && (route === '' || route === 'index.html' || route === 'settings' || route === 'receive/paste' || route.startsWith('scripts/'));
+    && (route === '' || route === 'index.html' || route === 'settings' || route.startsWith('scripts/'));
   if (!navigation && !URLS.includes(url.href)) return;
   event.respondWith((async () => {
     let cache;

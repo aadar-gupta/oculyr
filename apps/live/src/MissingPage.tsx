@@ -1,16 +1,19 @@
-import { usePageHeaderMeasurement } from './page-layout'
-import { LivePage as Page } from './live-theme'
-import { ScrollView, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { LiveButton, LivePage as Page } from './live-theme'
+import { ButtonGroup, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { useLive } from './context'
 
 export function MissingPage() {
-  const { pageRef, headerHeight } = usePageHeaderMeasurement()
+  const live = useLive()
   return (
-    <Page ref={pageRef} showHeader={false} headerText="Unavailable" enableSystemBarInset={false}>
-      <ScrollView insetForHeader headerHeight={headerHeight} tabIndex={0} ariaLabel="Unavailable script">
-        <div className="live-copy">
-          <TextView as="p" textStyle={TextStyle.BODY2}>This text is not in an active session. Return Home to receive a fresh Studio QR.</TextView>
+    <Page showHeader={false} headerText="Unavailable" enableSystemBarInset={false}>
+      <div className="live-action-shell">
+        <div className="live-copy compact-message">
+          <TextView as="p" textStyle={TextStyle.BODY2}>No active text. Start a fresh session.</TextView>
         </div>
-      </ScrollView>
+        <div className="live-action-dock"><ButtonGroup>
+          <LiveButton title="New session" data-oculyr-primary="" onClick={live.endSession} />
+        </ButtonGroup></div>
+      </div>
     </Page>
   )
 }

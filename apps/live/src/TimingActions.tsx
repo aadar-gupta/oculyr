@@ -1,21 +1,22 @@
-import { ButtonRail } from '@wearables-ui-toolkit/mrbd'
+import { ButtonGroup } from '@wearables-ui-toolkit/mrbd'
+import { useCallback } from 'react'
 import { LiveButton as Button } from './live-theme'
 
 export function DialActions({ options, confirm, mode }: {
   options: () => void; confirm: () => void; mode: 'bpm' | 'time'
 }) {
-  return <ButtonRail>
+  return <ButtonGroup>
     <Button icon="/confirm-check.svg" aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
     <Button title="Options" icon="/settings-cog.svg" onClick={options} />
-  </ButtonRail>
+  </ButtonGroup>
 }
 
 export function AdvancedActions(props: { done: () => void; cancel: () => void }) {
   return (
-    <ButtonRail>
+    <ButtonGroup>
       <Button title="Apply options" onClick={props.done} />
       <Button title="Cancel" onClick={props.cancel} />
-    </ButtonRail>
+    </ButtonGroup>
   )
 }
 
@@ -23,12 +24,19 @@ export function TapActions(props: {
   canConfirm: boolean
   tap: () => void; reset: () => void; confirm: () => void; adjust: () => void
 }) {
+  const focusTap = useCallback((control: { getElement(): HTMLElement | null } | null) => {
+    control?.getElement()?.focus({ preventScroll: true })
+  }, [])
   return (
-    <ButtonRail>
-      <Button data-oculyr-primary="" title="Tap" onClick={props.tap} />
-      <Button title="Reset" onClick={props.reset} />
-      <Button icon="/confirm-check.svg" aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
-      <Button title="Adjust manually" onClick={props.adjust} />
-    </ButtonRail>
+    <div className="tap-action-groups">
+      <ButtonGroup>
+        <Button ref={focusTap} data-oculyr-primary="" title="Tap" onClick={props.tap} />
+        <Button title="Reset" onClick={props.reset} />
+      </ButtonGroup>
+      <ButtonGroup>
+        <Button icon="/confirm-check.svg" aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
+        <Button title="Adjust manually" onClick={props.adjust} />
+      </ButtonGroup>
+    </div>
   )
 }

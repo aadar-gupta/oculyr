@@ -1,9 +1,8 @@
-import { usePageHeaderMeasurement } from './page-layout'
 import { timingText } from './timing-values'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
-  ButtonRail, ProgressIndicator, ScrollView, TextColor, TextStyle, TextView,
+  ButtonGroup, InteractableBase, ProgressIndicator, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BRAND } from '@oculyr/shared-types'
@@ -14,6 +13,7 @@ import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
+import { FittedCue } from './FittedCue'
 
 export function PerformanceRoute() {
   const { id } = useParams()
@@ -29,21 +29,12 @@ export function PerformanceRoute() {
 }
 
 function PerformanceScreen({ script, engine }: { script: Script; engine: PlaybackEngine }) {
-  const { pageRef, headerHeight } = usePageHeaderMeasurement()
   const live = useLive()
   const navigate = useNavigate()
   const reader = useRef<HTMLDivElement>(null)
-  const [readerHeight, setReaderHeight] = useState<number>()
-  useLayoutEffect(() => {
-    const element = reader.current
-    if (!element) return
-    const measure = () => setReaderHeight(element.clientHeight)
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    measure()
-    return () => observer.disconnect()
-  }, [])
+  const cueOverflow = useCallback(() => { engine.pause() }, [engine])
   const selectPressed = useRef(false)
+  const pointer = useRef<{ x: number; y: number; width: number; moved: boolean } | null>(null)
   const active = live.activePath === `/scripts/${script.id}/perform`
   useEffect(() => {
     selectPressed.current = false
@@ -99,6 +90,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   function navigateCue(event: KeyboardEvent<HTMLDivElement>) {
+    pointer.current = null
     if (!active || document.hidden || event.target !== reader.current
       || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.key === 'Enter' || event.key === ' ') {
@@ -125,14 +117,28 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   return (
-    <Page ref={pageRef} showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
+    <Page showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
       <div className="live-action-shell">
         <div className="performance-text-input" onKeyDownCapture={navigateCue} onKeyUpCapture={selectControls}
+          onPointerDownCapture={event => {
+            if (event.isPrimary && event.button === 0) pointer.current = {
+              x: event.clientX, y: event.clientY, width: event.currentTarget.clientWidth, moved: false,
+            }
+          }}
+          onPointerMoveCapture={event => {
+            const gesture = pointer.current
+            if (gesture && Math.max(Math.abs(event.clientX - gesture.x), Math.abs(event.clientY - gesture.y)) > gesture.width * 0.01) gesture.moved = true
+          }}
+          onPointerCancelCapture={() => { pointer.current = null }}
+          onClickCapture={event => {
+            if (pointer.current?.moved) { event.preventDefault(); event.stopPropagation() }
+            pointer.current = null
+          }}
           onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">
-          <ScrollView ref={reader} tabIndex={0} insetForHeader headerHeight={headerHeight}
-            ariaLabel="Performance cues"
-            aria-description={manual ? 'Left: previous cue. Right: next cue. Up and down move focus or scroll.' : undefined}>
-            <div className="cue-stack" style={{ textAlign: display.alignment, minBlockSize: readerHeight }}>
+          <InteractableBase ref={reader} as="div" tabIndex={0} role="region"
+            aria-label="Performance cues" className="reading-surface" onClick={openControls}
+            aria-description={manual ? 'Left: previous cue. Right: next cue. Select: controls.' : 'Select: performance controls.'}>
+            <div className="cue-stack" style={{ textAlign: display.alignment }}>
               <div className="performance-counter">
                 {display.showCueCounter && !countingIn && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
                   aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
@@ -147,30 +153,25 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                   aria-label={`${Math.ceil(state.countdownRemainingMs / 1000)} seconds remaining`}>
                   {Math.ceil(state.countdownRemainingMs / 1000)}
                 </TextView>
-                <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
-              </div> : <div className="reading-cues">
+                <TextView as="p" className="sync-track-title" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
+              </div> : <div className={`reading-cues reading-cues-${display.layout}`}>
                 {display.layout === 'previous-current-next' && state.previousCue && (
-                  <div className="cue-block" data-testid="previous-cue">
-                    <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                      {state.previousCue.text || 'Pause'}
-                    </TextView>
+                  <div className="cue-block previous-cue-block" data-testid="previous-cue">
+                    <FittedCue text={state.previousCue.text || 'Pause'} maximum={TextStyle.META1} />
                   </div>
                 )}
-                <div className="cue-block" style={cueTheme} data-testid="current-cue">
-                  <TextView as="h1" textStyle={currentStyle}>
-                    <strong>{state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}</strong>
-                  </TextView>
+                <div className="cue-block current-cue-block" style={cueTheme} data-testid="current-cue">
+                  <FittedCue text={state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
+                    maximum={currentStyle} primary overflow={cueOverflow} />
                 </div>
                 {display.layout !== 'current' && state.nextCue && (
-                  <div className="cue-block" style={mintTheme} data-testid="upcoming-cue">
-                    <TextView as="p" textStyle={TextStyle.BODY2}>
-                      {state.nextCue.text || 'Pause'}
-                    </TextView>
+                  <div className="cue-block next-cue-block" style={mintTheme} data-testid="upcoming-cue">
+                    <FittedCue text={state.nextCue.text || 'Pause'} maximum={TextStyle.BODY2} />
                   </div>
                 )}
               </div>}
             </div>
-          </ScrollView>
+          </InteractableBase>
         </div>
         <div className="live-action-dock">
           <div className="performance-footer">
@@ -188,9 +189,9 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
               </div>
             </div>
           </div>
-          {ended && <ButtonRail>
+          {ended && <ButtonGroup>
             <LiveButton title="Restart" initialFocusEligible={false} onClick={restart} />
-          </ButtonRail>}
+          </ButtonGroup>}
         </div>
       </div>
     </Page>

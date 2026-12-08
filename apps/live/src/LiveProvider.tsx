@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { ConnectError, OfferClaimClient } from '@oculyr/api-client'
+import { ConnectError, HandoffClient } from '@oculyr/api-client'
 import { createDefaultDisplay, parseDisplayPreferences } from '@oculyr/shared-types'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import { createTimeline, PlaybackEngine } from '@oculyr/sync'
@@ -25,8 +25,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
   }))
   const [receiver] = useState(() => new ReceiverStore(() => config.kind === 'configured'
-    ? new OfferClaimClient(config.options)
-    : { claim: async () => { throw new ConnectError('invalid') }, close: () => {} }))
+    ? new HandoffClient(config.options)
+    : { start: async () => { throw new ConnectError('invalid') } }))
   const receive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
   const headerTargets = useRef<HeaderTargets | null>(null)
   const registerHeaderTargets = useCallback((targets: HeaderTargets) => {
@@ -49,25 +49,36 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const returningHome = useRef(false)
+  const previousPath = useRef(location.pathname)
+  const clearSession = useCallback(() => {
+    sessionRef.current?.engine.stop(); sessionRef.current = null
+    pendingStarts.current = new WeakSet()
+    setSession(null); setDrafts({}); setModes({}); setPresetIssue(null)
+    setDisplay(defaultDisplay()); setShowPlaybackStatus(false)
+    receiver.end(); setReceiveInterrupt(previous => previous + 1); setPreparationId(previous => previous + 1)
+  }, [receiver])
 
   useLayoutEffect(() => {
+    if (location.pathname === '/' && previousPath.current !== '/' && receive.script) clearSession()
+    previousPath.current = location.pathname
     const depth = recordNavigation(navigationType)
     if (returningHome.current && depth === 0) {
       returningHome.current = false
       if (location.pathname !== '/') navigate('/', { replace: true })
     }
-  }, [location.key, location.pathname, navigationType, navigate])
+  }, [location.key, location.pathname, navigationType, navigate, receive.script, clearSession])
 
   useEffect(() => {
     receiver.start()
-    function hidden() { if (document.hidden) receiver.cancelPending() }
-    function leaving() { receiver.cancelPending(); sessionRef.current?.engine.pause() }
+    function hidden() { receiver.setVisible(!document.hidden) }
+    function leaving() { clearSession() }
+    hidden()
     document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leaving)
     return () => {
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leaving)
       sessionRef.current?.engine.stop(); sessionRef.current = null; receiver.dispose()
     }
-  }, [receiver])
+  }, [receiver, clearSession])
   useEffect(() => {
     let mounted = true
     void registerOfflineShell().then(message => { if (mounted) setOfflineStatus(message) })
@@ -129,7 +140,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const next = { scriptId: script.id, engine }
     sessionRef.current = next; setSession(next)
   }
-  const receiveText = useCallback((payload: string) => receiver.claim(payload), [receiver])
+  const startReceive = useCallback(() => receiver.startSession(), [receiver])
+  const resumeReceive = useCallback(() => { receiver.setActive(true) }, [receiver])
+  const expireReceive = useCallback(() => { receiver.expire() }, [receiver])
   const cancelReceive = useCallback(() => { receiver.cancelPending() }, [receiver])
   const interruptReceive = useCallback(() => {
     receiver.cancelPending(); setReceiveInterrupt(previous => previous + 1)
@@ -140,21 +153,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     else navigate('/', { replace: true })
   }
   function goHome() {
-    interruptReceive(); sessionRef.current?.engine.pause(); returnHome()
+    if (receive.script || sessionRef.current || ['starting', 'waiting', 'loading'].includes(receive.phase)) endSession()
+    else { receiver.setActive(true); returnHome() }
   }
   function endSession() {
-    sessionRef.current?.engine.stop(); sessionRef.current = null
-    pendingStarts.current = new WeakSet()
-    setSession(null); setDrafts({}); setModes({}); setPresetIssue(null)
-    setDisplay(defaultDisplay()); setShowPlaybackStatus(false)
-    receiver.end(); setReceiveInterrupt(previous => previous + 1); setPreparationId(previous => previous + 1)
+    clearSession()
     returnHome()
   }
   return <LiveContext.Provider value={{
     registerHeaderTargets, focusHeader, receive,
     receiveAvailable: config.kind === 'configured',
     receiveIssue: config.kind === 'configured' ? null : config.message,
-    receiveText, cancelReceive, interruptReceive, receiveInterrupt, scriptFor,
+    startReceive, resumeReceive, expireReceive, cancelReceive, interruptReceive, receiveInterrupt, scriptFor,
     session, activePath: location.pathname, preparationId, presetIssue, offlineStatus,
     presetsFor, applyPreset, modeFor,
     setMode: (id, mode) => {

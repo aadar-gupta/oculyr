@@ -1,18 +1,19 @@
 # Oculyr Live
 
-Receive one Studio-generated session QR, choose synchronization and perform from a complete in-memory text snapshot. Published at https://oculyr-live.pages.dev (reload repair `d976e995`, based on `1283f19` plus the validated uncommitted worker fix).
+Start a temporary session, read its nine-character letters-and-numbers code, receive one complete Studio text and perform from memory. This camera-free source revision is not deployed; the public release remains at https://oculyr-live.pages.dev until the separate Studio Save and send checkpoint and approved backend cutover are ready.
 
 ## Session flow
 
-- Home starts at Receive text, with explicit Start/Stop camera and a local Paste QR fallback. There is no bundled sample library.
-- Camera decoding requires HTTPS, camera permission and native QR-capable `BarcodeDetector`. Frames stay local. Unsupported browsers use Paste QR.
-- Only the single-use `oculyr-text:1` format is accepted. A successful claim downloads the complete immutable snapshot; no account, library access or continuing credential is issued.
+- Live supports only the Meta 600 × 600 display. It sizes from available space; other viewports show an unsupported-display state without mounting receiver work. Studio still supports desktop/mobile.
+- Start session creates one ten-minute request and displays a code such as `ABC 234 XYZ`, plus its expiry time. No camera, pasted payload or Live account login is needed.
+- The intended sender enters that code on the text's Studio page and chooses Save and send. **That Studio frontend is the next checkpoint, not implemented here.** This checkpoint verifies the same authenticated lookup/attachment through real local sender fixtures.
+- The code routes an attachment, not a download. Live keeps a separate 256-bit proof in memory and consumes exactly one complete saved-version snapshot. Waiting polls only while active/visible; receipt stops polling and needs no continuing connection.
 - Song offers BPM/Manual; Speech offers Manual/Time. Independent timing presets and current cue survive session adjustments. Display controls belong to Live and ignore legacy Studio display values.
-- Home preserves the session and pauses playback. Settings/help also pause; closing them never silently resumes.
+- Home/Exit/End session and Back to the start screen end a loaded session. Settings/help pause without discarding text; closing them never silently resumes playback.
 - End session stops playback, cancels pending work and clears received text and timing/display adjustments. Reload/closing loses the session. No Save default, cloud write-back or private-content storage/cache exists.
 - Offline playback works after receiving the whole snapshot. The service worker caches only the public shell/assets; cold offline reload cannot restore private content.
 
-Anyone copying a live Studio QR can claim first before expiry/cancellation. Lost claim responses require a new QR; there is no automatic replay. Local End cannot erase copies already held elsewhere.
+Share the routing code only with your intended sender: someone knowing it could attempt to send their own text first, but cannot download without the receiver proof. Lost creation/attachment/consume responses are never automatically replayed. Interrupted consumption requires a fresh session. Local End clears its proof/text immediately and attempts cancellation once; unreachable requests expire server-side. It cannot recall copies already held elsewhere.
 
 ## Development and verification
 
@@ -61,6 +62,6 @@ An already-open tab can keep the old worker alive. Close all Live tabs/windows a
 
 The separate official performance probe exited nonzero because it treats the blocked external font request as incomplete HTTP. Partial cold measurements exceeded reference targets; startup performance is not certified.
 
-Meta documents camera access as unsupported inside glasses web apps. This scanner targets supporting phone/desktop browsers; useful camera-free glasses loading needs a separately reviewed flow. Native camera decoding, the official simulator and physical glasses were not tested. Browser viewports/fixtures are not device evidence.
+Meta's current guide still lists camera access as unsupported; this implementation removes that dependency. Its 600 × 600 browser validation is not official-simulator or physical-glasses evidence. Those runtime checks, certified startup performance and the final production text transfer remain unverified.
 
 See `../../docs/IMPLEMENTATION.md` for the checkpoint evidence and `../../AGENTS.md` for engineering/security rules.

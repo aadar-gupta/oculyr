@@ -23,6 +23,61 @@ function fixture() {
 }
 afterEach(() => vi.useRealTimers())
 describe('single-text handoff clients', () => {
+  it('does not retry uncertain creation or a code collision', async () => {
+    for (const collision of [false, true]) {
+      const m = fixture()
+      m.handle(() => { if (collision) return new Response(null, { status: 409 }); throw new Error('Lost reply') })
+      await expect(m.client.start()).rejects.toMatchObject({ kind: collision ? 'conflict' : 'network' })
+      expect(m.fetch).toHaveBeenCalledTimes(1)
+    }
+  })
+  it('reads nine-character tickets and sends normalized leading-digit codes without widening QR parsing', async () => {
+    const m = fixture(); m.ticket.code = '2bc-def-gh3'
+    const pending = await m.client.start()
+    expect(pending.ticket.code).toBe('2BCDEFGH3')
+    await m.account().lookup('2bc def gh3')
+    expect(JSON.parse(m.fetch.mock.calls.at(-1)![1]!.body as string)).toEqual({ code: '2BCDEFGH3' })
+    expect(() => handoffQrPayload(pending.ticket)).toThrow()
+    expect(() => readHandoffQrPayload(`oculyr-session:1:${m.ticket.id}:2BCDEFGH3`)).toThrow()
+    for (const code of ['ABCDEFGHI', '234567892', 'IO01ABCDE']) {
+      m.ticket.code = code
+      await expect(m.client.start()).rejects.toMatchObject({ kind: 'protocol' })
+    }
+  })
+  it('reconciles lost writes through explicit metadata reads without replay or false cancellation', async () => {
+    const m = fixture(); const account = m.account()
+    m.handle(() => { throw new Error('Lost reply') })
+    await expect(account.attach(m.ticket, m.ticket.code, id(10), 1)).rejects.toMatchObject({ kind: 'network' })
+    for (const state of ['ready', 'consumed', 'cancelled', 'expired']) {
+      m.handle(() => Response.json({ ...m.ticket, state, snapshot: 'must not escape' }))
+      expect(await account.status(m.ticket.id)).toEqual({ id: m.ticket.id, expiresAt: m.ticket.expiresAt, state })
+      expect(m.fetch.mock.calls.at(-1)![0]).toContain(`/handoffs/${m.ticket.id}/status`)
+      expect(JSON.parse(m.fetch.mock.calls.at(-1)![1]!.body as string)).toEqual({})
+    }
+    expect(m.fetch.mock.calls.filter(([url]) => String(url).endsWith('/attach'))).toHaveLength(1)
+    for (const value of [{ ...m.ticket, state: 'waiting' }, { ...m.ticket, id: id(99), state: 'ready' },
+      { ...m.ticket, expiresAt: 'bad', state: 'ready' }]) {
+      m.handle(() => Response.json(value))
+      await expect(account.status(m.ticket.id)).rejects.toMatchObject({ kind: 'protocol' })
+    }
+    await expect(account.status('bad')).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(m.account(() => token(id(2))).status(m.ticket.id)).rejects.toMatchObject({ kind: 'auth' })
+    account.close()
+    await expect(account.status(m.ticket.id)).rejects.toMatchObject({ kind: 'cancelled' })
+  })
+  it('rejects poll and attach expiry metadata inconsistent with the original ticket or review', async () => {
+    const m = fixture(); const pending = await m.client.start(); const account = m.account()
+    await account.lookup(m.ticket.code)
+    m.handle(() => Response.json({ ...m.ticket, expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      status: 'ready', scriptId: id(10), version: 1 }))
+    await expect(pending.poll()).rejects.toMatchObject({ kind: 'protocol' })
+    await expect(m.account().attach(m.ticket, m.ticket.code, id(10), 1)).rejects.toMatchObject({ kind: 'protocol' })
+    m.handle(() => Response.json({ ...m.ticket, expiresAt: new Date(Date.now() + 900_000).toISOString(), state: 'consumed' }))
+    await expect(account.status(m.ticket.id)).rejects.toMatchObject({ kind: 'protocol' })
+    const count = m.fetch.mock.calls.length
+    await expect(account.attach({ ...m.ticket, expiresAt: 'bad' }, m.ticket.code, id(10), 1)).rejects.toMatchObject({ kind: 'invalid' })
+    expect(m.fetch.mock.calls).toHaveLength(count)
+  })
   it('uses public QR locators without treating arbitrary URLs or ids as authorization', () => {
     const { ticket } = fixture()
     expect(readHandoffQrPayload(handoffQrPayload(ticket))).toEqual({ id: ticket.id, code: ticket.code })

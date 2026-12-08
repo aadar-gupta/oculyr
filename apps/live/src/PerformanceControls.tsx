@@ -1,5 +1,5 @@
 import { usePageHeaderMeasurement } from './page-layout'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { createLiveMaterial, useLiveShape } from './live-material'
 import { ListItem,  VerticalList } from '@wearables-ui-toolkit/mrbd'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -11,6 +11,7 @@ import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
 import { LivePage } from './live-theme'
 import { modesForContent } from './content-policy'
+import { StepNavigation } from './StepNavigation'
 
 export function PerformanceControls() {
   const { id } = useParams()
@@ -32,6 +33,7 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
   const location = useLocation()
   const live = useLive()
   const state = useSyncExternalStore(engine.subscribe.bind(engine), engine.getSnapshot.bind(engine))
+  const [page, setPage] = useState(0)
   const ended = state.status === 'ended'
   function closeControls() {
     if (location.state?.controlsPushed) navigate(-1)
@@ -47,12 +49,16 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
   }
   return (
     <LivePage ref={pageRef} showHeader={false} headerText="Performance controls" headerMetadata={script.title} enableSystemBarInset={false}>
+      <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Performance controls">
+        {page === 0 ? <>
         <ListItem material={materials[0]} shapeProvider={shape} data-oculyr-primary="" title={ended ? 'Restart ' : 'Resume '}
           subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onClick={() => {
           if (ended) restart()
           else { engine.resume(); closeControls() }
         }} />
+        <ListItem material={materials[3]} shapeProvider={shape} title="End session" onClick={live.endSession} />
+        </> : <>
         {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
           subtitle={state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : `${state.presets.time.durationMs / 1000} seconds`}
           onClick={() => adjust(`/scripts/${script.id}/timing`)} />}
@@ -63,10 +69,10 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
               live.setMode(script.id, mode)
               adjust(`/scripts/${script.id}`)
             }} />)}
-        <ListItem material={materials[3]} shapeProvider={shape} title="End session" onClick={() => {
-          live.endSession()
-        }} />
+        </>}
       </VerticalList>
+      <div className="live-action-dock"><StepNavigation index={page} count={2} label="Performance actions" change={setPage} /></div>
+      </div>
     </LivePage>
   )
 }

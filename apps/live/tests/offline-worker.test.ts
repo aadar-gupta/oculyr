@@ -101,7 +101,7 @@ describe('offline worker boundaries', () => {
     fetch.mockResolvedValue(redirected)
     let response: Promise<Response> | undefined
     handlers.get('fetch')!({
-      request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/receive/paste' },
+      request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/settings' },
       respondWith: promise => { response = promise },
     })
     expect((await response!).redirected).toBe(false)

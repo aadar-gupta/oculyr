@@ -4,7 +4,7 @@ import type { RefObject } from 'react'
 import { LivePage as Page } from './live-theme'
 import {
   Container, IconImage, Pager, PagerOrientation, PagerPage, PaginationIndicator,
-  ScrollView, TextColor, TextStyle, TextView,
+  TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import type { Script, SyncMode } from '@oculyr/shared-types'
 import audioIcon from './assets/sync-waveform.svg'
@@ -77,8 +77,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   }
 
   return (
-    <ScrollView ariaLabel={`${title} synchronization`}>
-      <div className="sync-layout">
+      <div className="sync-layout" aria-label={`${title} synchronization`}>
         <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
           className="sync-track-title">{script.title.toUpperCase()}</TextView>
         <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}
@@ -105,6 +104,5 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
           <PaginationIndicator mode="dots" pageCount={count} currentPage={index} />
         </div>
       </div>
-    </ScrollView>
   )
 }

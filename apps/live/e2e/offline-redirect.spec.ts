@@ -72,7 +72,7 @@ test('Pages-style index redirect survives controlled reloads, deep links and off
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(hosted.origin)
-  await expect(page.getByRole('button', { name: 'Paste QR', exact: true })).toBeEnabled()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   // Prove the fixture exercises the same redirected cached shell as production.
   expect(await page.evaluate(async () => {
@@ -83,18 +83,18 @@ test('Pages-style index redirect survives controlled reloads, deep links and off
     const response = await page.reload()
     expect(response?.status()).toBe(200)
     expect(response?.fromServiceWorker()).toBe(true)
-    await expect(page.getByRole('button', { name: 'Paste QR', exact: true })).toBeEnabled()
+    await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   }
-  for (const path of ['/receive/paste', '/settings', '/scripts/11111111-1111-4111-8111-111111111111']) {
+  for (const path of ['/settings', '/scripts/11111111-1111-4111-8111-111111111111']) {
     expect((await page.goto(hosted.origin + path))?.status()).toBe(200)
     await expect(page.getByRole('main')).toBeVisible()
   }
   await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   expect((await page.goto(hosted.origin))?.fromServiceWorker()).toBe(true)
-  await expect(page.getByRole('button', { name: 'Paste QR', exact: true })).toBeEnabled()
-  await page.goto(hosted.origin + '/receive/paste')
-  await expect(page.getByRole('textbox')).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
+  await page.goto(hosted.origin + '/settings')
+  await expect(page.getByRole('region', { name: 'Display preferences' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -131,10 +131,10 @@ test('a broken legacy installation upgrades after its clients close without forc
   })).toBe('activated')
   const reopened = await context.newPage()
   expect((await reopened.goto(hosted.origin))?.status()).toBe(200)
-  await expect(reopened.getByRole('button', { name: 'Paste QR', exact: true })).toBeEnabled()
+  await expect(reopened.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   const names = await reopened.evaluate(() => caches.keys())
   expect(names).not.toContain(oldCache)
   expect(names).toContain('unrelated-cache')
   expect((await reopened.reload())?.fromServiceWorker()).toBe(true)
-  await expect(reopened.getByRole('button', { name: 'Paste QR', exact: true })).toBeEnabled()
+  await expect(reopened.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
 })

@@ -15,6 +15,11 @@ select ok(not has_function_privilege('authenticated','public.handoff_account(uui
 select ok(not has_function_privilege('anon','public.handoff_receive(uuid,bytea,text)','execute'),'no direct consume RPC');
 select ok(not has_function_privilege('authenticated','public.handoff_create(bytea,bytea)','execute'),'no direct request RPC');
 select ok(not has_function_privilege('authenticated','public.handoff_budget(text,bytea)','execute'),'no client budget bypass');
+select ok(not has_function_privilege('authenticated','public.handoff_status(uuid,uuid)','execute'),'no client status impersonation');
+select ok(not has_function_privilege('anon','public.handoff_status(uuid,uuid)','execute'),'no anonymous status');
+select ok(has_function_privilege('service_role','public.handoff_status(uuid,uuid)','execute'),'service may read owner status');
+select throws_ok($q$select public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id())$q$,
+  'P0002','Handoff unavailable','waiting public locator is not owner management authority');
 select ok(has_function_privilege('service_role','public.handoff_receive(uuid,bytea,text)','execute'),'server-only consume allowed');
 select throws_ok($q$select public.handoff_create(null,decode(repeat('22',32),'hex'))$q$,'22023','Invalid handoff','invalid digests rejected');
 select is(public.handoff_receive(pg_temp.handoff_id(),decode(repeat('22',32),'hex'),'poll')->>'status','waiting','proof sees waiting state');
@@ -32,6 +37,10 @@ select throws_ok($q$select public.handoff_account('11111111-1111-4111-8111-11111
   '99999999-9999-4999-8999-999999999999',decode(repeat('11',32),'hex'),'10000000-0000-4000-8000-000000000001',0)$q$,
   '40001','Handoff changed','reviewed request id must match code');
 select is(pg_temp.attach_handoff()->>'scriptId','10000000-0000-4000-8000-000000000001','attaches exactly selected text');
+select is(public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id())->>'state','ready','lost attach response reconciles ready');
+select is((select count(*)::integer from jsonb_object_keys(public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id()))),3,'status contains only three public metadata fields');
+select throws_ok($q$select public.handoff_status('22222222-2222-4222-8222-222222222222',pg_temp.handoff_id())$q$,
+  'P0002','Handoff unavailable','foreign owner gets no status');
 select is(public.handoff_receive(pg_temp.handoff_id(),decode(repeat('22',32),'hex'),'poll')->>'status','ready','ready poll contains no text');
 select is((select count(*) from public.devices),2::bigint,'handoff creates no device');
 select is((select count(*) from private.device_credentials),1::bigint,'handoff creates no bearer credential');
@@ -41,6 +50,7 @@ select throws_ok($q$select public.handoff_account('22222222-2222-4222-8222-22222
 update public.scripts set title='New Studio version' where id='10000000-0000-4000-8000-000000000001';
 update public.script_lines set text='Changed after send' where id='30000000-0000-4000-8000-000000000001';
 update handoff_fixture set payload=public.handoff_receive(pg_temp.handoff_id(),decode(repeat('22',32),'hex'),'consume');
+select is(public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id())->>'state','consumed','lost consume is not falsely cancelled');
 select is((select payload->'script'->>'title' from handoff_fixture),'A script','snapshot retains sent version');
 select is((select payload->'cues'->0->>'text' from handoff_fixture),'Alpha','snapshot retains sent cues');
 select is((select payload->'cues'->1->>'text' from handoff_fixture),'','blank cue survives');
@@ -62,7 +72,15 @@ select public.handoff_account('11111111-1111-4111-8111-111111111111','attach',pg
   '10000000-0000-4000-8000-000000000001',(select version from public.scripts where id='10000000-0000-4000-8000-000000000001'));
 select is(public.handoff_account('11111111-1111-4111-8111-111111111111','cancel',pg_temp.handoff_id())->>'status','cancelled','sender cancels pending delivery');
 select is(public.handoff_account('11111111-1111-4111-8111-111111111111','cancel',pg_temp.handoff_id())->>'status','cancelled','sender cancellation acknowledgment is idempotent');
+select is(public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id())->>'state','cancelled','lost cancellation reconciles actual state');
 select ok((select snapshot is null and proof_hash is null and code_hash is null from private.session_handoffs where id=pg_temp.handoff_id()),'cancelled private payload erased');
+
+update handoff_fixture set ticket=public.handoff_create(decode(repeat('11',32),'hex'),decode(repeat('22',32),'hex'));
+select public.handoff_account('11111111-1111-4111-8111-111111111111','attach',pg_temp.handoff_id(),decode(repeat('11',32),'hex'),
+  '10000000-0000-4000-8000-000000000001',(select version from public.scripts where id='10000000-0000-4000-8000-000000000001'));
+update private.session_handoffs set created_at=clock_timestamp()-interval '2 minutes',expires_at=clock_timestamp()-interval '1 minute' where id=pg_temp.handoff_id();
+select is(public.handoff_status('11111111-1111-4111-8111-111111111111',pg_temp.handoff_id())->>'state','expired','status rechecks expiry without a sweep');
+select ok((select snapshot is null and proof_hash is null and code_hash is null from private.session_handoffs where id=pg_temp.handoff_id()),'status clears expired authority');
 
 update handoff_fixture set ticket=public.handoff_create(decode(repeat('11',32),'hex'),decode(repeat('22',32),'hex'));
 update private.session_handoffs set created_at=clock_timestamp()-interval '2 minutes',expires_at=clock_timestamp()-interval '1 minute' where id=pg_temp.handoff_id();

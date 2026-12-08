@@ -26,8 +26,7 @@ export function BrandMark() {
   const location = useLocation()
   const compact = /\/(perform|controls)$/.test(location.pathname)
   const artwork = compact ? LIVE_EYE : LIVE_WORDMARK
-  const context = location.pathname === '/' ? (live.receive.script ? 'SESSION READY' : 'RECEIVE TEXT')
-    : location.pathname === '/receive/paste' ? 'RECEIVE TEXT'
+  const context = location.pathname === '/' ? ''
     : location.pathname === '/settings' ? 'DISPLAY · SESSION ONLY'
       : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
         : location.pathname.endsWith('/perform') ? ''
@@ -39,6 +38,7 @@ export function BrandMark() {
       style={{ '--uit-color-text-accent': BRAND.palette.neuralMint } as CSSProperties}>
       <div className={compact ? 'live-identity-compact' : 'live-identity'}>
         <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
+          aria-description={live.receive.script ? 'Exit and end the current session' : 'Open session'}
           replace
           initialFocusEligible={false} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -52,6 +52,7 @@ export function BrandMark() {
         </InteractableBase>
       </div>
       {context && <TextView as="h1" className="live-context" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>{context}</TextView>}
+      {location.pathname === '/' && <TextView as="h1" className="live-screen-title" textStyle={TextStyle.META1}>Live session</TextView>}
       <div className="live-brand-actions">
         <ButtonGroup alignment="end">
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"

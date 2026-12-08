@@ -28,7 +28,6 @@ export default defineConfig({
   },
   projects: [
     { name: 'display-600', use: { viewport: { width: 600, height: 600 } } },
-    { name: 'desktop', use: { viewport: { width: 1000, height: 800 } } },
   ],
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4174 --strictPort',

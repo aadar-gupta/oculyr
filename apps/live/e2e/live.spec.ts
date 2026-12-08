@@ -1,3 +1,4 @@
+import { advancedField } from './fixtures.js'
 import { receiveSample } from './fixtures.js'
 import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
@@ -6,12 +7,12 @@ import {
   openAdvanced, openTiming, pressButton, railAction, selectSyncMode, startManual,
 } from './fixtures.js'
 
-test('a received text selects synchronization and Home preserves it', async ({ page }, info) => {
+test('a received text selects synchronization and Home ends it', async ({ page }, info) => {
   await receiveSample(page)
   await expect(page.getByRole('main', { name: 'Synchronization, First Light' })).toBeVisible()
   await headerAction(page, 'Home')
-  await expect(page.getByRole('main', { name: 'Session ready', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open text', exact: true })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
   await noOverflow(page)
   await capture(page, info.outputPath('session-ready.png'))
 })
@@ -107,7 +108,7 @@ test('Adjust sync allows changing method while preserving the current cue', asyn
   await expect(page.getByTestId('performance-surface')).toBeVisible()
 })
 
-test('Home and settings remain available and preserve the current session cue', async ({ page }) => {
+test('Settings preserve the cue while Home ends the current session', async ({ page }) => {
   await startManual(page)
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await headerAction(page, 'Settings')
@@ -116,18 +117,18 @@ test('Home and settings remain available and preserve the current session cue', 
   await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await headerAction(page, 'Home')
-  await expect(page.getByRole('main', { name: 'Session ready', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Open text', exact: true }).click()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await receiveSample(page)
   await selectSyncMode(page, 'Manual')
-  await expect(page.getByLabel('Cue 3 of 5', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('Live settings apply the three-cue layout to the received text', async ({ page }) => {
   await receiveSample(page)
   await headerAction(page, 'Settings')
   await page.getByRole('button', { name: /^Layout\b/ }).click()
-  await headerAction(page, 'Home')
-  await page.getByRole('button', { name: 'Open text', exact: true }).click()
+  await page.goBack()
   await selectSyncMode(page, 'Manual')
   await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
   await expect(page.getByTestId('previous-cue')).toHaveText('Find your rhythm.')
@@ -138,7 +139,7 @@ test('End session returns to idle receive without a text library', async ({ page
   await startManual(page)
   await railAction(page, 'End session')
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('main', { name: 'Receive text', exact: true })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
 })
 
@@ -160,7 +161,7 @@ test('directional navigation reaches global controls from receive', async ({ pag
   await expect(page).toHaveURL('/settings')
 })
 
-test('Back and pagehide pause automatic playback and require explicit resume', async ({ page }) => {
+test('Back pauses playback while leaving the document clears the session', async ({ page }) => {
   await page.clock.install()
   await openTiming(page)
   await launch(page)
@@ -172,14 +173,15 @@ test('Back and pagehide pause automatic playback and require explicit resume', a
   await pressButton(page, 'Resume')
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   await page.clock.fastForward(60_000)
-  await expect(page.getByRole('status')).toHaveText('Paused')
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()
 })
 
 test('optional advanced count-in does not add a mandatory launch screen', async ({ page }) => {
   await page.clock.install()
   await openTiming(page)
   await openAdvanced(page)
-  await page.getByRole('textbox', { name: 'Count in amount', exact: true }).fill('4')
+  await (await advancedField(page, 'Count in amount')).fill('4')
   await pressButton(page, 'Apply options')
   await launch(page)
   await expect(page.getByRole('status')).toContainText('Count in')

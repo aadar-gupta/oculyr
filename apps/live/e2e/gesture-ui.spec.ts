@@ -2,20 +2,14 @@ import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, openTiming, pressButton, selectSyncMode, startManual, test } from './fixtures.js'
 
-test('receive camera frame stays square and pasted links are rejected without navigation', async ({ page }, info) => {
+test('session entry does not request a camera or offer arbitrary URL input', async ({ page }, info) => {
   await visitLive(page, '/')
-  const frame = page.getByRole('img', { name: 'QR scanner view' })
-  const bounds = await frame.boundingBox()
-  expect(bounds).not.toBeNull()
-  expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1)
-  await capture(page, info.outputPath('receive-camera-frame.png'))
-  await page.getByRole('button', { name: 'Paste QR', exact: true }).click()
-  const field = page.getByRole('textbox', { name: 'QR payload', exact: true })
-  await field.fill('https://not-an-oculyr-offer.invalid/')
-  await field.press('Enter')
-  await expect(field).toHaveValue('')
-  await expect(page.getByRole('alert')).toContainText('valid new Studio text QR')
-  await expect(page).toHaveURL('/receive/paste')
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
+  await capture(page, info.outputPath('receive-session-entry.png'))
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page).toHaveURL('/')
 })
 
 test('reading has no buttons and one complete Select opens controls only once', async ({ page }, info) => {
@@ -57,7 +51,7 @@ test('repeated controls visits and tempo adjustment preserve cue and bounded his
   await launch(page)
   await expect(page.getByRole('main').getByLabel('Cue 3 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
-  await page.getByRole('button', { name: /^Adjust BPM\b/ }).press('Enter')
+  await pressButton(page, 'Adjust BPM')
   await expect(page.getByRole('slider')).toBeFocused()
   await page.getByRole('slider').press('ArrowLeft')
   await launch(page)

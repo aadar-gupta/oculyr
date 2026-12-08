@@ -33,6 +33,7 @@ test('initial body opt-in enables relative drag but release never confirms playb
   await pressButton(page, 'Continue')
   await expect(page).toHaveURL(/\/perform$/)
   await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('150 BPM')
 })
 

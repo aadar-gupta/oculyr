@@ -57,6 +57,8 @@ Deno.test('real one-text handoff snapshots, cancellation, single use and session
       p_patch: { title: 'Other owner speech' }, p_cues: [] })).error)
     const devicesBefore = await admin.from('devices').select('id', { count: 'exact', head: true })
     const pending = await receiver.start()
+    check(/^[A-HJ-NP-Z2-9]{9}$/.test(pending.ticket.code) && /[A-Z]/.test(pending.ticket.code)
+      && /[2-9]/.test(pending.ticket.code), 'New handoff did not issue a mixed nine-character code')
     check((await pending.poll()).status === 'waiting')
     const candidate = await a.handoff.lookup(pending.ticket.code)
     const body = { id: candidate.id, code: pending.ticket.code, scriptId, expectedVersion: 1 }
@@ -147,5 +149,70 @@ Deno.test('real one-text handoff snapshots, cancellation, single use and session
     a.handoff.close(); b.handoff.close()
   } finally {
     for (const user of users) check(!(await admin.auth.admin.deleteUser(user)).error, 'Local handoff account cleanup failed')
+  }
+})
+
+Deno.test('real owner handoff metadata reconciles lost replies and cancellation races without private fields', async () => {
+  const admin = createClient(base, serviceKey, { auth })
+  const users: string[] = []
+  const options = { projectUrl: base, publishableKey: publicKey, allowLocalhost: true }
+  async function actor() {
+    const email = crypto.randomUUID() + '@example.invalid'
+    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+    check(!created.error && created.data.user)
+    const id = created.data.user.id; users.push(id)
+    const client = createClient(base, publicKey, { auth })
+    const login = await client.auth.signInWithPassword({ email, password })
+    check(!login.error && login.data.session)
+    const token = login.data.session.access_token
+    return { id, token, client, account: new HandoffAccountClient(options, id, () => token) }
+  }
+  try {
+    const a = await actor(); const b = await actor()
+    const scriptId = crypto.randomUUID()
+    check(!(await a.client.rpc('save_script', { p_id: scriptId, p_expected_version: null, p_patch: { title: 'Status fixture' }, p_cues: [] })).error)
+    // Service-created fixtures avoid consuming/raising the original five-start source budget.
+    const ready = async () => {
+      const bytes = () => '\\x' + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('')
+      const code = bytes(); const proof = bytes()
+      const created = await admin.rpc('handoff_create', { p_code: code, p_proof: proof })
+      check(!created.error && created.data?.id)
+      const id = created.data.id as string
+      const attached = await admin.rpc('handoff_account', { p_owner: a.id, p_action: 'attach', p_id: id,
+        p_code: code, p_script: scriptId, p_version: 1 })
+      check(!attached.error)
+      // Deliberately discard the attachment result: management needs only the safe ID.
+      return { id, proof, expiresAt: created.data.expiresAt as string }
+    }
+    const first = await ready()
+    const response = await fetch(`${base}/functions/v1/connect-account/handoffs/${first.id}/status`, {
+      method: 'POST', headers: { apikey: publicKey, authorization: 'Bearer ' + a.token, 'content-type': 'application/json' }, body: '{}',
+    })
+    check(response.status === 200 && response.headers.get('cache-control') === 'no-store')
+    check(Object.keys(await response.json()).sort().join(',') === 'expiresAt,id,state', 'Private fields escaped the HTTP status route')
+    const metadata = await a.account.status(first.id)
+    check(metadata.state === 'ready' && Date.parse(metadata.expiresAt) === Date.parse(first.expiresAt))
+    check(Object.keys(metadata).sort().join(',') === 'expiresAt,id,state', 'Private fields escaped owner status')
+    check(await b.account.status(first.id).then(() => false, () => true), 'Foreign owner read status')
+    const consumed = await admin.rpc('handoff_receive', { p_id: first.id, p_proof: first.proof, p_action: 'consume' })
+    check(!consumed.error)
+    check(await a.account.cancel(first.id).then(() => false, () => true), 'Cancellation pretended to recall consumed text')
+    check((await a.account.status(first.id)).state === 'consumed')
+
+    const racing = await ready()
+    const [receive, cancel] = await Promise.all([
+      admin.rpc('handoff_receive', { p_id: racing.id, p_proof: racing.proof, p_action: 'consume' }),
+      a.account.cancel(racing.id).then(() => true, () => false),
+    ])
+    const state = (await a.account.status(racing.id)).state
+    check((!receive.error && !cancel && state === 'consumed') || (receive.error && cancel && state === 'cancelled'),
+      'Management race did not reconcile the actual winner')
+
+    const cancelled = await ready()
+    await a.account.cancel(cancelled.id)
+    check((await a.account.status(cancelled.id)).state === 'cancelled', 'Lost cancel reply could not be reconciled')
+    a.account.close(); b.account.close()
+  } finally {
+    for (const user of users) check(!(await admin.auth.admin.deleteUser(user)).error, 'Owner status fixture cleanup failed')
   }
 })

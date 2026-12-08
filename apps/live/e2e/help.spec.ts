@@ -1,10 +1,21 @@
 import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, noOverflow, openAdvanced, openTiming, pressButton, test } from './fixtures.js'
+import type { Page } from '@playwright/test'
+
+async function helpContent(page: Page) {
+  const parts: string[] = []
+  const next = page.getByRole('button', { name: 'Next help page', exact: true })
+  for (;;) {
+    parts.push(await page.getByRole('dialog').getByRole('paragraph').innerText())
+    if (!await next.isVisible() || !await next.isEnabled()) return parts.join(' ')
+    await next.click()
+  }
+}
 
 test('question-mark popup gives screen-specific guidance and restores focus on close', async ({ page }, info) => {
   for (const [route, title] of [
-    ['/', 'Receive text'], ['/settings', 'Display settings'],
+    ['/', 'Session code'], ['/settings', 'Display settings'],
     ['/scripts/11111111-1111-4111-8111-111111111111', 'Synchronization'], ['/scripts/11111111-1111-4111-8111-111111111111/bpm', 'Tempo setup'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing', 'Set BPM'], ['/scripts/22222222-2222-4222-8222-222222222222/timing', 'Set duration'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap', 'Tap sync'], ['/not-a-route', 'Unavailable text'],
@@ -37,7 +48,7 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await openAdvanced(page)
   await page.getByRole('button', { name: 'Help', exact: true }).press('Enter')
   await expect(page.getByRole('dialog', { name: 'Timing options help', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog')).toContainText('beats per cue may be fractional')
+  expect(await helpContent(page)).toContain('beats per cue may be fractional')
   await page.getByRole('button', { name: 'Close help', exact: true }).press('Enter')
   await pressButton(page, 'Apply options')
   await capture(page, info.outputPath('bpm-circular-confirm.png'))
@@ -45,6 +56,7 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/perform')
   await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+  await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('121 BPM')
 })
 
@@ -83,7 +95,7 @@ test('directional navigation reaches Help and Escape dismisses only the popup', 
     return help.evaluate(element => element === document.activeElement)
   }).toBe(true)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog', { name: 'Receive text help', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Session code help', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Close help', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

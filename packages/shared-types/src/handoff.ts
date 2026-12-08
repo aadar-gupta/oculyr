@@ -8,6 +8,9 @@ export interface HandoffTicket {
   readonly pollAfterMs: number
 }
 export interface HandoffCandidate { readonly id: string; readonly expiresAt: string }
+export interface HandoffManagementStatus extends HandoffCandidate {
+  readonly state: 'ready' | 'consumed' | 'cancelled' | 'expired'
+}
 export interface HandoffReceipt extends HandoffCandidate { readonly scriptId: string; readonly version: number }
 export interface HandoffStatus {
   readonly status: 'waiting' | 'ready'

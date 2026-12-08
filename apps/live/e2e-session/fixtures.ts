@@ -2,10 +2,9 @@ import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
-import { cueRows, OfferAccountClient, readScript, scriptPatch } from '@oculyr/api-client'
-import type { OfferQr } from '@oculyr/api-client'
+import { cueRows, HandoffAccountClient, readScript, scriptPatch } from '@oculyr/api-client'
 import { createDefaultDisplay, createDefaultPresets } from '@oculyr/shared-types'
-import type { Script, TextType } from '@oculyr/shared-types'
+import type { HandoffCandidate, HandoffReceipt, Script, TextType } from '@oculyr/shared-types'
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -33,12 +32,13 @@ export const options = {
   publishableKey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,
   allowLocalhost: true,
 }
-type Owner = {
-  save: (type?: TextType, length?: number) => Promise<Script>
+export type Owner = {
+  save: (type?: TextType, length?: number, firstText?: string) => Promise<Script>
   mutate: (script: Script) => Promise<void>
-  issue: (script: Script) => Promise<OfferQr>
-  cancel: (offer: OfferQr) => Promise<void>
-  expire: (offer: OfferQr) => Promise<void>
+  lookup: (code: string) => Promise<HandoffCandidate>
+  send: (script: Script, code: string) => Promise<HandoffReceipt>
+  cancel: (id: string) => Promise<void>
+  expire: (id: string) => Promise<void>
 }
 export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
   privateBoundary: [async ({ context }, use, info) => {
@@ -47,8 +47,9 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
     await context.route('**/*', async route => {
       const url = new URL(route.request().url())
       const shell = url.origin === 'http://127.0.0.1:4177'
-      const claim = url.origin === options.projectUrl && /^\/functions\/v1\/connect\/offers\/[a-f0-9-]{36}\/claim$/.test(url.pathname)
-      if (!shell && !claim) { forbiddenRequests++; await route.abort('blockedbyclient') }
+      const handoff = url.origin === options.projectUrl
+        && /^\/functions\/v1\/connect\/handoffs(?:\/[a-f0-9-]{36}\/(?:poll|consume|cancel))?$/.test(url.pathname)
+      if (!shell && !handoff) { forbiddenRequests++; await route.abort('blockedbyclient') }
       else await route.continue()
     })
     const protect = (page: Page) => {
@@ -79,12 +80,12 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true })
     if (created.error || !created.data.user) throw new Error('Local fixture account creation failed.')
     const id = created.data.user.id
-    let offers: OfferAccountClient | undefined
+    let handoffs: HandoffAccountClient | undefined
     try {
       const signed = await user.auth.signInWithPassword({ email, password })
       const token = signed.data.session?.access_token
       if (signed.error || !token) throw new Error('Local fixture account verification failed.')
-      offers = new OfferAccountClient(options, id, () => token)
+      handoffs = new HandoffAccountClient(options, id, () => token)
       const save = async (script: Script, version: number | null) => {
         const result = await user.rpc('save_script', {
           p_id: script.id, p_expected_version: version, p_patch: scriptPatch(script), p_cues: cueRows(script.cues),
@@ -94,7 +95,7 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
         return readScript(row, cueRows(script.cues).map(cue => ({ ...cue, owner_id: id, script_id: script.id })), id)
       }
       await provide({
-        async save(type = 'speech', length = 1201) {
+        async save(type = 'speech', length = 1201, firstText?: string) {
           const now = new Date().toISOString()
           const defaults = createDefaultPresets()
           return save({
@@ -106,7 +107,7 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
             display: { ...createDefaultDisplay(), layout: 'previous-current-next', textSize: 'large', alignment: 'right' },
             favourite: false, version: 0, createdAt: now, updatedAt: now, lastPerformedAt: null,
             cues: Array.from({ length }, (_, position) => ({
-              id: randomUUID(), position, text: position === 1 ? '' : `Private cue ${position} ${randomUUID()}`,
+              id: randomUUID(), position, text: position === 0 && firstText !== undefined ? firstText : position === 1 ? '' : `Private cue ${position} ${randomUUID()}`,
               beatOverride: position === 2 ? 0.25 : null,
               durationOverrideMs: position === 2 ? 2345.67 : null,
             })),
@@ -115,20 +116,24 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
         async mutate(script) {
           await save({ ...script, title: 'Changed after issue', cues: [{ ...script.cues[0]!, text: 'Changed after issue' }] }, script.version)
         },
-        issue: script => offers!.issue(script.id, script.version),
-        async cancel(offer) { await offers!.cancel(offer.info.id) },
-        async expire(offer) {
+        lookup: code => handoffs!.lookup(code),
+        async send(script, code) {
+          const candidate = await handoffs!.lookup(code)
+          return handoffs!.attach(candidate, code, script.id, script.version)
+        },
+        async cancel(id) { await handoffs!.cancel(id) },
+        async expire(id) {
           // Only the fixed, locked local database. UUID is non-authorizing; no
           // capabilities/private content are sent through process arguments.
-          if (!/^[a-f0-9-]{36}$/.test(offer.info.id)) throw new Error('Invalid fixture identity.')
+          if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid fixture identity.')
           await promisify(execFile)('docker', ['exec', 'supabase_db_oculyr-local', 'psql', '-X', '-U', 'postgres',
             '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c',
-            `update private.session_offers set created_at=clock_timestamp()-interval '2 minutes', expires_at=clock_timestamp()-interval '1 minute' where id='${offer.info.id}';`],
+            `update private.session_handoffs set created_at=clock_timestamp()-interval '2 minutes', expires_at=clock_timestamp()-interval '1 minute' where id='${id}';`],
           { maxBuffer: 100_000 }).catch(() => { throw new Error('Local expiry fixture failed; output withheld.') })
         },
       })
     } finally {
-      offers?.close()
+      handoffs?.close()
       await user.auth.signOut({ scope: 'local' }).catch(() => {})
       await admin.auth.admin.deleteUser(id).then(removed => {
         if (removed.error) throw new Error('Local fixture account cleanup failed.')
@@ -137,18 +142,28 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
   },
 })
 export { expect }
-export async function paste(page: Page, payload: string, submit = true) {
-  await page.getByRole('button', { name: 'Paste QR', exact: true }).click()
-  await expect(page).toHaveURL(/\/receive\/paste$/)
-  const field = page.getByRole('textbox', { name: 'QR payload', exact: true })
-  await field.fill(payload).catch(() => { throw new Error('Private payload entry failed; value withheld.') })
-  if (submit) await field.press('Enter')
+export async function start(page: Page) {
+  const button = page.getByRole('button', { name: 'Start session', exact: true })
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await button.click()
+    await expect.poll(async () => await page.getByTestId('session-code').isVisible()
+      || await page.getByRole('alert').isVisible()).toBe(true)
+    if (await page.getByTestId('session-code').isVisible()) {
+      return (await page.getByTestId('session-code').innerText()).replaceAll(' ', '')
+    }
+    // Only a definite pre-creation 429 may be retried by this test driver.
+    // Production never retries creation, and uncertain outcomes are not retried.
+    expect(await page.getByRole('alert').innerText() === 'Too many requests. Wait before starting a new session.').toBe(true)
+    await expect(button).toBeEnabled({ timeout: 64_000 })
+  }
+  throw new Error('Local initiation budget did not recover.')
 }
-export async function receive(page: Page, offer: OfferQr, script: Script) {
-  const payload = offer.qrPayload
-  if (!payload) throw new Error('Local offer unavailable.')
-  await paste(page, payload)
+export async function receive(page: Page, owner: Owner, script: Script, afterSend?: () => Promise<void>) {
+  const code = await start(page)
+  const receipt = await owner.send(script, code)
+  await afterSend?.()
   await expect.poll(() => new URL(page.url()).pathname === `/scripts/${script.id}`).toBe(true)
+  return receipt
 }
 export async function selectMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
   const primary = page.getByRole('main').locator('[data-oculyr-primary]')
@@ -160,13 +175,48 @@ export async function selectMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
 export async function home(page: Page) {
   await page.getByRole('banner').getByRole('link', { name: 'Oculyr Live Home', exact: true }).click()
 }
+export async function performanceAction(page: Page, name: string) {
+  const action = page.getByRole('button', { name, exact: true })
+  if (!await action.isVisible()) {
+    const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
+    if (await next.isEnabled()) await next.click()
+    else await page.getByRole('button', { name: 'Previous performance actions page', exact: true }).click()
+  }
+  await expect(action).toBeVisible()
+  return action
+}
+export async function timingAction(page: Page, name: string) {
+  const options = page.getByRole('button', { name: 'Options', exact: true })
+  if (await options.isVisible()) await options.click()
+  const action = page.getByRole('button', { name, exact: true })
+  if (!await action.isVisible()) await page.getByRole('button', { name: 'Next timing actions page', exact: true }).click()
+  await expect(action).toBeVisible()
+  return action
+}
+export async function timingField(page: Page, name: string) {
+  const field = page.getByRole('textbox', { name, exact: true })
+  for (let index = 0; index < 4 && !await field.isVisible(); index++) {
+    const next = page.getByRole('button', { name: 'Next timing fields page', exact: true })
+    if (await next.isEnabled()) await next.click()
+    else {
+      const previous = page.getByRole('button', { name: 'Previous timing fields page', exact: true })
+      while (await previous.isEnabled()) await previous.click()
+    }
+  }
+  await expect(field).toBeVisible()
+  return field
+}
 export async function end(page: Page) {
   if (new URL(page.url()).pathname.endsWith('/perform')) {
     await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
   }
+  const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
+  await expect(next).toBeVisible()
+  const previous = page.getByRole('button', { name: 'Previous performance actions page', exact: true })
+  if (await previous.isEnabled()) await previous.click()
   await page.getByRole('button', { name: 'End session', exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/')
-  await expect(page.getByRole('button', { name: 'Start camera', exact: true })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
 }
 export async function privateStateEmpty(page: Page, script: Script) {
   const safe = await page.evaluate(async ({ title, text }) => {
@@ -188,40 +238,3 @@ export async function privateStateEmpty(page: Page, script: Script) {
   }, { title: script.title, text: script.cues[0]!.text })
   expect(safe).toBe(true)
 }
-
-type CameraState = { starts: number; stops: number; detections: number; release: () => void }
-export async function cameraFixture(page: Page, payload: string | null = null, late = false) {
-  await page.addInitScript(({ payload, late }) => {
-    const state: CameraState = { starts: 0, stops: 0, detections: 0, release: () => {} }
-    Object.defineProperty(window, '__cameraCounts', { value: state })
-    Object.defineProperty(window, 'BarcodeDetector', { configurable: true, value: class {
-      static async getSupportedFormats() { return ['qr_code'] }
-      async detect() {
-        state.detections++
-        const value = payload
-        payload = null
-        return value ? [{ rawValue: value, format: 'qr_code' }] : []
-      }
-    } })
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => {
-      state.starts++
-      const canvas = document.createElement('canvas')
-      canvas.width = 32; canvas.height = 32
-      canvas.getContext('2d')!.fillRect(0, 0, 32, 32)
-      const stream = canvas.captureStream(1)
-      for (const track of stream.getTracks()) {
-        const stop = track.stop.bind(track)
-        track.stop = () => { state.stops++; stop() }
-      }
-      if (late) await new Promise<void>(resolve => { state.release = resolve })
-      return stream
-    } })
-  }, { payload, late })
-}
-export const cameraCounts = (page: Page) => page.evaluate(() => {
-  const state = (window as unknown as { __cameraCounts: CameraState }).__cameraCounts
-  return { starts: state.starts, stops: state.stops, detections: state.detections }
-})
-export const releaseCamera = (page: Page) => page.evaluate(() => {
-  ;(window as unknown as { __cameraCounts: CameraState }).__cameraCounts.release()
-})

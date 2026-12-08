@@ -49,7 +49,10 @@ async function checkSources() {
   const directory = `${root}/apps/live/e2e-session`
   const names = (await readdir(directory)).sort()
   if (names.join(',') !== 'fixtures.ts,sessions.spec.ts') throw new Error('Unexpected protected Live test source.')
-  assertNoLiveSessionCaptures(await readFile(`${directory}/sessions.spec.ts`, 'utf8'))
+  const spec = await readFile(`${directory}/sessions.spec.ts`, 'utf8')
+  assertNoLiveSessionCaptures(spec)
+  const imports = [...spec.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)].map(match => match[1]).sort()
+  if (imports.join(',') !== './fixtures.js,node:crypto') throw new Error('Unexpected protected Live test dependency.')
 }
 const preview = await databaseLock(join(tmpdir(), `oculyr-live-preview-${process.getuid?.() ?? 'user'}.lock`), null)
 let lock

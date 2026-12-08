@@ -19,7 +19,9 @@ interface LiveState {
   readonly receive: ReceiverSnapshot
   readonly receiveAvailable: boolean
   readonly receiveIssue: string | null
-  readonly receiveText: (payload: string) => Promise<boolean>
+  readonly startReceive: () => Promise<boolean>
+  readonly resumeReceive: () => void
+  readonly expireReceive: () => void
   readonly cancelReceive: () => void
   readonly interruptReceive: () => void
   readonly receiveInterrupt: number
