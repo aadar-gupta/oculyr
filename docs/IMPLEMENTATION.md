@@ -633,6 +633,13 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Live test correction — Verify real cue-layout integrity
+
+- The preceding 60%-width emoji regression passed locally but failed in Linux CI; its artificial geometry and exact 24px expectation were not a portable product contract. Removed that standalone case and moved measured containment checks into the existing maximum-length Latin/CJK/emoji scenario across all three actual display layouts.
+- The test never changes application CSS or available width. Each current cue must retain its complete text, report successful fitting, use at least 24px type, have a nonzero viewport, and fit horizontally/vertically inside that viewport by both scroll dimensions and rectangle edges. Existing document/region no-scroll checks and layout screenshots remain. The production fitting fallback and emoji support are unchanged.
+- Passed `npm run test:browser:live` (92 checks), `npm test` (387 units), `npm run typecheck:tests`, `npm run lint --workspaces --if-present`, and `npm run build` (both production apps). Existing Vite chunk warnings remain. These are local working-tree results, not a new Linux CI, full-CI, simulator or hardware pass.
+- Changed only the Live browser spec and this evidence entry; concurrent Studio work was left untouched. No staging, commit, push or deployment performed. Suggested commit: `test(live): verify cue integrity in supported layouts`.
+
 ### Live correction — Readable fallback for maximum-length emoji cues
 
 - Inspected failed GitHub Actions run `47996768704`: 91 synthetic Live checks passed; the maximum Latin/CJK/emoji cue scenario failed again on retry when the three-cue layout replaced its 80-emoji current cue with “Use Single cue layout.” CI screenshots showed different emoji wrapping from the passing macOS baseline.
