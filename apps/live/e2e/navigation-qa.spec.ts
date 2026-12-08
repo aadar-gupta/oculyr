@@ -1,11 +1,11 @@
 import { expect, headerAction, openTiming, pressButton, test } from './fixtures.js'
 
-test('declares exactly one 600 by 600 viewport and caps the app in a desktop browser', async ({ page }) => {
+test('declares exactly one device-width viewport and caps the app at 600 square in a desktop browser', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   const viewport = page.locator('meta[name="viewport"]')
   await expect(viewport).toHaveCount(1)
-  await expect(viewport).toHaveAttribute('content', 'width=600, height=600, initial-scale=1.0')
+  await expect(viewport).toHaveAttribute('content', 'width=device-width, initial-scale=1.0')
   await expect.poll(() => page.locator('.live-frame').boundingBox()).toEqual({
     x: 340, y: 100, width: 600, height: 600,
   })

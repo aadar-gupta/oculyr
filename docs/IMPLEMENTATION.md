@@ -633,6 +633,12 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Live correction — Restore the official device-width viewport
+
+- Supersedes the fixed-viewport choice recorded below: the user requested `width=device-width, initial-scale=1.0` and authorized committing/pushing this correction. Kept exactly one viewport tag, updated its browser regression and current project rule, and left the centered 600 × 600 display cap, lazy screens and navigation behavior unchanged.
+- The unchanged official Meta `validate-app-structure.mjs apps/live/src` now passes, resolving the prior viewport finding without modifying or bypassing the validator/CI. `npm run test:browser:live` passed 107 cases, including the exact viewport declaration and desktop 600-square geometry. `npm run test:coverage` passed 395 units; strict test typechecks, workspace lint and both production builds passed. Studio's existing chunk warning remains.
+- Validation covers the current local tree; no new full-CI, hosted QA, deployment, startup-performance, simulator or physical-device result is claimed. Separate icon/manifest/worker/header/workflow/deployment-test work remains excluded from this correction.
+
 ### Live — Deferred screens, nonblocking font, viewport and browser-history QA
 
 - Split Settings, synchronization, BPM setup, timing, playback and performance-controls screens into lazy modules; keep receive, missing-session handling, header and session providers available immediately. Loading/error feedback stays inside the capped display. A session guard resolves ended/unknown private URLs without downloading a deferred private screen. Use supported control refs to establish focus when late-loading screens mount; preserve Toolkit navigation/transition ownership.
