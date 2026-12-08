@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { OfferAccountClient, supabaseTransport, UserRepository } from '@oculyr/api-client'
+import { HandoffAccountClient, supabaseTransport, UserRepository } from '@oculyr/api-client'
 import type { SupabaseDataClient } from '@oculyr/api-client'
 import { useAuth } from './auth-context'
 import { CloudStore } from './cloud-store'
 import { StudioContext } from './context'
-import { OfferStore } from './offer-store'
+import { SendStore } from './send-store'
 import { HandoffContext } from './handoff-context'
 
 export function CloudStudioProvider({ children }: { children: ReactNode }) {
@@ -23,7 +23,7 @@ export function CloudStudioProvider({ children }: { children: ReactNode }) {
   const [handoff] = useState(() => {
     if (!auth.user || auth.config.kind !== 'configured' || !auth.controller) throw new Error('Verified cloud account required')
     const owner = auth.user.id; const epoch = auth.epoch; const controller = auth.controller; const config = auth.config
-    return new OfferStore(() => new OfferAccountClient({
+    return new SendStore(() => new HandoffAccountClient({
       projectUrl: config.url, publishableKey: config.key, allowLocalhost: true,
     }, owner, () => controller.tokenFor(owner, epoch)), store, () => {
       const current = controller.getSnapshot()

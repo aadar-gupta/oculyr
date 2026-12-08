@@ -9,7 +9,7 @@ import { useStudio } from './context'
 import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
-import { TextQr } from './TextQr'
+import { TextSend } from './TextSend'
 
 export function Editor() {
   const { id } = useParams()
@@ -40,7 +40,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
         <div><h1 className="sr-only">{script.title}</h1>
           <label className="sr-only" htmlFor="text-title">Text title</label>
           <input key={script.title} id="text-title" className="editor-title" aria-label="Text title" defaultValue={script.title}
-            maxLength={200} onBlur={event => {
+            required aria-invalid={!!titleIssue} maxLength={200} onBlur={event => {
               const title = event.target.value.trim()
               if (!title) { setTitleIssue('A title is required; the previous title is still saved.'); return }
               setTitleIssue('')
@@ -79,7 +79,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>
-          <TextQr scriptId={script.id} />
+          <TextSend scriptId={script.id} />
           <p className="muted editor-save-state" role="status">{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
             : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</p>
         </div>
@@ -100,7 +100,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
               store.mutate(state => editText(state, script.id, current => ({ cues: cuesFromText(current.cues, text) })))
             }} />
           {lengthIssues.length > 0 && <div id="script-content-errors" className="cue-length-errors error-copy" role="alert">
-            <p>Split these lines before generating a new Live QR code. Nothing has been shortened or removed.</p>
+            <p>Split these lines before sending to Live. Nothing has been shortened or removed.</p>
             <ul>{lengthIssues.map(issue => <li key={issue.line}>
               Line {issue.line}: {issue.characters} / {MAX_CUE_CHARACTERS} characters.
             </li>)}</ul>

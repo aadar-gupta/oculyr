@@ -59,6 +59,7 @@ export function NumericField(props: {
   return (
     <label className="field">{props.label}
       <input key={String(props.value)} type="number" aria-label={props.label} defaultValue={props.value ?? ''}
+        aria-invalid={!!issue}
         min={props.min} max={props.max} step={props.step ?? 'any'} placeholder={props.optional ? 'Use default' : undefined}
         onInput={() => setIssue('')}
         onBlur={event => {

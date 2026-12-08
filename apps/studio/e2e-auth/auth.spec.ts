@@ -371,7 +371,7 @@ test('cloud text editing preserves blank lines, stable cue timing and unrestrict
   expect(after[1]!.duration_override_ms).toBe(1500)
   await page.reload(); await saved(page)
   await expect(input).toHaveValue(text)
-  await expect(page.getByRole('button', { name: 'Generate QR code', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Send to Live', exact: true })).toBeEnabled()
   await input.fill('')
   await saved(page)
   expect((await accountRequest(page, `script_lines?script_id=eq.${id}`)).data).toEqual([])
@@ -469,7 +469,7 @@ test('text changes are sent only by Save and newer edits during a save require a
   expect(writes).toBe(0)
   const before = (await accountRequest(page, `script_lines?script_id=eq.${id}&order=position`)).data as { text: string }[]
   expect(before.map(cue => cue.text)).toEqual(['First', '', 'Last'])
-  await expect(page.getByRole('button', { name: 'Generate QR code', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Send to Live', exact: true })).toBeEnabled()
   let release: () => void = () => {}; let entered: () => void = () => {}
   const gate = new Promise<void>(resolve => { release = resolve })
   const started = new Promise<void>(resolve => { entered = resolve })
@@ -539,7 +539,7 @@ test('saving one project updates only its Supabase text while another project st
   await expect(page.getByRole('button', { name: 'Save text Project B', exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: /^Project A/ }).click()
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('A unsaved draft')
-  await expect(page.getByRole('button', { name: 'Generate QR code', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Send to Live', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Save text', exact: true }).click()
   await expect(page.getByText('This text is saved to Supabase', { exact: true })).toBeVisible()
   expect(await lines(a)).toEqual(['A unsaved draft'])

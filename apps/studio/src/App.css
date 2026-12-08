@@ -86,12 +86,10 @@
 .surface { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-soft); padding: 24px; }
 .surface > h2 { margin-bottom: 14px; }
 .surface > .muted { font-size: 13px; line-height: 1.8; }
-.text-qr-action { display: grid; gap: 6px; max-width: 240px; }
-.text-qr-action > p { font-size: 12px; }
-.text-qr-content { display: grid; gap: 14px; }
+.text-send-action, .text-send-content { display: grid; gap: 14px; min-width: 0; }
+.text-send-content form { min-width: 0; }
 .handoff-receipts { display: grid; gap: 16px; padding: 0; list-style: none; margin: 18px 0; }
 .handoff-receipts > li { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
-.session-qr { display: block; width: min(100%, 320px); height: auto; image-rendering: pixelated; margin: 18px auto; background: white; }
 .library-toolbar { display: flex; gap: 14px; align-items: end; margin-bottom: 20px; flex-wrap: wrap; }
 .search-field { display: flex; align-items: center; gap: 12px; min-width: 180px; flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0 13px; color: var(--muted); }
 .studio-app .search-field input { border: 0; background: transparent; padding: 12px 0; width: 100%; }
