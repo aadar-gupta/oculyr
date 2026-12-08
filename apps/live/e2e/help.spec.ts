@@ -56,7 +56,6 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/perform')
   await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
   await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
-  await page.getByRole('button', { name: 'Next performance actions page', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Adjust BPM\b/ })).toContainText('121 BPM')
 })
 

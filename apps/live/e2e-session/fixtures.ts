@@ -177,19 +177,11 @@ export async function home(page: Page) {
 }
 export async function performanceAction(page: Page, name: string) {
   const action = page.getByRole('button', { name, exact: true })
-  if (!await action.isVisible()) {
-    const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
-    if (await next.isEnabled()) await next.click()
-    else await page.getByRole('button', { name: 'Previous performance actions page', exact: true }).click()
-  }
   await expect(action).toBeVisible()
   return action
 }
 export async function timingAction(page: Page, name: string) {
   const action = page.getByRole('button', { name, exact: true })
-  const next = page.getByRole('button', { name: 'Next timing actions page', exact: true })
-  await expect(next).toBeVisible()
-  if (!await action.isVisible()) await next.click()
   await expect(action).toBeVisible()
   return action
 }
@@ -210,10 +202,6 @@ export async function end(page: Page) {
   if (new URL(page.url()).pathname.endsWith('/perform')) {
     await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
   }
-  const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
-  await expect(next).toBeVisible()
-  const previous = page.getByRole('button', { name: 'Previous performance actions page', exact: true })
-  if (await previous.isEnabled()) await previous.click()
   await page.getByRole('button', { name: 'End session', exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()

@@ -36,7 +36,9 @@ export async function visitLive(page: Page, path: string) {
   const url = new URL(path, 'http://127.0.0.1:4174')
   const match = /^\/scripts\/([^/]+)(?:\/(bpm|timing|perform|controls))?$/.exec(url.pathname)
   if (!match || ![FIRST_ID, SPEECH_ID, '33333333-3333-4333-8333-333333333333'].includes(match[1]!)) {
-    await page.goto(path); return
+    await page.goto(path)
+    if (url.pathname === '/settings') await expect(page.getByRole('button', { name: /^Layout\b/ })).toBeFocused()
+    return
   }
   const script = await receiveSample(page, match[1]!)
   const stage = match[2]
@@ -77,15 +79,8 @@ export async function advancedField(page: Page, label: string) {
 export async function setting(page: Page, name: string) {
   const field = page.getByRole('button', { name: new RegExp(`^${name}\\b`) })
     .or(page.getByRole('switch', { name, exact: true }))
-  for (let index = 0; index < 4 && !await field.isVisible(); index++) {
-    const next = page.getByRole('button', { name: 'Next settings page', exact: true })
-    if (await next.isEnabled()) await next.click()
-    else {
-      const previous = page.getByRole('button', { name: 'Previous settings page', exact: true })
-      while (await previous.isEnabled()) await previous.click()
-    }
-  }
   await expect(field).toBeVisible()
+  await field.focus()
   return field
 }
 
@@ -115,30 +110,19 @@ export async function pressButton(page: Page, name: string) {
     if (name === 'Pause') return
   }
   if (new URL(page.url()).pathname.endsWith('/controls')) {
-    const next = page.getByRole('button', { name: 'Next performance actions page', exact: true })
-    const previous = page.getByRole('button', { name: 'Previous performance actions page', exact: true })
-    await expect(next).toBeVisible()
-    const second = !['Resume', 'Restart', 'End session'].includes(name)
-    if (second && await next.isEnabled()) await next.click()
-    if (!second && await previous.isEnabled()) await previous.click()
     target = name === 'Adjust sync'
       ? (await page.getByRole('button', { name: /^Use (BPM|Time|Manual)$/ }).innerText()).trim() : name
   }
   if (new URL(page.url()).pathname.endsWith('/timing') && ['Advanced', 'Tap sync', 'Continue', 'Done'].includes(target)) {
     const requested = page.getByRole('button', { name: target, exact: true })
     const options = page.getByRole('button', { name: 'Options', exact: true })
-    const next = page.getByRole('button', { name: 'Next timing actions page', exact: true })
-    await expect.poll(async () => await requested.isVisible() || await options.isVisible() || await next.isVisible()).toBe(true)
-    if (!await next.isVisible()) {
+    await expect.poll(async () => await requested.isVisible() || await options.isVisible()).toBe(true)
+    if (new URL(page.url()).searchParams.get('view') !== 'options') {
       await expect(options).toBeVisible()
       await options.focus()
       await options.press('Enter')
     }
-    await expect(next).toBeVisible()
-    const previous = page.getByRole('button', { name: 'Previous timing actions page', exact: true })
-    const second = target === 'Advanced' || target === 'Done'
-    if (second && await next.isEnabled()) await next.click()
-    if (!second && await previous.isEnabled()) await previous.click()
+    await expect(requested).toBeVisible()
   }
   const stateAction = /^(Resume|Restart|Adjust BPM|Adjust time)$/.test(target)
   const button = page.getByRole('button', {
@@ -148,7 +132,7 @@ export async function pressButton(page: Page, name: string) {
   await expect.poll(() => button.evaluate(element => !element.closest('[inert]'))).toBe(true)
   await button.focus()
   await button.press('Enter')
-  if (target === 'Options') await expect(page.getByRole('button', { name: 'Next timing actions page', exact: true })).toBeVisible()
+  if (target === 'Options') await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible()
   if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()
   if (['Resume', 'Restart'].includes(target) && new URL(page.url()).pathname.includes('/scripts/')) {
     await expect(page).toHaveURL(/\/perform$/)

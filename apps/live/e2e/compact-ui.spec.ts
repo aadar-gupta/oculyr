@@ -80,15 +80,19 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
-test('every settings page fits the Meta display and exposes unique controls', async ({ page }, info) => {
+test('settings scroll within their menu and expose all eight unique controls', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
-  for (let index = 0; index < 4; index++) {
-    const rows = page.getByRole('region', { name: 'Display preferences' })
-    await expect(rows.getByRole('button').or(rows.getByRole('switch'))).toHaveCount(2)
-    await noInternalScrolling(page)
-    await capture(page, info.outputPath(`settings-compact-${index}.png`))
-    if (index < 3) await page.getByRole('button', { name: 'Next settings page', exact: true }).press('Enter')
+  const menu = page.getByRole('region', { name: 'Display preferences' })
+  const rows = menu.getByRole('button').or(menu.getByRole('switch'))
+  await expect(rows).toHaveCount(8)
+  await expect(page.getByRole('button', { name: /settings page$/ })).toHaveCount(0)
+  for (const index of [0, 7]) {
+    await rows.nth(index).focus()
+    await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
+    await noOverflow(page)
+    await expect.poll(() => menu.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true)
+    await capture(page, info.outputPath(`settings-scroll-${index}.png`))
   }
 })
 

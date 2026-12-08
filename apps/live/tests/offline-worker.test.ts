@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
-import { createOfflineWorker, LIVE_LAUNCHER_ASSETS } from '../offline-build.js'
+import { createOfflineWorker, LIVE_LAUNCHER_ASSETS, selectPrecacheFiles } from '../offline-build.js'
 
 interface WorkerEvent {
   waitUntil?: (promise: Promise<unknown>) => void
@@ -8,7 +8,7 @@ interface WorkerEvent {
   request?: { method: string; mode: string; url: string }
 }
 
-function fixture(files: readonly string[] = ['index.html', 'assets/app.js']) {
+function fixture(files: readonly string[] = ['index.html', 'assets/app.js'], precache: readonly string[] = files) {
   const handlers = new Map<string, (event: WorkerEvent) => void>()
   const cache = {
     addAll: vi.fn<(urls: string[]) => Promise<void>>().mockResolvedValue(undefined),
@@ -21,7 +21,7 @@ function fixture(files: readonly string[] = ['index.html', 'assets/app.js']) {
     delete: vi.fn<(name: string) => Promise<boolean>>().mockResolvedValue(true),
   }
   const fetch = vi.fn<(request: unknown) => Promise<Response>>().mockImplementation(async () => new Response('online'))
-  runInNewContext(createOfflineWorker(files, 'test'), {
+  runInNewContext(createOfflineWorker(files, 'test', precache), {
     self: { registration: { scope: 'https://oculyr.test/live/' },
       addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
     caches, fetch, URL, Response,
@@ -30,6 +30,27 @@ function fixture(files: readonly string[] = ['index.html', 'assets/app.js']) {
 }
 
 describe('offline worker boundaries', () => {
+  it('installs only critical assets but caches deferred allowed files on demand', async () => {
+    const { handlers, cache, fetch } = fixture(['index.html', 'assets/app.js', 'assets/timing.js'], ['index.html', 'assets/app.js'])
+    let install: Promise<unknown> | undefined
+    handlers.get('install')!({ waitUntil: promise => { install = promise } })
+    await install
+    expect(cache.addAll).toHaveBeenCalledWith(['https://oculyr.test/live/index.html', 'https://oculyr.test/live/assets/app.js'])
+    const request = { method: 'GET', mode: 'cors', url: 'https://oculyr.test/live/assets/timing.js' }
+    let response: Promise<Response> | undefined
+    handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
+    expect(await (await response!).text()).toBe('online')
+    expect(fetch).toHaveBeenCalledWith(request)
+    expect(cache.put).toHaveBeenCalledWith(request, expect.any(Response))
+    cache.match.mockResolvedValue(new Response('cached timing'))
+    fetch.mockRejectedValue(new Error('Offline'))
+    handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
+    expect(await (await response!).text()).toBe('cached timing')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it('rejects a precache containing files outside the complete allowlist', () => {
+    expect(() => createOfflineWorker(['index.html'], 'test', ['private.json'])).toThrow('allowlist')
+  })
   it('caches only explicitly owned public launcher metadata/artwork with their response types intact', async () => {
     const { handlers, cache, fetch } = fixture(['index.html', ...LIVE_LAUNCHER_ASSETS])
     for (const path of LIVE_LAUNCHER_ASSETS) {
@@ -137,5 +158,38 @@ describe('offline worker boundaries', () => {
     fetch.mockRejectedValue(new Error('Offline'))
     handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
     expect((await response!).status).toBe(503)
+  })
+})
+
+describe('critical public asset graph', () => {
+  const branding = ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', 'settings-cog.svg', ...LIVE_LAUNCHER_ASSETS]
+  const graph = {
+    'index.html': { file: 'assets/entry.js', css: ['assets/entry.css'], assets: ['assets/font.woff2'], dynamicImports: ['src/mount-app.tsx'] },
+    'src/mount-app.tsx': { file: 'assets/app.js', imports: ['shared'], dynamicImports: ['src/TimingPage.tsx'] },
+    'src/SettingsPage.tsx': { file: 'assets/settings.js', imports: ['shared'] },
+    shared: { file: 'assets/shared.js', imports: ['cycle'], css: ['assets/app.css'] },
+    cycle: { file: 'assets/cycle.js', imports: ['shared'] },
+    'src/TimingPage.tsx': { file: 'assets/timing.js' },
+  }
+  const critical = [...branding, 'assets/entry.js', 'assets/entry.css', 'assets/font.woff2', 'assets/app.js',
+    'assets/settings.js', 'assets/shared.js', 'assets/cycle.js', 'assets/app.css'].sort()
+  const files = [...critical, 'assets/timing.js']
+  it('includes entry, mount, Settings and static dependencies without walking dynamic screens', () => {
+    expect(selectPrecacheFiles(graph, files)).toEqual(critical)
+    expect(selectPrecacheFiles({ ...graph, 'src/TimingPage.tsx': null }, files)).toEqual(critical)
+  })
+  it.each([null, [], 1, 'invalid'])('rejects malformed graph %s', value => {
+    expect(() => selectPrecacheFiles(value, files)).toThrow('asset graph')
+  })
+  it('fails closed on missing critical roots, dependencies and public assets', () => {
+    expect(() => selectPrecacheFiles({ ...graph, 'src/mount-app.tsx': undefined }, files)).toThrow('graph entry')
+    expect(() => selectPrecacheFiles({ ...graph, shared: { file: 'assets/shared.js', imports: ['missing'] } }, files)).toThrow('graph entry')
+    expect(() => selectPrecacheFiles(graph, files.filter(file => file !== 'assets/font.woff2'))).toThrow('public asset')
+    expect(() => selectPrecacheFiles(graph, files.filter(file => file !== LIVE_LAUNCHER_ASSETS[0]))).toThrow('public asset')
+  })
+  it.each(['imports', 'css', 'assets'])('rejects malformed %s dependencies', field => {
+    for (const value of [null, 'not-an-array', [123]]) {
+      expect(() => selectPrecacheFiles({ ...graph, shared: { file: 'assets/shared.js', [field]: value } }, files)).toThrow('dependencies')
+    }
   })
 })

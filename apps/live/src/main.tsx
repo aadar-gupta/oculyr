@@ -1,5 +1,3 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
 import './index.css'
 import typeface from './assets/noto-sans-latin.woff2'
 
@@ -10,8 +8,8 @@ async function mount() {
   document.fonts.add(face)
   // A slow or unavailable font must not block receiving or navigation.
   void face.load().catch(() => undefined)
-  const { default: App } = await import('./App.tsx')
-  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+  const { mountApp } = await import('./mount-app')
+  mountApp(document.getElementById('root')!)
 }
 void mount().catch(() => {
   const root = document.getElementById('root')!
