@@ -18,6 +18,11 @@ export function FittedCue({ text, maximum, primary = false, overflow }: {
   const current = fit.text === text && fit.maximum === maximum ? fit : { text, maximum, level: 0, failed: false }
   const { level, failed } = current
   useLayoutEffect(() => {
+    const refit = () => setFit({ text, maximum, level: 0, failed: false })
+    document.fonts.addEventListener('loadingdone', refit)
+    return () => document.fonts.removeEventListener('loadingdone', refit)
+  }, [text, maximum])
+  useLayoutEffect(() => {
     const outer = viewport.current
     const inner = content.current
     if (!outer || !inner) return

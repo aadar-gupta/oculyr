@@ -1,23 +1,26 @@
 import { App } from '@wearables-ui-toolkit/mrbd'
-import type { CSSProperties } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { BRAND } from '@oculyr/shared-types'
 import {
   ReactRouterNavigationProvider, ReactRouterPageTransition,
 } from '@wearables-ui-toolkit/mrbd/react-router'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
 import { LiveProvider } from './LiveProvider'
-import { SettingsPage } from './SettingsPage'
-import { BpmPage } from './BpmPage'
-import { TimingPage } from './TimingPage'
 import { ReceivePage } from './ReceivePage'
 import { MissingPage } from './MissingPage'
-import { SetupPage } from './SetupPage'
-import { PerformanceRoute } from './Performance'
 import { BrandMark } from './BrandMark'
-import { PerformanceControls } from './PerformanceControls'
 import { HelpProvider } from './HelpProvider'
+import { ScreenBoundary, ScreenLoading } from './ScreenBoundary'
+import { useLive } from './context'
 import './App.css'
+
+const SettingsPage = lazy(() => import('./SettingsPage').then(module => ({ default: module.SettingsPage })))
+const BpmPage = lazy(() => import('./BpmPage').then(module => ({ default: module.BpmPage })))
+const TimingPage = lazy(() => import('./TimingPage').then(module => ({ default: module.TimingPage })))
+const SetupPage = lazy(() => import('./SetupPage').then(module => ({ default: module.SetupPage })))
+const PerformanceRoute = lazy(() => import('./Performance').then(module => ({ default: module.PerformanceRoute })))
+const PerformanceControls = lazy(() => import('./PerformanceControls').then(module => ({ default: module.PerformanceControls })))
 
 const liveTheme = {
   inlineSize: '100%',
@@ -26,6 +29,12 @@ const liveTheme = {
   '--uit-color-text-accent': BRAND.palette.neuralMint,
   '--uit-color-icon-accent': BRAND.palette.neuralMint,
 } as CSSProperties
+
+function SessionScreen({ children }: { children: ReactNode }) {
+  const { id } = useParams()
+  const live = useLive()
+  return live.scriptFor(id) ? children : <MissingPage />
+}
 
 function LiveApp() {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
@@ -56,21 +65,25 @@ function LiveApp() {
                 <div className="live-frame">
                   <BrandMark />
                   <div className="live-route">
-                    <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
-                      onTransitionEnd={restoreSyncFocus}>
-                      {({ location }) => (
-                        <Routes location={location}>
-                          <Route path="/" element={<ReceivePage />} />
-                          <Route path="/settings" element={<SettingsPage />} />
-                          <Route path="/scripts/:id" element={<SetupPage focusTarget={syncFocus} />} />
-                          <Route path="/scripts/:id/bpm" element={<BpmPage />} />
-                          <Route path="/scripts/:id/timing" element={<TimingPage />} />
-                          <Route path="/scripts/:id/perform" element={<PerformanceRoute />} />
-                          <Route path="/scripts/:id/controls" element={<PerformanceControls />} />
-                          <Route path="*" element={<MissingPage />} />
-                        </Routes>
-                      )}
-                    </ReactRouterPageTransition>
+                    <ScreenBoundary>
+                      <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
+                        onTransitionEnd={restoreSyncFocus}>
+                        {({ location }) => (
+                          <Suspense fallback={<ScreenLoading />}>
+                            <Routes location={location}>
+                              <Route path="/" element={<ReceivePage />} />
+                              <Route path="/settings" element={<SettingsPage />} />
+                              <Route path="/scripts/:id" element={<SessionScreen><SetupPage focusTarget={syncFocus} /></SessionScreen>} />
+                              <Route path="/scripts/:id/bpm" element={<SessionScreen><BpmPage /></SessionScreen>} />
+                              <Route path="/scripts/:id/timing" element={<SessionScreen><TimingPage /></SessionScreen>} />
+                              <Route path="/scripts/:id/perform" element={<SessionScreen><PerformanceRoute /></SessionScreen>} />
+                              <Route path="/scripts/:id/controls" element={<SessionScreen><PerformanceControls /></SessionScreen>} />
+                              <Route path="*" element={<MissingPage />} />
+                            </Routes>
+                          </Suspense>
+                        )}
+                      </ReactRouterPageTransition>
+                    </ScreenBoundary>
                   </div>
                 </div>
               </HelpProvider>

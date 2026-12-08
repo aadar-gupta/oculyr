@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { createLiveMaterial, useLiveShape } from './live-material'
 import { LivePage as Page } from './live-theme'
 import { ListItem, TextColor, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
@@ -8,6 +8,9 @@ import { StepNavigation } from './StepNavigation'
 import { usePageHeaderMeasurement } from './page-layout'
 
 export function SettingsPage() {
+  const focusPrimary = useCallback((element: HTMLDivElement | null) => {
+    element?.focus({ preventScroll: true })
+  }, [])
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
   const materials = useMemo(() => Array.from({ length: 8 }, () => createLiveMaterial()), [])
   const shape = useLiveShape()
@@ -21,7 +24,7 @@ export function SettingsPage() {
     <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Display preferences">
         {page === 0 && <>
-    <ListItem material={materials[0]} shapeProvider={shape} title="Layout " subtitle={layoutName}
+    <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} title="Layout " subtitle={layoutName}
       onClick={() => update({ layout: display.layout === 'current' ? 'current-next' : display.layout === 'current-next' ? 'previous-current-next' : 'current' })} />
     <ListItem material={materials[1]} shapeProvider={shape} title="Text size " subtitle={display.textSize}
       onClick={() => update({ textSize: display.textSize === 'small' ? 'medium' : display.textSize === 'medium' ? 'large' : 'small' })} />

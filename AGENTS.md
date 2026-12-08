@@ -53,6 +53,7 @@
 - Consume published `@wearables-ui-toolkit/mrbd` and, when used, `@wearables-ui-toolkit/icons` public exports. No local checkout aliases, implementation imports, dependency patches, or manually imported toolkit stylesheet.
 - Render inside the Toolkit `App`; use semantic tokens and documented component props. Centralize Oculyr branding without overriding component internals.
 - Validate at 600 × 600 but size from the available viewport. Use the toolkit window-background token, visible focus, high-contrast text, and intentional overflow.
+- The user's latest external-QA requirement is exactly one viewport meta declaring `width=600, height=600, initial-scale=1.0`. They explicitly chose to retain this despite the official Meta validator requiring `width=device-width`; report that validator failure as an unresolved blocker, never modify/bypass the validator or claim full Meta validation passes.
 - Let the Toolkit/browser handle ordinary arrow navigation and select. Preserve system Back and reserved gestures; keep meaningful history within the documented five-entry limit.
 - Continuous drag is optional, must follow official opt-in rules, and must retain discrete directional alternatives.
 - Feature-detect storage/offline capabilities; catch failures and eviction. Stop unnecessary UI updates, polling, and listeners when hidden/unmounted.

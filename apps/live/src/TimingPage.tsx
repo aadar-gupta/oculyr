@@ -22,6 +22,7 @@ import { HelpContext } from './help-context'
 import { TapFeedback, TimingReadout } from './TimingReadout'
 import { TimingScale } from './TimingScale'
 import { StepNavigation } from './StepNavigation'
+import { boundedNavigation, navigationDepth } from './live-navigation'
 
 export function TimingPage() {
   const { id } = useParams()
@@ -36,13 +37,15 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   const live = useLive()
   const navigate = useNavigate()
   const location = useLocation()
-  const [search] = useSearchParams()
+  const [search, setSearch] = useSearchParams()
   const presets = live.presetsFor(script)
   const [value, setValue] = useState(mode === 'bpm' ? presets.bpm.bpm : presets.time.durationMs)
   const [exact, setExact] = useState(String(mode === 'bpm' ? presets.bpm.bpm : presets.time.durationMs / 1000))
   const [beats, setBeats] = useState(String(presets.bpm.beatsPerCue))
   const [offset, setOffset] = useState(String(presets[mode].startOffsetMs / 1000))
-  const [stage, setStage] = useState<'dial' | 'tap' | 'advanced' | 'options'>(() => search.get('input') === 'tap' ? 'tap' : 'dial')
+  const view = search.get('view')
+  const stage = search.get('input') === 'tap' ? 'tap'
+    : view === 'advanced' || view === 'options' ? view : 'dial'
   const [advancedField, setAdvancedField] = useState(0)
   const advancedCount = mode === 'bpm' ? 4 : 3
   const [countdown, setCountdown] = useState(String(mode === 'bpm' ? presets.bpm.countdownBeats : presets.time.countdownMs / 1000))
@@ -58,6 +61,25 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   const minimum = mode === 'bpm' ? MIN_BPM : MIN_DURATION_MS
   const maximum = mode === 'bpm' ? MAX_BPM : MAX_DURATION_MS
   const readoutTitle = stage === 'tap' ? 'TAP SYNC' : mode === 'bpm' ? 'TEMPO' : 'CUE DURATION'
+
+  function setStage(next: 'dial' | 'tap' | 'advanced' | 'options') {
+    const parent = location.state?.timingParentDepth
+    const steps = Number.isSafeInteger(parent) ? navigationDepth() - Number(parent) : 0
+    if (next === 'dial' && location.state?.timingParentPath === location.pathname
+      && Number(parent) >= 0 && steps > 0 && steps < 5) {
+      navigate(-steps)
+      return
+    }
+    const params = new URLSearchParams(search)
+    params.delete('input')
+    params.delete('view')
+    if (next === 'tap') params.set('input', 'tap')
+    else if (next !== 'dial') params.set('view', next)
+    const state = stage === 'dial' ? {
+      ...location.state, timingParentPath: location.pathname, timingParentDepth: navigationDepth(),
+    } : location.state
+    setSearch(params, { ...boundedNavigation(next === 'dial'), state })
+  }
 
   useEffect(() => {
     if (!active || stage !== 'tap') return

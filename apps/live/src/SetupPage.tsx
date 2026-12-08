@@ -60,6 +60,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   const focusSelected = useCallback((element: HTMLDivElement | null) => {
     if (!active) return
     if (focusTargetRef) focusTargetRef.current = live.activePath === `/scripts/${script.id}` ? element : null
+    if (live.activePath === `/scripts/${script.id}`) element?.focus({ preventScroll: true })
   }, [active, live.activePath, script.id, focusTargetRef])
 
   function confirm() {
