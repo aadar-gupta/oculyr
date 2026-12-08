@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Star } from 'lucide-react'
+import { ArrowLeft, Save, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
 import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
 import { EmptyState, NumericField, TextTypeIcon } from './components'
@@ -22,6 +22,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
   const { workspace, store } = useStudio()
   const [titleIssue, setTitleIssue] = useState('')
   const [showCounts, setShowCounts] = useState(false)
+  const status = store.textStatus(script.id)
   const lengthIssues = useMemo(() => cueLengthIssues(script.cues), [script.cues])
   function cueChange(cueId: string, patch: Partial<Cue>) {
     return store.mutate(state => editText(state, script.id, current => ({
@@ -43,9 +44,13 @@ function EditorScreen({ script }: { script: StudioScript }) {
             }} />
           {titleIssue && <p className="error-copy" role="alert">{titleIssue}</p>}
           <p className="muted type-label"><TextTypeIcon type={script.textType} size={16} />
-            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues · Select Save changes to save to your account</p>
+            {TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues</p>
+          <p role="status">{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
+            : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</p>
         </div>
         <div className="editor-heading-actions">
+          <button className="secondary" onClick={() => void store.saveText(script.id)}
+            disabled={store.getSnapshot().status === 'saving'}><Save size={18} />{status === 'saving' ? 'Saving text…' : 'Save text'}</button>
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>

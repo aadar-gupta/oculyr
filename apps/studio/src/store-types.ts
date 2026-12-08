@@ -15,10 +15,14 @@ export interface StudioStorePort {
   readonly kind: 'cloud'
   getSnapshot(): StudioSnapshot
   subscribe(listener: () => void): () => void
-  hasUnsavedChanges(): boolean
+  hasUnsavedChanges(id?: string): boolean
+  textStatus(id: string): SaveStatus
   savedScript?(id: string): Script | null
   mutate(change: (workspace: Workspace) => Workspace): boolean
-  flush(): Promise<void>
+  saveText(id: string): Promise<void>
+  saveFolder(id: string): Promise<void>
+  removeText(id: string): Promise<void>
+  removeFolder(id: string): Promise<void>
   reload(): void
   dispose(): void
   updateProfile?(name: string): Promise<void>

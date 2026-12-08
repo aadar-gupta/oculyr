@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Settings, Plus, Moon, Sun, Download, RefreshCw, Save } from 'lucide-react'
+import { Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
 import { BRAND } from '@oculyr/shared-types'
 import { useStudio } from './context'
 import { createText } from './model'
@@ -49,9 +49,6 @@ function Shell() {
           </Link>
           <div className="topbar-actions">
             <button className="primary" onClick={create} disabled={studio.blocked}><Plus size={18} />New text</button>
-            <button className="secondary" onClick={() => void studio.store.flush()}
-              title="Save pending text and folder changes to Supabase"
-              disabled={studio.blocked || studio.status === 'saving'}><Save size={18} />{studio.status === 'saving' ? 'Saving…' : 'Save changes'}</button>
             <button className="icon-button" aria-label={`Switch to ${selectedTheme === 'dark' ? 'light' : 'dark'} theme`} onClick={toggleTheme} disabled={!studio.preferences}>
               {selectedTheme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
@@ -73,7 +70,6 @@ function Shell() {
             <p>{studio.error || themeIssue}</p></div>
           <div className="notice-actions">
             {!studio.blocked && <button className="secondary" onClick={() => downloadBackup(studio.workspace)}><Download size={16} />Export backup</button>}
-            {!studio.blocked && <button className="secondary" onClick={() => void studio.store.flush()}>Retry save</button>}
             <button className="secondary" onClick={() => {
               if (!studio.store.hasUnsavedChanges() || window.confirm('Reload and discard unsaved edits? Export a backup first.')) studio.store.reload()
             }}><RefreshCw size={16} />Reload workspace</button>

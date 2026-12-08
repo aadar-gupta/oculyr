@@ -19,12 +19,17 @@ export const test = base.extend<{ privateCaptureGuard: void }>({
   }, { auto: true }],
 })
 export { expect }
-/** Explicitly activate the user's Save action; never wait for an autosave. */
+/** Explicitly save the open text (or the sole dirty library card), never a workspace. */
 export async function saved(page: Page) {
   const app = page.locator('[data-workspace="cloud"]')
   await expect(app).toHaveAttribute('data-save-state', /^(dirty|saving|saved)$/)
-  if (await app.getAttribute('data-save-state') !== 'saving') {
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  const editorSave = page.getByRole('button', { name: 'Save text', exact: true })
+  if (await editorSave.count() && await editorSave.isEnabled()) {
+    await editorSave.click()
+  } else if (await app.getAttribute('data-save-state') === 'dirty') {
+    const cardSave = page.getByRole('button', { name: /^Save text / })
+    await expect(cardSave).toHaveCount(1)
+    await cardSave.click()
   }
   await expect(app).toHaveAttribute('data-save-state', 'saved')
 }

@@ -19,16 +19,18 @@ export class CloudStore implements StudioStorePort {
   readonly #folders = new Map<string, Folder>()
   #snapshot: StudioSnapshot = Object.freeze({ workspace: emptyWorkspace(), status: 'loading', error: null, blocked: true })
   #controller = new AbortController()
-  #inflight: Promise<void> | undefined
+  readonly #operations = new Map<string, Promise<void>>()
+  readonly #errors = new Map<string, string>()
+  readonly #conflicts = new Set<string>()
+  #tail: Promise<void> = Promise.resolve()
   #generation = 0
   #disposed = false
   #loaded = false
-  #conflict = false
   constructor(repository: CloudStore['repository'], authRequired: () => void = () => {}) {
     this.repository = repository; this.authRequired = authRequired; this.owner = repository.owner
   }
   savedScript(id: string): Script | null {
-    if (this.#disposed || !this.#loaded || this.#conflict || this.#snapshot.blocked) return null
+    if (this.#disposed || !this.#loaded || this.#conflicts.has(`text:${id}`) || this.#operations.has(`text:${id}`) || this.#snapshot.blocked) return null
     const saved = this.#scripts.get(id)
     const current = this.#snapshot.workspace.scripts.find(script => script.id === id)
     return saved && current && signature(saved) === signature(current) ? saved : null
@@ -40,9 +42,21 @@ export class CloudStore implements StudioStorePort {
     this.#snapshot = Object.freeze({ ...this.#snapshot, ...patch })
     for (const listener of this.#listeners) listener()
   }
-  hasUnsavedChanges(): boolean {
+  textStatus(id: string) {
+    if (this.#operations.has(`text:${id}`)) return 'saving' as const
+    if (this.#errors.has(`text:${id}`)) return 'error' as const
+    return this.hasUnsavedChanges(id) ? 'dirty' as const : 'saved' as const
+  }
+  hasUnsavedChanges(id?: string): boolean {
     if (!this.#loaded) return false
     const { scripts, folders } = this.#snapshot.workspace
+    if (id !== undefined) {
+      const current = scripts.find(script => script.id === id)
+      const saved = this.#scripts.get(id)
+      return this.#operations.has(`text:${id}`) || (!!current !== !!saved)
+        || (!!current && !!saved && signature(current) !== signature(saved))
+    }
+    if (this.#operations.size) return true
     return scripts.length !== this.#scripts.size || folders.length !== this.#folders.size
       || scripts.some(script => !this.#scripts.has(script.id) || signature(script) !== signature(this.#scripts.get(script.id)!))
       || folders.some(folder => this.#folders.get(folder.id)?.name !== folder.name)
@@ -51,10 +65,10 @@ export class CloudStore implements StudioStorePort {
     this.#disposed = false
     this.#controller.abort()
     this.#controller = new AbortController()
-    this.#inflight = undefined
+    this.#operations.clear(); this.#errors.clear(); this.#conflicts.clear()
+    this.#tail = Promise.resolve()
     const generation = ++this.#generation
     const { signal } = this.#controller
-    this.#conflict = false
     this.#publish({ status: 'loading', blocked: true, error: null })
     void this.repository.load(signal).then(data => {
       if (generation !== this.#generation || signal.aborted) return
@@ -74,63 +88,109 @@ export class CloudStore implements StudioStorePort {
     if (this.#disposed || this.#snapshot.blocked) return false
     try {
       const workspace = parseWorkspace({ ...change(this.#snapshot.workspace), revision: this.#snapshot.workspace.revision + 1 }, this.owner)
-      this.#publish({ workspace, status: this.#inflight ? 'saving' : this.#conflict ? 'error' : 'dirty', error: this.#conflict ? this.#snapshot.error : null })
+      this.#publish({ workspace, status: this.#operations.size ? 'saving' : this.#errors.size ? 'error' : 'dirty' })
       return true
     } catch {
       this.#publish({ status: 'error', error: 'Invalid account workspace change. The previous valid content is retained.' })
       return false
     }
   }
-  async flush(): Promise<void> {
-    if (this.#inflight) return this.#inflight
-    if (this.#disposed || this.#snapshot.blocked || this.#conflict || !this.hasUnsavedChanges()) return
-    const target = this.#snapshot.workspace
+  #run(key: string, work: (active: () => boolean, signal: AbortSignal) => Promise<void>): Promise<void> {
+    const pending = this.#operations.get(key)
+    if (pending) return pending
+    if (this.#disposed || this.#snapshot.blocked || this.#conflicts.has(key)) return Promise.resolve()
     const generation = this.#generation
     const { signal } = this.#controller
     const active = () => generation === this.#generation && !signal.aborted && !this.#disposed
-    this.#publish({ status: 'saving', error: null })
-    this.#inflight = (async () => {
-      for (const folder of target.folders) {
-        const before = this.#folders.get(folder.id)
-        if (before?.name === folder.name) continue
-        const saved = await this.repository.saveFolder(folder, before, signal)
-        if (!active()) return
-        this.#folders.set(saved.id, saved)
-        this.#publish({ workspace: { ...this.#snapshot.workspace, folders: this.#snapshot.workspace.folders.map(current =>
-          current.id === folder.id && current.name === folder.name ? saved : current) } })
-      }
-      for (const script of target.scripts) {
-        const before = this.#scripts.get(script.id)
-        if (before && signature(before) === signature(script)) continue
-        const saved = await this.repository.saveScript(script, before?.version ?? null, signal)
-        if (!active()) return
-        this.#scripts.set(saved.id, saved)
-        this.#publish({ workspace: { ...this.#snapshot.workspace, scripts: this.#snapshot.workspace.scripts.map(current =>
-          current.id === script.id && signature(current) === signature(script) ? saved : current) } })
-      }
-      for (const [id, script] of this.#scripts) {
-        if (target.scripts.some(script => script.id === id)) continue
-        await this.repository.deleteScript(id, script.version, signal)
-        if (!active()) return
-        this.#scripts.delete(id)
-      }
-      for (const [id, folder] of this.#folders) {
-        if (target.folders.some(folder => folder.id === id)) continue
-        await this.repository.deleteFolder(folder, signal)
-        if (!active()) return
-        this.#folders.delete(id)
-      }
-      if (active()) this.#publish({ status: this.hasUnsavedChanges() ? 'dirty' : 'saved', error: null })
-    })().catch(error => {
+    const operation = this.#tail.then(async () => {
       if (!active()) return
-      this.#conflict = error instanceof RepositoryError && error.kind === 'conflict'
-      this.#publish({ status: 'error', error: message(error) })
+      this.#errors.delete(key)
+      await work(active, signal)
+    }).catch(error => {
+      if (!active()) return
+      if (error instanceof RepositoryError && error.kind === 'conflict') this.#conflicts.add(key)
+      this.#errors.set(key, message(error))
       if (error instanceof RepositoryError && error.kind === 'auth') this.authRequired()
     }).finally(() => {
       if (!active()) return
-      this.#inflight = undefined
+      this.#operations.delete(key)
+      this.#publish({
+        status: this.#operations.size ? 'saving' : this.#errors.size ? 'error' : this.hasUnsavedChanges() ? 'dirty' : 'saved',
+        error: this.#errors.values().next().value ?? null,
+      })
     })
-    return this.#inflight
+    this.#operations.set(key, operation)
+    this.#tail = operation
+    this.#publish({ status: 'saving' })
+    return operation
+  }
+  saveText(id: string): Promise<void> {
+    const target = this.#snapshot.workspace.scripts.find(script => script.id === id)
+    const before = this.#scripts.get(id)
+    if (!target || (before && signature(before) === signature(target))) return Promise.resolve()
+    return this.#run(`text:${id}`, async (active, signal) => {
+      // Version and draft are captured by this particular Save text activation.
+      const saved = await this.repository.saveScript(target, before?.version ?? null, signal)
+      if (!active()) return
+      this.#scripts.set(saved.id, saved)
+      this.#publish({ workspace: { ...this.#snapshot.workspace, scripts: this.#snapshot.workspace.scripts.map(current =>
+        current.id === id && signature(current) === signature(target) ? saved : current) } })
+    })
+  }
+  saveFolder(id: string): Promise<void> {
+    const target = this.#snapshot.workspace.folders.find(folder => folder.id === id)
+    const before = this.#folders.get(id)
+    if (!target || target.name === before?.name) return Promise.resolve()
+    return this.#run(`folder:${id}`, async (active, signal) => {
+      const saved = await this.repository.saveFolder(target, before, signal)
+      if (!active()) return
+      this.#folders.set(id, saved)
+      this.#publish({ workspace: { ...this.#snapshot.workspace, folders: this.#snapshot.workspace.folders.map(current =>
+        current.id === id && current.name === target.name ? saved : current) } })
+    })
+  }
+  removeText(id: string): Promise<void> {
+    const before = this.#scripts.get(id)
+    return this.#run(`text:${id}`, async (active, signal) => {
+      if (before) await this.repository.deleteScript(id, before.version, signal)
+      if (!active()) return
+      this.#scripts.delete(id)
+      this.#publish({ workspace: { ...this.#snapshot.workspace, scripts: this.#snapshot.workspace.scripts.filter(script => script.id !== id) } })
+    })
+  }
+  removeFolder(id: string): Promise<void> {
+    const before = this.#folders.get(id)
+    return this.#run(`folder:${id}`, async (active, signal) => {
+      const affected = [...this.#scripts.values()].filter(script => script.folderId === id)
+      if (before) await this.repository.deleteFolder(before, signal)
+      // The database unfiles saved scripts and owns their new versions.
+      const remote = before && affected.length ? await this.repository.load(signal) : null
+      if (!active()) return
+      const acknowledged = new Map<string, Script>()
+      for (const previous of affected) {
+        const saved = remote?.scripts.find(script => script.id === previous.id)
+        if (!saved || signature(saved) !== signature({ ...previous, folderId: null })) {
+          // A relationship update must not silently adopt another writer's text version.
+          this.#conflicts.add(`text:${previous.id}`)
+          this.#errors.set(`text:${previous.id}`, 'This text changed elsewhere. Export your edits or reload before saving.')
+        } else {
+          this.#scripts.set(saved.id, saved)
+          acknowledged.set(saved.id, saved)
+        }
+      }
+      this.#folders.delete(id)
+      this.#publish({ workspace: {
+        ...this.#snapshot.workspace,
+        folders: this.#snapshot.workspace.folders.filter(folder => folder.id !== id),
+        scripts: this.#snapshot.workspace.scripts.map(current => {
+          if (current.folderId !== id) return current
+          const saved = acknowledged.get(current.id)
+          const previous = affected.find(script => script.id === current.id)
+          if (saved && previous && signature(current) === signature(previous)) return saved
+          return { ...current, folderId: null, version: saved?.version ?? current.version }
+        }),
+      } })
+    })
   }
   async updateProfile(name: string) {
     const generation = this.#generation
@@ -144,7 +204,8 @@ export class CloudStore implements StudioStorePort {
   }
   dispose() {
     this.#controller.abort(); ++this.#generation
-    this.#scripts.clear(); this.#folders.clear(); this.#loaded = false; this.#inflight = undefined
+    this.#scripts.clear(); this.#folders.clear(); this.#loaded = false
+    this.#operations.clear(); this.#errors.clear(); this.#conflicts.clear(); this.#tail = Promise.resolve()
     this.#publish({ workspace: emptyWorkspace(), profile: undefined, preferences: undefined, status: 'loading', blocked: true })
     this.#disposed = true
   }
