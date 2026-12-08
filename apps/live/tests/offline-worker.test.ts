@@ -72,6 +72,41 @@ describe('offline worker boundaries', () => {
     expect(await (await response!).text()).toBe('cached')
     expect(fetch).not.toHaveBeenCalled()
   })
+  it('normalizes a previously cached redirected shell without losing its body or security headers', async () => {
+    const { handlers, cache, fetch } = fixture()
+    const cached = new Response('complete public shell', {
+      status: 200, statusText: 'OK',
+      headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'self'" },
+    })
+    Object.defineProperty(cached, 'redirected', { value: true })
+    cache.match.mockResolvedValue(cached)
+    let response: Promise<Response> | undefined
+    handlers.get('fetch')!({
+      request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/' },
+      respondWith: promise => { response = promise },
+    })
+    const result = await response!
+    expect(result.redirected).toBe(false)
+    expect(result.status).toBe(200)
+    expect(result.statusText).toBe('OK')
+    expect(result.headers.get('Content-Type')).toBe('text/html')
+    expect(result.headers.get('Content-Security-Policy')).toBe("default-src 'self'")
+    expect(await result.text()).toBe('complete public shell')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('also normalizes a redirected shell returned by the network fallback', async () => {
+    const { handlers, fetch } = fixture()
+    const redirected = new Response('network shell')
+    Object.defineProperty(redirected, 'redirected', { value: true })
+    fetch.mockResolvedValue(redirected)
+    let response: Promise<Response> | undefined
+    handlers.get('fetch')!({
+      request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/receive/paste' },
+      respondWith: promise => { response = promise },
+    })
+    expect((await response!).redirected).toBe(false)
+    expect(await (await response!).text()).toBe('network shell')
+  })
   it('recovers online when cache access fails and gives a readable response when both fail', async () => {
     const { handlers, caches, fetch } = fixture()
     caches.open.mockRejectedValue(new Error('Storage denied'))

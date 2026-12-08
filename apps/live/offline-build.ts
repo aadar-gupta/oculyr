@@ -9,6 +9,13 @@ const PREFIX = 'oculyr-live-shell-v1-';
 const CACHE = PREFIX + ${JSON.stringify(version)};
 const URLS = ${JSON.stringify(files)}.map(path => new URL(path, self.registration.scope).href);
 const SHELL = new URL('index.html', self.registration.scope).href;
+function navigationResponse(response) {
+  // Pages redirects index.html to /. Chromium rejects that cached redirected
+  // response for a navigation request whose redirect mode is "manual".
+  return response.redirected ? new Response(response.body, {
+    status: response.status, statusText: response.statusText, headers: response.headers,
+  }) : response;
+}
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try { await (await caches.open(CACHE)).addAll(URLS); }
@@ -40,14 +47,14 @@ self.addEventListener('fetch', event => {
     try {
       cache = await caches.open(CACHE);
       const cached = await cache.match(key);
-      if (cached) return cached;
+      if (cached) return navigation ? navigationResponse(cached) : cached;
     } catch {}
     try {
       const response = await fetch(request);
       if (cache && response.ok) {
         try { await cache.put(key, response.clone()); } catch {}
       }
-      return response;
+      return navigation ? navigationResponse(response) : response;
     }
     catch { return new Response('Oculyr offline shell is missing. Reconnect and reload.', { status: 503 }); }
   })());
@@ -67,6 +74,8 @@ export function offlineShellPlugin(): Plugin {
       ).filter(name => !name.endsWith('.map')).sort()
       const files: string[] = []
       const hash = createHash('sha256')
+      // A worker-only repair must not reuse an older worker's cache namespace.
+      hash.update(createOfflineWorker([], ''))
       for (const name of names) {
         try {
           const data = await readFile(resolve(directory, name))
