@@ -24,6 +24,7 @@ export interface SendSnapshot {
   readonly receipts: readonly SendReceipt[]
   readonly busy: 'save' | 'lookup' | 'send' | 'status' | 'cancel' | null
   readonly error: string | null
+  readonly notice: string | null
   readonly cooldownUntil: number
   readonly savedVersion: number | null
 }
@@ -36,10 +37,10 @@ interface Operation {
   checkSource?: () => boolean
 }
 const initial = (): SendSnapshot => Object.freeze({
-  receipts: Object.freeze([]), busy: null, error: null, cooldownUntil: 0, savedVersion: null,
+  receipts: Object.freeze([]), busy: null, error: null, notice: null, cooldownUntil: 0, savedVersion: null,
 })
 const signature = (script: Script) => JSON.stringify([script.id, script.ownerId, scriptPatch(script), cueRows(script.cues)])
-const changed = 'The selected text changed. Review its current edits and choose Save and send again.'
+const changed = 'The selected text changed. Review its current edits and send again.'
 const unsaved = 'The selected text was not saved. Resolve its save error or conflict before sending.'
 class SendIssue extends Error {}
 const errors = {
@@ -108,6 +109,10 @@ export class SendStore {
   #receipt(value: SendReceipt) {
     this.#publish({ receipts: Object.freeze([Object.freeze(value), ...this.#state.receipts.filter(item => item.id !== value.id)]) })
   }
+  #finished(id: string, notice: string, operation: Operation) {
+    this.#publish({ receipts: Object.freeze(this.#state.receipts.filter(item => item.id !== id)),
+      ...(operation.presentation === this.#presentation ? { notice } : {}) })
+  }
   async #run(busy: NonNullable<SendSnapshot['busy']>, work: (client: Port, operation: Operation) => Promise<void>, checkSource?: () => boolean) {
     if (!this.#available() || !this.#client) return false
     const client = this.#client
@@ -115,7 +120,7 @@ export class SendStore {
       controller: new AbortController(), dispatched: false, changed: false, ...(checkSource ? { checkSource } : {}) }
     // Reserve before notifying listeners, including reentrant/double activation.
     this.#operation = operation
-    this.#publish({ busy, error: null, ...(busy === 'save' ? { savedVersion: null } : {}) })
+    this.#publish({ busy, error: null, notice: null, ...(busy === 'save' ? { savedVersion: null } : {}) })
     try {
       this.#assert(operation)
       await work(client, operation)
@@ -169,6 +174,10 @@ export class SendStore {
   }
   send(scriptId: string, displayedCode: string): Promise<boolean> {
     if (!this.#available()) return Promise.resolve(false)
+    if (this.#state.receipts.some(receipt => receipt.scriptId === scriptId)) {
+      this.#publish({ error: 'Check or cancel this text’s current delivery before sending another.' })
+      return Promise.resolve(false)
+    }
     let code: string
     let captured: Script
     let content: string
@@ -258,17 +267,28 @@ export class SendStore {
         if (!this.#alive(operation)) return
         if (info.id !== receipt.id || Date.parse(timestamp(info.expiresAt)) !== Date.parse(receipt.expiresAt) ||
           !['ready', 'consumed', 'cancelled', 'expired'].includes(info.state)) throw new ConnectError('protocol')
-        this.#receipt({ ...receipt, state: info.state })
+        if (info.state === 'ready') this.#receipt({ ...receipt, state: 'ready' })
+        else this.#finished(id, info.state === 'consumed'
+          ? 'Delivery consumed. Playback is not confirmed; end downloaded text in Live.'
+          : info.state === 'cancelled' ? 'Delivery cancelled.' : 'Receive window expired.', operation)
       }
-      if (action === 'status') { await readStatus(); return }
-      operation.dispatched = true
       try {
-        await client.cancel(id, operation.controller.signal)
-        if (this.#alive(operation)) this.#receipt({ ...receipt, state: 'cancelled' })
+        if (action === 'status') { await readStatus(); return }
+        operation.dispatched = true
+        try {
+          await client.cancel(id, operation.controller.signal)
+          if (this.#alive(operation)) this.#finished(id, 'Delivery cancelled.', operation)
+        } catch (error) {
+          if (!this.#alive(operation)) return
+          this.#receipt({ ...receipt, state: 'unknown' })
+          if (error instanceof ConnectError && error.kind === 'conflict') await readStatus()
+          else throw error
+        }
       } catch (error) {
         if (!this.#alive(operation)) return
-        this.#receipt({ ...receipt, state: 'unknown' })
-        if (error instanceof ConnectError && error.kind === 'conflict') await readStatus()
+        if (error instanceof ConnectError && error.kind === 'unavailable') {
+          this.#finished(id, 'Delivery is no longer pending. Receipt and playback were not confirmed.', operation)
+        }
         else throw error
       }
     })
@@ -277,7 +297,7 @@ export class SendStore {
   dismiss() {
     ++this.#presentation
     if (this.#operation && !this.#operation.dispatched) this.#operation.controller.abort()
-    this.#publish({ error: null, savedVersion: null })
+    this.#publish({ error: null, notice: null, savedVersion: null })
   }
   expire() {
     for (const receipt of this.#state.receipts) {

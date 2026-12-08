@@ -15,7 +15,7 @@ async function popup(page: Page) {
 }
 async function submit(page: Page, code: string) {
   await dialog(page).getByRole('textbox', { name: 'Live session code', exact: true }).fill(code)
-  await dialog(page).getByRole('button', { name: 'Save and send', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Send to Live', exact: true }).click()
 }
 async function sent(page: Page) {
   await expect(dialog(page).getByText('Waiting for Live — last checked', { exact: true })).toBeVisible()
@@ -23,8 +23,8 @@ async function sent(page: Page) {
 async function close(page: Page) { await page.keyboard.press('Escape'); await expect(dialog(page)).toHaveCount(0) }
 async function cancel(page: Page) {
   await dialog(page).getByRole('button', { name: 'Cancel delivery', exact: true }).click()
-  await dialog(page).getByRole('button', { name: 'Confirm cancellation', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Confirm delivery cancellation' })).toHaveCount(0)
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(0)
 }
 async function lines(page: Page, path: string) {
   const result: string[] = []
@@ -55,8 +55,27 @@ test('sender exists only on the text page and opening or invalid code entry neve
   const code = dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })
   await expect(code).toBeFocused()
   for (const value of ['', 'ABCDEFGH', 'ABC234XY0', 'ABC234XYI', 'ＡBC234XYZ', 'https://example.invalid/']) {
-    await code.fill(value); await expect(dialog(page).getByRole('button', { name: 'Save and send', exact: true })).toBeDisabled()
+    await code.fill(value); await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeDisabled()
   }
+  await code.fill('')
+  await code.pressSequentially('abc234xyz')
+  await expect(code).toHaveValue('ABC 234 XYZ')
+  await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeEnabled()
+  await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toHaveText('')
+  await code.evaluate(input => (input as HTMLInputElement).setSelectionRange(4, 4))
+  await code.press('Backspace')
+  await expect(code).toHaveValue('AB2 34X YZ')
+  await code.fill('abc-234-xyz')
+  await expect(code).toHaveValue('ABC 234 XYZ')
+  await code.evaluate(input => (input as HTMLInputElement).setSelectionRange(3, 3))
+  await code.press('Delete')
+  await expect(code).toHaveValue('ABC 34X YZ')
+  await code.fill('abc234xyz')
+  await code.selectText()
+  await code.pressSequentially('234abcxyz')
+  await expect(code).toHaveValue('234 ABC XYZ')
+  const dimensions = await dialog(page).evaluate(element => ({ width: element.getBoundingClientRect().width, viewport: innerWidth }))
+  expect(dimensions.width >= Math.min(650, dimensions.viewport * .9)).toBe(true)
   expect(requests).toBe(0)
   expect((await new AxeBuilder({ page }).analyze()).violations.length).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -104,7 +123,8 @@ test('Save and send persists a dirty complete 1201-cue snapshot and later edits 
     expect(loaded.script?.cues[1200]?.text === 'Session line 1200').toBe(true)
   } finally { loaded.end() }
   await popup(page); await cancel(page)
-  await expect(dialog(page).getByText('One-time delivery consumed — playback not confirmed', { exact: true })).toBeVisible()
+  await expect(dialog(page).getByText('Delivery consumed. Playback is not confirmed; end downloaded text in Live.', { exact: true })).toBeVisible()
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(0)
   await expect(dialog(page).getByText('Delivery cancelled', { exact: true })).toHaveCount(0)
 })
 
@@ -128,11 +148,10 @@ test('sending one text never saves another dirty project', async ({ page, liveSe
   finally { loaded.end() }
   await page.getByRole('link', { name: /^Text B/ }).click()
   await popup(page)
-  await dialog(page).getByRole('button', { name: 'Cancel delivery', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Confirm delivery cancellation' })).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Check status', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Confirm delivery cancellation' })).toHaveCount(0)
-  await expect(dialog(page).getByText('One-time delivery consumed — playback not confirmed', { exact: true })).toBeVisible()
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(0)
+  await expect(dialog(page).getByText('Delivery consumed. Playback is not confirmed; end downloaded text in Live.', { exact: true })).toBeVisible()
 })
 
 test('a brand-new unsaved text is created by Save and send', async ({ page, liveSession }) => {
@@ -240,11 +259,12 @@ test('uncertain attachment retains a text-scoped status and cancellation target 
     await page.unrouteAll({ behavior: 'wait' }); await close(page); await popup(page)
     expect(sends).toBe(1); expect(posts).toBe(1)
     await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveValue('')
-    await submit(page, receiver.ticket.code)
-    await expect(dialog(page).getByRole('alert')).toHaveText('This session is unavailable. Start a fresh session in Live.')
+    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toBeDisabled()
+    await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeDisabled()
+    await expect(dialog(page).getByRole('listitem')).toHaveCount(1)
     expect(posts).toBe(1)
     await dialog(page).getByRole('button', { name: 'Check status', exact: true }).click(); await sent(page)
-    await cancel(page); await expect(dialog(page).getByText('Delivery cancelled', { exact: true })).toBeVisible()
+    await cancel(page); await expect(dialog(page).getByText('Delivery cancelled.', { exact: true })).toBeVisible()
     expect(posts).toBe(1)
     expect(await receiver.consume().then(value => { value.end(); return false }, () => true)).toBe(true)
   } finally { await page.unrouteAll({ behavior: 'wait' }) }
@@ -325,7 +345,7 @@ test('a real lookup cooldown survives editor navigation without saving unrelated
   expect(status).toBe(429)
   await popup(page); await submit(page, 'ABC234XYZ')
   await expect(dialog(page).getByText(/Session cooldown: try after/)).toBeVisible()
-  await expect(dialog(page).getByRole('button', { name: 'Save and send', exact: true })).toBeDisabled()
+  await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeDisabled()
   await close(page); await page.getByRole('link', { name: 'Settings', exact: true }).click(); await page.goBack(); await popup(page)
   await expect(dialog(page).getByText(/Session cooldown: try after/)).toBeVisible()
 })

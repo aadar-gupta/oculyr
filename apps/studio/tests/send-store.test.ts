@@ -80,9 +80,9 @@ describe('text-scoped Save and send controller', () => {
   it('removes only provisional receipts after definite rejection, blocks replay, and accepts a fresh candidate', async () => {
     for (const kind of ['conflict', 'unavailable', 'invalid', 'forbidden', 'expired', 'rate', 'auth'] as const) {
       const m = fixture()
-      // Preserve an older uncertain receipt while a different candidate is rejected.
+      // Another text's uncertain receipt must survive this text's rejection.
       m.client.attach.mockRejectedValueOnce(new ConnectError('network'))
-      expect(await m.send()).toBe(false)
+      expect(await m.store.send(id(11), 'ABC234XYZ')).toBe(false)
       const prior = m.store.getSnapshot().receipts[0]!
       m.target.id = id(61)
       m.client.attach.mockRejectedValueOnce(new ConnectError(kind, 1000))
@@ -330,7 +330,7 @@ describe('text-scoped Save and send controller', () => {
       m.store.dismiss()
       expect(await m.send()).toBe(false)
       expect(m.client.attach).toHaveBeenCalledTimes(1)
-      expect(m.store.getSnapshot().error).toMatch(/already attempted/)
+      expect(m.store.getSnapshot().error).toMatch(/current delivery/)
     }
   })
   it('does not rebind a receipt to different request, script, version or expiry metadata', async () => {
@@ -353,7 +353,8 @@ describe('text-scoped Save and send controller', () => {
       m.client.cancel.mockRejectedValueOnce(new ConnectError('conflict'))
       m.client.status.mockResolvedValueOnce({ ...m.target, state })
       expect(await m.store.manage(m.target.id, 'cancel')).toBe(true)
-      expect(m.store.getSnapshot().receipts[0]?.state).toBe(state)
+      expect(m.store.getSnapshot().receipts).toEqual([])
+      expect(m.store.getSnapshot().notice).toBeTruthy()
       expect(m.client.cancel).toHaveBeenCalledTimes(1)
       expect(m.client.status).toHaveBeenCalledTimes(1)
     }
@@ -361,7 +362,8 @@ describe('text-scoped Save and send controller', () => {
   it('reports definite cancellation and keeps unknown cancellation/status outcomes reconcilable', async () => {
     const cancelled = fixture(); await cancelled.send()
     expect(await cancelled.store.manage(cancelled.target.id, 'cancel')).toBe(true)
-    expect(cancelled.store.getSnapshot().receipts[0]?.state).toBe('cancelled')
+    expect(cancelled.store.getSnapshot().receipts).toEqual([])
+    expect(cancelled.store.getSnapshot().notice).toBe('Delivery cancelled.')
     expect(cancelled.client.status).not.toHaveBeenCalled()
     expect(await cancelled.store.manage(cancelled.target.id, 'cancel')).toBe(false)
     const unknown = fixture(); await unknown.send()
@@ -370,8 +372,9 @@ describe('text-scoped Save and send controller', () => {
     expect(unknown.store.getSnapshot().receipts[0]?.state).toBe('unknown')
     expect(unknown.client.status).not.toHaveBeenCalled()
     unknown.client.status.mockRejectedValueOnce(new ConnectError('unavailable'))
-    expect(await unknown.store.manage(unknown.target.id, 'status')).toBe(false)
-    expect(unknown.store.getSnapshot().receipts[0]?.state).toBe('unknown')
+    expect(await unknown.store.manage(unknown.target.id, 'status')).toBe(true)
+    expect(unknown.store.getSnapshot().receipts).toEqual([])
+    expect(unknown.store.getSnapshot().notice).toMatch(/no longer pending.*not confirmed/)
     expect(await unknown.store.manage(id(999), 'status')).toBe(false)
   })
   it('works with real CloudStore dirty-save acknowledgement rather than an optimistic draft version', async () => {
@@ -458,18 +461,62 @@ describe('text-scoped Save and send controller', () => {
     expect(m.client.status).not.toHaveBeenCalled()
     m.client.status.mockResolvedValueOnce({ ...m.target, state: 'consumed' })
     expect(await m.store.manage(m.target.id, 'status')).toBe(true)
-    expect(m.store.getSnapshot().receipts[0]?.state).toBe('consumed')
+    expect(m.store.getSnapshot().receipts).toEqual([])
+    expect(m.store.getSnapshot().notice).toMatch(/Playback is not confirmed/)
   })
   it('bounds receipt admission without evicting any unresolved reconciliation target', async () => {
     const m = fixture()
     for (let index = 0; index < 100; index++) {
+      const scriptId = id(3000 + index)
+      m.source.scripts.push(parseScript({ ...document(), id: scriptId }))
+      m.source.saved.set(scriptId, m.source.scripts.at(-1)!)
       m.target.id = id(1000 + index)
-      expect(await m.send()).toBe(true)
+      expect(await m.store.send(scriptId, 'ABC234XYZ')).toBe(true)
     }
     m.target.id = id(9999)
     expect(await m.send()).toBe(false)
     expect(m.store.getSnapshot().receipts).toHaveLength(100)
     expect(m.store.getSnapshot().receipts.some(receipt => receipt.id === id(1000))).toBe(true)
     expect(m.client.attach).toHaveBeenCalledTimes(100)
+  })
+  it.each(['ready', 'unknown'] as const)('blocks replacements before saving or looking up while %s, but permits a new session after resolution', async state => {
+    const m = fixture()
+    if (state === 'unknown') m.client.attach.mockRejectedValueOnce(new ConnectError('network'))
+    await m.send()
+    const receipt = m.store.getSnapshot().receipts[0]!
+    m.store.dismiss(); m.target.id = id(61)
+    expect(await m.send()).toBe(false)
+    expect(m.source.saveText).toHaveBeenCalledTimes(1)
+    expect(m.client.lookup).toHaveBeenCalledTimes(1)
+    expect(m.store.getSnapshot().receipts).toEqual([receipt])
+    m.client.status.mockResolvedValueOnce({ ...receipt, state: 'consumed' })
+    expect(await m.store.manage(receipt.id, 'status')).toBe(true)
+    expect(await m.send()).toBe(true)
+    expect(m.store.getSnapshot().receipts).toHaveLength(1)
+    expect(m.store.getSnapshot().receipts[0]?.id).toBe(id(61))
+  })
+  it('does not replay a resolved attempted ID or revive dismissed terminal notices', async () => {
+    const m = fixture(); await m.send()
+    const gate = deferred<void>()
+    m.client.cancel.mockReturnValueOnce(gate.promise)
+    const cancelling = m.store.manage(m.target.id, 'cancel')
+    expect(await m.store.manage(m.target.id, 'cancel')).toBe(false)
+    m.store.dismiss(); gate.resolve()
+    expect(await cancelling).toBe(false)
+    expect(m.store.getSnapshot()).toMatchObject({ receipts: [], notice: null })
+    expect(await m.send()).toBe(false)
+    expect(m.store.getSnapshot().error).toMatch(/already attempted/)
+    expect(m.client.attach).toHaveBeenCalledTimes(1)
+    expect(m.client.cancel).toHaveBeenCalledTimes(1)
+  })
+  it.each(['status', 'cancel'] as const)('clears unavailable %s without claiming cancellation or receipt; retains other failures', async action => {
+    for (const kind of ['unavailable', 'network', 'protocol', 'auth', 'forbidden', 'rate'] as const) {
+      const m = fixture(); await m.send()
+      m.client[action].mockRejectedValueOnce(new ConnectError(kind))
+      expect(await m.store.manage(m.target.id, action)).toBe(kind === 'unavailable')
+      expect(m.store.getSnapshot().receipts).toHaveLength(kind === 'unavailable' ? 0 : 1)
+      if (kind === 'unavailable') expect(m.store.getSnapshot().notice).toBe('Delivery is no longer pending. Receipt and playback were not confirmed.')
+      else expect(m.store.getSnapshot().notice).toBeNull()
+    }
   })
 })
