@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
-import { MAX_DURATION_MS } from '@oculyr/shared-types'
+import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
 import { EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
 import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
@@ -21,6 +21,8 @@ export function Editor() {
 function EditorScreen({ script }: { script: StudioScript }) {
   const { workspace, store } = useStudio()
   const [titleIssue, setTitleIssue] = useState('')
+  const [showCounts, setShowCounts] = useState(false)
+  const lengthIssues = useMemo(() => cueLengthIssues(script.cues), [script.cues])
   function cueChange(cueId: string, patch: Partial<Cue>) {
     return store.mutate(state => editText(state, script.id, current => ({
       cues: current.cues.map(cue => cue.id === cueId ? { ...cue, ...patch } : cue),
@@ -55,13 +57,31 @@ function EditorScreen({ script }: { script: StudioScript }) {
           <h2>Your text</h2>
           <label className="field" htmlFor="script-content">Lyrics or script</label>
           <p id="script-content-help" className="muted">Each new line becomes a cue automatically. Blank lines add a pause.</p>
-          <textarea id="script-content" className="script-content" aria-describedby="script-content-help"
+          <p id="script-content-limit" className="muted">For Live, keep each line within {MAX_CUE_CHARACTERS} characters. Counts use Unicode code points, including spaces. Longer lines still save unchanged.</p>
+          <textarea id="script-content" className="script-content" aria-describedby="script-content-help script-content-limit"
+            aria-invalid={lengthIssues.length > 0}
+            aria-errormessage={lengthIssues.length > 0 ? 'script-content-errors' : undefined}
             rows={18} placeholder="Type or paste your text here…"
             value={script.cues.map(cue => cue.text).join('\n')}
             onChange={event => {
               const text = event.target.value
               store.mutate(state => editText(state, script.id, current => ({ cues: cuesFromText(current.cues, text) })))
             }} />
+          {lengthIssues.length > 0 && <div id="script-content-errors" className="cue-length-errors error-copy" role="alert">
+            <p>Split these lines before generating a new Live QR code. Nothing has been shortened or removed.</p>
+            <ul>{lengthIssues.map(issue => <li key={issue.line}>
+              Line {issue.line}: {issue.characters} / {MAX_CUE_CHARACTERS} characters.
+            </li>)}</ul>
+          </div>}
+          {script.cues.length > 0 && <details className="line-counts" onToggle={event => setShowCounts(event.currentTarget.open)}>
+            <summary>Line character counts</summary>
+            {showCounts && <ol aria-label="Line character counts">{script.cues.map((cue, index) => {
+              const characters = countCueCharacters(cue.text)
+              return <li key={cue.id} className={characters > MAX_CUE_CHARACTERS ? 'error-copy' : undefined}>
+                Line {index + 1}: {characters} / {MAX_CUE_CHARACTERS}{characters > MAX_CUE_CHARACTERS && ' — split this line'}
+              </li>
+            })}</ol>}
+          </details>}
           {script.cues.length > 0 && <details className="line-timing">
             <summary>Line timing (optional)</summary>
             <p className="muted">Leave empty to use this text's mode defaults.</p>

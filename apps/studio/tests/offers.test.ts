@@ -13,9 +13,8 @@ function gate<T>() {
   const promise = new Promise<T>(done => { resolve = done })
   return { promise, resolve }
 }
-function fixture() {
+function fixture(script: Script = document()) {
   vi.useFakeTimers()
-  const script = document()
   let saved: Script | null = script
   const listeners = new Set<() => void>()
   const source = { savedScript: () => saved, subscribe: (listener: () => void) => {
@@ -35,6 +34,92 @@ function fixture() {
     change: (next: Script | null) => { saved = next; for (const listener of listeners) listener() } }
 }
 describe('Studio snapshot QR offers', () => {
+  it.each(['x', '界', '🙂'])('accepts exactly 80 code points and blocks 81 without an issuance request (%s)', async glyph => {
+    const base = document()
+    const boundary = { ...base, cues: [{ ...base.cues[0]!, text: glyph.repeat(80) }] }
+    const accepted = fixture(boundary)
+    accepted.store.review(boundary.id)
+    expect(await accepted.store.issue()).toBe(true)
+    expect(accepted.client.issue).toHaveBeenCalledOnce()
+    accepted.store.dispose()
+    const overlong = { ...boundary, cues: [{ ...boundary.cues[0]!, text: glyph.repeat(81) }] }
+    const blocked = fixture(overlong)
+    blocked.store.review(overlong.id)
+    expect(blocked.store.getSnapshot().review).toBeNull()
+    expect(await blocked.store.issue()).toBe(false)
+    expect(blocked.store.getSnapshot().error).toContain('80 characters')
+    expect(blocked.client.issue).not.toHaveBeenCalled()
+    expect(blocked.store.getSnapshot().receipts).toEqual([])
+    expect(overlong.cues[0]!.text).toBe(glyph.repeat(81))
+    blocked.store.dispose()
+  })
+  it('revalidates length at issue even if a nonconforming source mutates the reviewed object in place', async () => {
+    const base = document()
+    const mutable = { ...base, cues: [{ ...base.cues[0]!, text: 'x'.repeat(80) }] }
+    const m = fixture(mutable)
+    m.store.review(mutable.id)
+    mutable.cues[0]!.text += 'x'
+    expect(await m.store.issue()).toBe(false)
+    expect(m.client.issue).not.toHaveBeenCalled()
+    expect(m.store.getSnapshot().error).toContain('80 characters')
+    m.store.dispose()
+  })
+  it('rechecks saved identity immediately before dispatch if a subscriber changes the draft', async () => {
+    const m = fixture()
+    m.store.review(m.script.id)
+    const unsubscribe = m.store.subscribe(() => {
+      if (m.store.getSnapshot().busy === 'issue') m.change(null)
+    })
+    expect(await m.store.issue()).toBe(false)
+    expect(m.client.issue).not.toHaveBeenCalled()
+    expect(m.store.getSnapshot().error).toContain('saved text changed')
+    unsubscribe(); m.store.dispose()
+  })
+  it('rechecks cue length at dispatch if a nonconforming subscriber changes reviewed content', async () => {
+    const base = document()
+    const mutable = { ...base, cues: [{ ...base.cues[0]!, text: 'x'.repeat(80) }] }
+    const m = fixture(mutable)
+    m.store.review(mutable.id)
+    const unsubscribe = m.store.subscribe(() => {
+      if (m.store.getSnapshot().busy === 'issue') mutable.cues[0]!.text = 'x'.repeat(81)
+    })
+    expect(await m.store.issue()).toBe(false)
+    expect(m.client.issue).not.toHaveBeenCalled()
+    expect(m.store.getSnapshot().receipts).toEqual([])
+    unsubscribe(); m.store.dispose()
+  })
+  it('keeps an unresolved old QR manageable after editing another saved version beyond the cap', async () => {
+    const m = fixture()
+    m.store.review(m.script.id); expect(await m.store.issue()).toBe(true)
+    const original = m.store.getSnapshot().receipts[0]
+    m.change({ ...m.script, version: m.script.version + 1, cues: [{ ...m.script.cues[0]!, text: 'x'.repeat(81) }] })
+    m.store.review(m.script.id)
+    expect(await m.store.issue()).toBe(false)
+    expect(m.client.issue).toHaveBeenCalledOnce()
+    expect(m.store.getSnapshot().receipts[0]).toEqual(original)
+    expect(m.store.qrPayload(m.info.id)).not.toBeNull()
+    expect(await m.store.manage(m.info.id, 'status')).toBe(true)
+    expect(await m.store.manage(m.info.id, 'cancel')).toBe(true)
+    expect(m.store.getSnapshot().receipts[0]?.state).toBe('cancelled')
+    m.store.dispose()
+  })
+  it('allows an explicitly split, newly acknowledged version without rewriting the old long line', async () => {
+    const base = document()
+    const old = { ...base, cues: [{ ...base.cues[0]!, text: 'x'.repeat(81), beatOverride: 0.5, durationOverrideMs: 1234.5 }] }
+    const m = fixture(old)
+    m.store.review(old.id); expect(await m.store.issue()).toBe(false)
+    const repaired = { ...old, version: old.version + 1, cues: [
+      { ...old.cues[0]!, text: 'x'.repeat(40) },
+      { ...old.cues[0]!, id: id(999), position: 1, text: 'x'.repeat(41) },
+    ] }
+    m.change(repaired); m.store.review(repaired.id)
+    m.client.issue.mockResolvedValueOnce(new OfferQr({ ...m.info, version: repaired.version }, 'non-authorizing-fixture'))
+    expect(await m.store.issue()).toBe(true)
+    expect(m.client.issue).toHaveBeenCalledWith(repaired.id, repaired.version, expect.any(AbortSignal))
+    expect(old.cues[0]!.text).toBe('x'.repeat(81))
+    expect(repaired.cues[0]!).toMatchObject({ id: old.cues[0]!.id, beatOverride: 0.5, durationOverrideMs: 1234.5 })
+    m.store.dispose()
+  })
   it('requires saved review, never implicitly saves, and serializes duplicate generation', async () => {
     const m = fixture(); m.change(null); m.store.review(m.script.id)
     expect(await m.store.issue()).toBe(false); expect(m.client.issue).not.toHaveBeenCalled()

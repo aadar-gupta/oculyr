@@ -1,6 +1,7 @@
 import { ConnectError, OfferIssueError } from '@oculyr/api-client'
 import type { OfferAccountClient, OfferQr } from '@oculyr/api-client'
 import type { OfferInfo, Script } from '@oculyr/shared-types'
+import { cueLengthIssues, MAX_CUE_CHARACTERS } from '@oculyr/shared-types'
 
 interface SavedSource {
   savedScript(id: string): Script | null
@@ -23,6 +24,7 @@ interface Snapshot {
   readonly cooldownUntil: number
 }
 const initial = (): Snapshot => ({ review: null, receipts: [], busy: null, error: null, cooldownUntil: 0 })
+const lengthIssue = `Split lines longer than ${MAX_CUE_CHARACTERS} characters before generating a new Live QR code.`
 const errors = {
   auth: 'Your account session could not be verified. Sign in again.',
   invalid: 'Choose a saved cloud text and review it again.',
@@ -73,7 +75,8 @@ export class OfferStore {
   review(id: string) {
     if (!this.#available()) return
     const script = this.#source.savedScript(id)
-    this.#publish({ review: script, error: script ? null : errors.conflict })
+    const error = !script ? errors.conflict : cueLengthIssues(script.cues).length > 0 ? lengthIssue : null
+    this.#publish({ review: error ? null : script, error })
   }
   dismissReview() { this.#publish({ review: null }) }
   #receipt(receipt: OfferReceipt) {
@@ -102,7 +105,11 @@ export class OfferStore {
     if (!this.#available()) return Promise.resolve(false)
     const script = this.#state.review
     if (!script || this.#source.savedScript(script.id) !== script) {
-      this.#publish({ review: null, error: errors.conflict }); return Promise.resolve(false)
+      this.#publish({ review: null, error: !script && this.#state.error === lengthIssue ? lengthIssue : errors.conflict })
+      return Promise.resolve(false)
+    }
+    if (cueLengthIssues(script.cues).length > 0) {
+      this.#publish({ review: null, error: lengthIssue }); return Promise.resolve(false)
     }
     if (this.#state.receipts.length >= 100) {
       this.#publish({ error: 'Session receipt limit reached for this sign-in. Cancel unresolved offers before signing in again.' })
@@ -111,6 +118,8 @@ export class OfferStore {
     this.dismissReview()
     const presentation = this.#presentation
     return this.#run('issue', async (client, signal, active) => {
+      if (this.#source.savedScript(script.id) !== script) throw new ConnectError('conflict')
+      if (cueLengthIssues(script.cues).length > 0) throw new ConnectError('invalid')
       try {
         const offer = await client.issue(script.id, script.version, signal)
         if (!active()) { offer.dispose(); return }

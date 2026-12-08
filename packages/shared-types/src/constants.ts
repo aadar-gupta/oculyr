@@ -24,6 +24,8 @@ export const MAX_DURATION_MS = 600_000
 export const DEFAULT_DURATION_MS = 4_000
 export const MS_PER_MINUTE = 60_000
 export const MAX_TIMELINE_MS = Number.MAX_SAFE_INTEGER
+// Readability policy for new Live sessions, not a saved-document schema limit.
+export const MAX_CUE_CHARACTERS = 80
 
 export const TAP_INTERVAL_WINDOW = 8
 export const MIN_CONFIRM_TAPS = 4

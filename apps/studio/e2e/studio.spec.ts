@@ -80,6 +80,48 @@ test('top-bar settings cog works by keyboard and preserves edits without reloadi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
+test('line readability counts Unicode characters and preserves over-limit writing and timing until explicitly split', async ({ page }, info) => {
+  await create(page, 'Readable cues')
+  const original = '🙂'.repeat(80) + '\n\n' + '界'.repeat(81) + '\n'
+  const input = page.getByLabel('Lyrics or script', { exact: true })
+  await replace(page, original)
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toContainText('Line 3: 81 / 80 characters.')
+  await expect(input).not.toHaveAttribute('maxlength')
+  await page.getByText('Line timing (optional)', { exact: true }).click()
+  await page.getByLabel('Cue 3 seconds', { exact: true }).fill('1.5')
+  await page.getByLabel('Cue 3 seconds', { exact: true }).press('Tab')
+  await saved(page)
+  const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues, key)
+  await page.reload()
+  await expect(input).toHaveValue(original)
+  await expect(page.getByRole('alert')).toContainText('Nothing has been shortened or removed.')
+  await page.getByText('Line character counts', { exact: true }).click()
+  const counts = page.getByRole('list', { name: 'Line character counts', exact: true })
+  await expect(counts.getByRole('listitem')).toHaveText([
+    'Line 1: 80 / 80', 'Line 2: 0 / 80', 'Line 3: 81 / 80 — split this line', 'Line 4: 0 / 80',
+  ])
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await input.focus()
+  await page.screenshot({ path: info.outputPath('line-readability-warning.png'), fullPage: true })
+  const repaired = '🙂'.repeat(80) + '\n\n' + '界'.repeat(40) + '\n' + '界'.repeat(41) + '\n'
+  await replace(page, repaired)
+  await expect(input).toHaveAttribute('aria-invalid', 'false')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await saved(page)
+  const after = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).scripts[0].cues, key)
+  expect(after[0]).toEqual(before[0])
+  expect(after[1]).toEqual(before[1])
+  expect(after[2]).toEqual({ ...before[2], text: '界'.repeat(40) })
+  expect(after[4]).toEqual({ ...before[3], position: 4 })
+  expect(after[3].id).not.toBe(before[2].id)
+  expect(after[3].durationOverrideMs).toBeNull()
+  await page.reload()
+  await expect(input).toHaveValue(repaired)
+  await expect(input).toHaveAttribute('aria-invalid', 'false')
+})
+
 test('tap timing needs four taps and keeps fractional beats while applying whole BPM', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-06T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-06T12:01:00Z'))

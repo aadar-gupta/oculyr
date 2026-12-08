@@ -133,6 +133,11 @@
 .cue-editor > .muted { margin-top: 6px; font-size: 12px; }
 .line-timing { margin-top: 20px; color: var(--muted); font-size: 12px; }
 .line-timing summary { cursor: pointer; }
+.line-counts { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.line-counts summary { cursor: pointer; }
+.line-counts ol { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 16px; }
+.cue-length-errors { margin-top: 12px; overflow-wrap: anywhere; }
+.cue-length-errors ul { margin-block: 6px; padding-inline-start: 20px; }
 .line-timing > p { margin-top: 10px; }
 .line-timing-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .type-label { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }

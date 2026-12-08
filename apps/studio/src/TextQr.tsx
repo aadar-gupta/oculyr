@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { QrCode } from 'lucide-react'
+import { cueLengthIssues, MAX_CUE_CHARACTERS } from '@oculyr/shared-types'
 import { HandoffContext } from './handoff-context'
 import type { OfferReceipt, OfferStore } from './offer-store'
 import { Dialog } from './components'
@@ -11,7 +12,7 @@ const labels = {
   cancelled: 'Offer cancelled', expired: 'Receive window expired', unknown: 'Issuance outcome unknown',
 }
 function TextGenerator({ scriptId, handoff }: { scriptId: string; handoff: OfferStore }) {
-  const { store } = useStudio()
+  const { store, workspace } = useStudio()
   const state = useSyncExternalStore(handoff.subscribe, handoff.getSnapshot)
   const [open, setOpen] = useState(false)
   const [visible, setVisible] = useState<string | null>(null)
@@ -20,6 +21,8 @@ function TextGenerator({ scriptId, handoff }: { scriptId: string; handoff: Offer
   const button = useRef<HTMLButtonElement>(null)
   const receipts = state.receipts.filter(receipt => receipt.scriptId === scriptId)
   const saved = store.savedScript?.(scriptId) ?? null
+  const current = workspace.scripts.find(script => script.id === scriptId)
+  const tooLong = current ? cueLengthIssues(current.cues).length > 0 : false
   const wait = Math.max(0, Math.ceil((state.cooldownUntil - now) / 1000))
   const disabled = state.busy !== null || wait > 0
   useEffect(() => {
@@ -48,7 +51,7 @@ function TextGenerator({ scriptId, handoff }: { scriptId: string; handoff: Offer
     setCancel(null); setOpen(true)
     const pending = handoff.getSnapshot().receipts.find(receipt => receipt.scriptId === scriptId && ['ready', 'unknown'].includes(receipt.state))
     if (pending) { setVisible(pending.id); return }
-    if (disabled) return
+    if (disabled || tooLong) return
     handoff.review(scriptId)
     void handoff.issue().then(ok => {
       if (ok) setVisible(handoff.getSnapshot().receipts.find(receipt => receipt.scriptId === scriptId)?.id ?? null)
@@ -57,9 +60,14 @@ function TextGenerator({ scriptId, handoff }: { scriptId: string; handoff: Offer
   function close() { setOpen(false); setVisible(null); setCancel(null) }
   return <>
     <div className="text-qr-action">
-      <button ref={button} className="primary" disabled={state.busy !== null || (!saved && receipts.length === 0)}
+      <button ref={button} className="primary"
+        aria-describedby={tooLong ? 'text-qr-length-issue' : undefined}
+        disabled={state.busy !== null || ((!saved || tooLong) && receipts.length === 0)}
         onClick={generate}><QrCode size={17} />Generate QR code</button>
       {!saved && <p className="muted">Save this text successfully before generating a QR code.</p>}
+      {tooLong && <p id="text-qr-length-issue" className="error-copy">
+        Split lines over {MAX_CUE_CHARACTERS} characters to generate a new QR. Existing offers keep their original snapshot.
+      </p>}
     </div>
     {open && <Dialog title="Session QR code" returnFocus={button} onClose={close}>
       <div className="text-qr-content" aria-busy={state.busy !== null}>
@@ -91,7 +99,7 @@ function TextGenerator({ scriptId, handoff }: { scriptId: string; handoff: Offer
             <button className="secondary danger" disabled={disabled} onClick={() => { void handoff.manage(cancel.id, 'cancel').then(ok => { if (ok) setCancel(null) }) }}>Confirm cancellation</button></div>
         </section>}
         {!receipts.some(receipt => ['ready', 'unknown'].includes(receipt.state)) && !state.busy && <div className="form-actions">
-          <button className="primary" disabled={disabled || !saved} onClick={generate}>Generate new QR code</button>
+          <button className="primary" disabled={disabled || !saved || tooLong} onClick={generate}>Generate new QR code</button>
         </div>}
         <p className="muted">Live's session scanner/player is a separate checkpoint. Glasses web apps do not support camera access.</p>
       </div>

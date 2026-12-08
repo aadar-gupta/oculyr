@@ -108,6 +108,73 @@ test('popup canvas claims a complete immutable saved text and timing snapshot', 
   } finally { client.close() }
 })
 
+test('over-limit cloud lines save unchanged and block new issuance until split into readable cues', async ({ page }) => {
+  await signup(page)
+  const long = '🙂'.repeat(80) + '\n\n' + '界'.repeat(81)
+  const path = await create(page, 'Line readability', long)
+  let sends = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/connect-account/offers')) sends++
+  })
+  await expect(trigger(page)).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('Line 3: 81 / 80 characters.')
+  await page.getByText('Line timing (optional)', { exact: true }).click()
+  await page.getByLabel('Cue 3 seconds', { exact: true }).fill('1.5')
+  await page.getByLabel('Cue 3 seconds', { exact: true }).press('Tab')
+  await saved(page)
+  const before = await accountRequest(page, 'scripts?id=eq.' + path.split('/').at(-1))
+  await page.reload(); await saved(page)
+  expect(await page.getByLabel('Lyrics or script', { exact: true }).inputValue() === long).toBe(true)
+  await expect(trigger(page)).toBeDisabled()
+  const after = await accountRequest(page, 'scripts?id=eq.' + path.split('/').at(-1))
+  expect(JSON.stringify(before.data) === JSON.stringify(after.data)).toBe(true)
+  expect(sends).toBe(0)
+  expect((await new AxeBuilder({ page }).analyze()).violations.length).toBe(0)
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('🙂'.repeat(80) + '\n\n' + '界'.repeat(40) + '\n' + '界'.repeat(41))
+  await saved(page)
+  await expect(trigger(page)).toBeEnabled()
+  await issue(page)
+  expect(sends).toBe(1)
+  const client = new OfferClaimClient(options)
+  try {
+    const loaded = await client.claim(await decode(page))
+    expect(loaded.script?.cues.length).toBe(4)
+    expect(loaded.script?.cues[0]?.text === '🙂'.repeat(80)).toBe(true)
+    expect(loaded.script?.cues[1]?.text === '').toBe(true)
+    expect(loaded.script?.cues[2]?.text === '界'.repeat(40)).toBe(true)
+    expect(loaded.script?.cues[2]?.durationOverrideMs).toBe(1500)
+    expect(loaded.script?.cues[3]?.text === '界'.repeat(41)).toBe(true)
+    expect(loaded.script?.cues[3]?.durationOverrideMs).toBeNull()
+    loaded.end()
+  } finally { client.close() }
+})
+
+test('an existing QR stays visible and cancellable when later editing exceeds the line cap', async ({ page }) => {
+  await signup(page)
+  await create(page, 'Existing readable offer')
+  let sends = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/connect-account/offers')) sends++
+  })
+  await issue(page)
+  const payload = await decode(page)
+  await close(page)
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('🙂'.repeat(81))
+  await saved(page)
+  await expect(trigger(page)).toBeEnabled()
+  await popup(page)
+  expect((await decode(page)) === payload).toBe(true)
+  expect(sends).toBe(1)
+  await page.getByRole('button', { name: 'Check status', exact: true }).click()
+  await expect(page.getByText('Ready to claim — last checked', { exact: true })).toBeVisible()
+  await cancel(page)
+  await expect(page.getByRole('button', { name: 'Generate new QR code', exact: true })).toBeDisabled()
+  expect(sends).toBe(1)
+  const client = new OfferClaimClient(options)
+  try { expect(await client.claim(payload).then(() => false, () => true)).toBe(true) }
+  finally { client.close() }
+})
+
 test('leaving a text forgets only its QR copy and its popup can still cancel that offer', async ({ page }) => {
   await signup(page)
   await create(page, 'Cancellable text'); await issue(page)
@@ -138,7 +205,10 @@ test('an uncertain issuance stays in this text popup and reopening never automat
   await popup(page)
   await expect(page.getByText('Issuance outcome unknown', { exact: true })).toBeVisible()
   await page.unrouteAll({ behavior: 'wait' })
-  await close(page); await popup(page)
+  await close(page)
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('x'.repeat(81))
+  await saved(page)
+  await popup(page)
   expect(sends).toBe(1)
   await page.getByRole('button', { name: 'Check status', exact: true }).click()
   await expect(page.getByText('Ready to claim — last checked', { exact: true })).toBeVisible()
