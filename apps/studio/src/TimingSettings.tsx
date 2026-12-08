@@ -61,8 +61,11 @@ export function TimingSettings({ script }: { script: Script }) {
               apply={value => update('manual', { countdownMs: value! * 1000 })} />
           </>}
         </div>
-        {mode !== 'manual' && <TapTool key={mode} mode={mode} apply={value => update(mode,
-          mode === 'bpm' ? { bpm: Math.round(value) } : { durationMs: value })} />}
+        {mode !== 'manual' && <details className="tap-tool-disclosure">
+          <summary>Tap to sync</summary>
+          <TapTool key={mode} mode={mode} apply={value => update(mode,
+            mode === 'bpm' ? { bpm: Math.round(value) } : { durationMs: value })} />
+        </details>}
       </section>
     </>
   )
@@ -73,7 +76,7 @@ function TapTool({ mode, apply }: { mode: TapMode; apply: (value: number) => boo
   const [snapshot, setSnapshot] = useState(measurement.getSnapshot())
   const [message, setMessage] = useState('')
   return (
-    <div className="tap-tool"><h3>Tap to sync</h3>
+    <div className="tap-tool">
       <p className="muted">At least four taps. Uses up to eight recent intervals.</p>
       <div className="tap-value">{snapshot.measuredValue === null ? '—' : mode === 'bpm'
         ? `${Math.round(snapshot.measuredValue)} BPM` : `${Number((snapshot.measuredValue / 1000).toFixed(3))} seconds`}</div>

@@ -198,13 +198,18 @@ test('offline shell cold-loads receive but cannot restore a lost private session
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
 })
 
-test('timing and labeled advanced options pass accessibility checks', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await openTiming(page)
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await openAdvanced(page)
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await pressButton(page, 'Cancel')
-  await pressButton(page, 'Tap sync')
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-})
+for (const surface of ['timing', 'advanced', 'tap'] as const) {
+  test(`${surface} timing surface passes accessibility checks`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openTiming(page)
+    if (surface !== 'timing') {
+      await openAdvanced(page)
+      if (surface === 'tap') {
+        await pressButton(page, 'Cancel')
+        await pressButton(page, 'Tap sync')
+        await expect(page.getByRole('button', { name: 'Tap', exact: true })).toBeFocused()
+      }
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  })
+}

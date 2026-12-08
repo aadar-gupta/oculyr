@@ -201,16 +201,24 @@ test('long cues wrap and an already-loaded script keeps working offline', async 
   await capture(page, info.outputPath('long-cue.png'))
 })
 
-test('method, settings, timing and lyrics surfaces pass accessibility checks', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await visitLive(page, '/')
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await headerAction(page, 'Settings')
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await headerAction(page, 'Home')
-  await receiveSample(page)
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await selectSyncMode(page, 'Manual')
-  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-})
+for (const surface of ['receive', 'settings', 'method', 'lyrics'] as const) {
+  test(`${surface} surface passes accessibility checks`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (surface === 'receive' || surface === 'settings') {
+      await visitLive(page, '/')
+      await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
+      if (surface === 'settings') {
+        await headerAction(page, 'Settings')
+        await expect(page.getByRole('region', { name: 'Display preferences' })).toBeVisible()
+      }
+    } else {
+      await receiveSample(page)
+      await expect(page.getByRole('main', { name: /^Synchronization,/ })).toBeVisible()
+      if (surface === 'lyrics') {
+        await selectSyncMode(page, 'Manual')
+        await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+      }
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  })
+}

@@ -19,6 +19,8 @@ function Shell() {
   const studio = useStudio()
   const auth = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const editing = location.pathname.startsWith('/scripts/')
   const [leaving, setLeaving] = useState(false)
   const [themeIssue, setThemeIssue] = useState('')
   const selectedTheme = studio.preferences?.theme === 'system'
@@ -39,30 +41,30 @@ function Shell() {
     }
   }
   return (
-    <div className="studio-app" data-theme={selectedTheme} data-workspace={studio.store.kind} data-save-state={studio.status} style={brandStyle}>
+    <div className="studio-app" data-theme={selectedTheme} data-view={editing ? 'editor' : 'workspace'} data-workspace={studio.store.kind} data-save-state={studio.status} style={brandStyle}>
       <a className="skip-link" href="#studio-main">Skip to content</a>
       <div className="studio-stage">
         <header className="studio-topbar">
           <Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
             <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />
-            <span>STUDIO</span>
+            <span>Studio</span>
           </Link>
           <div className="topbar-actions">
-            <button className="primary" onClick={create} disabled={studio.blocked}><Plus size={18} />New text</button>
+            <button className="primary" aria-label="New text" onClick={create} disabled={studio.blocked}><Plus size={18} /><span className="new-text-label">New text</span></button>
             <button className="icon-button" aria-label={`Switch to ${selectedTheme === 'dark' ? 'light' : 'dark'} theme`} onClick={toggleTheme} disabled={!studio.preferences}>
               {selectedTheme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
             <NavLink to="/settings" className="icon-button settings-link" aria-label="Settings" title="Settings">
               <Settings size={20} aria-hidden="true" />
             </NavLink>
+            <button className="text-action topbar-signout" onClick={() => studio.store.hasUnsavedChanges() ? setLeaving(true) : void auth.logout()}>Sign out</button>
           </div>
         </header>
-        <aside className="workspace-mode" aria-label="Workspace status">
+        {!editing && <aside className="workspace-mode" aria-label="Workspace status">
           <span>Cloud workspace · {auth.user?.email}</span>
           <span role="status">{studio.status === 'saved' ? 'Saved to cloud' : studio.status === 'loading' ? 'Loading account…'
             : studio.status === 'saving' ? 'Saving…' : studio.status === 'dirty' ? 'Unsaved changes' : 'Save needs attention'}</span>
-          <button className="text-action" onClick={() => studio.store.hasUnsavedChanges() ? setLeaving(true) : void auth.logout()}>Sign out</button>
-        </aside>
+        </aside>}
         {auth.storageIssue && <aside className="workspace-mode" aria-label="Session storage">Session storage is unavailable. This sign-in may not survive closing the tab.</aside>}
         {auth.message && <aside className="workspace-mode" aria-label="Session notice">{auth.message}</aside>}
         {(studio.error || themeIssue) && <div className="workspace-notice" role="alert">

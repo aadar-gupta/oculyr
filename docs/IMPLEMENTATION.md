@@ -637,6 +637,14 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 ## Evidence log
 
+### Live accessibility — Isolate full audits per surface
+
+- Inspected synthetic artifacts from run `48083284121` at `9a7e591`. Both attempts of the four-surface accessibility test exhausted its shared 30-second budget after reaching the lyrics screen; no Axe violation assertion was reported. Public Studio, protected Studio Auth and protected Live-session jobs passed in that run.
+- Replaced the one four-scan case with independent receive, Settings, synchronization and lyrics cases. Applied the same isolation to the adjacent timing/Advanced/tap case. All seven full-page Axe scans, zero-violation assertions, reduced-motion setup and relevant navigation/focus checks remain; added explicit destination-readiness checks so an empty/loading screen cannot substitute for the intended surface.
+- No Axe rule exclusions, timeout/retry/worker changes, application-source change or validator/CI bypass is part of this Live fix. Each case retains the existing per-test deadline. The public suite now has 132 cases instead of 127.
+- Passed `CI=1 PLAYWRIGHT_WORKERS=5 npm run test:browser:live` twice, 132 cases each; 401 units/coverage, full typechecks, lint, both builds, the unchanged official Meta validator and whitespace checks passed. An initial combined lint attempt caught an unclosed wrapper in the paused Studio UI work; that separate in-progress markup was corrected before rerunning the gates. These checks do not constitute browser acceptance of the unfinished Studio redesign.
+- Protected Auth/private-session suites were not rerun for this public-test-only fix. Hosted CI has not run the new patch. Studio's existing chunk warning remains. The separate four-file Studio UI work was preserved; no staging, commit, push or deployment performed. Suggested commit: `test(live): isolate accessibility audits by surface`.
+
 ### Studio Auth correction — Synchronize the lost-success attachment test
 
 - Investigated the recurring `offers.spec.ts:227` failure against its committed source: the single-send assertion in the uncertain-attachment scenario. The original route counter included non-POST traffic and the test could treat a provisional unknown receipt as a completed network failure. The protected report does not expose the counter's actual value, so no production duplicate-send cause is inferred from that line alone.

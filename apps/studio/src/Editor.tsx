@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, FolderInput, Save, Star } from 'lucide-react'
+import { ArrowLeft, Check, Circle, FolderInput, Save, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
 import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
 import { Dialog, EmptyState, NumericField, TextTypeIcon } from './components'
@@ -35,9 +35,9 @@ function EditorScreen({ script }: { script: StudioScript }) {
   }
   return (
     <>
-      <div className="editor-breadcrumb"><Link to="/library"><ArrowLeft size={16} />Text library</Link><span>/</span><span>Editor</span></div>
+      <nav className="editor-breadcrumb" aria-label="Editor breadcrumb"><Link to="/library"><ArrowLeft size={16} />Text library</Link><span aria-hidden="true">/</span><span aria-current="page">Editor</span></nav>
       <div className="editor-heading">
-        <div><h1 className="sr-only">{script.title}</h1>
+        <div className="editor-identity"><h1 className="sr-only">{script.title}</h1>
           <label className="sr-only" htmlFor="text-title">Text title</label>
           <input key={script.title} id="text-title" className="editor-title" aria-label="Text title" defaultValue={script.title}
             required aria-invalid={!!titleIssue} maxLength={200} onBlur={event => {
@@ -67,33 +67,37 @@ function EditorScreen({ script }: { script: StudioScript }) {
           </div>
           <label className="sr-only" htmlFor="text-description">Description</label>
           <textarea id="text-description" className="editor-description" aria-label="Text description"
-            rows={2} placeholder="Add a description…" value={script.description}
+            rows={1} placeholder="Add a description…" value={script.description}
             onChange={event => {
               const description = event.target.value
               store.mutate(state => editText(state, script.id, () => ({ description })))
             }} />
         </div>
-        <div className="editor-heading-actions">
+        <div className="editor-heading-actions" role="group" aria-label="Text actions">
           <button className="secondary" onClick={() => void store.saveText(script.id)}
             disabled={store.getSnapshot().status === 'saving'}><Save size={18} />{status === 'saving' ? 'Saving text…' : 'Save text'}</button>
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>
           <TextSend scriptId={script.id} />
-          <p className="muted editor-save-state" role="status">{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
-            : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</p>
+          <p className="muted editor-save-state" role="status" data-state={status}>
+            {status === 'saved' ? <Check size={16} aria-hidden="true" /> : <Circle size={12} aria-hidden="true" />}
+            <span>{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
+              : status === 'dirty' ? 'Unsaved changes to this text' : 'This text is saved to Supabase'}</span>
+          </p>
         </div>
       </div>
       <div className="editor-layout">
-        <section className="surface cue-editor">
-          <h2>Your text</h2>
-          <label className="field" htmlFor="script-content">Lyrics or script</label>
-          <p id="script-content-help" className="muted">Each new line becomes a cue automatically. Blank lines add a pause.</p>
-          <p id="script-content-limit" className="muted">For Live, keep each line within {MAX_CUE_CHARACTERS} characters. Counts use Unicode code points, including spaces. Longer lines still save unchanged.</p>
+        <section className="surface cue-editor" aria-labelledby="editor-content-heading">
+          <h2 id="editor-content-heading">Your text</h2>
+          <label className="sr-only" htmlFor="script-content">Lyrics or script</label>
+          <p className="muted editor-content-label">Lyrics or script for your live cues.</p>
+          <p id="script-content-help" className="muted">Each new line becomes a cue automatically. Blank lines add a pause. For Live, keep each line within {MAX_CUE_CHARACTERS} characters.</p>
+          <p id="script-content-limit" className="sr-only">Counts use Unicode code points, including spaces. Longer lines still save unchanged.</p>
           <textarea id="script-content" className="script-content" aria-describedby="script-content-help script-content-limit"
             aria-invalid={lengthIssues.length > 0}
             aria-errormessage={lengthIssues.length > 0 ? 'script-content-errors' : undefined}
-            rows={18} placeholder="Type or paste your text here…"
+            rows={12} placeholder="Type or paste your text here…"
             value={script.cues.map(cue => cue.text).join('\n')}
             onChange={event => {
               const text = event.target.value
@@ -105,6 +109,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
               Line {issue.line}: {issue.characters} / {MAX_CUE_CHARACTERS} characters.
             </li>)}</ul>
           </div>}
+          <div className="editor-line-options">
           {script.cues.length > 0 && <details className="line-counts" onToggle={event => setShowCounts(event.currentTarget.open)}>
             <summary>Line character counts</summary>
             {showCounts && <ol aria-label="Line character counts">{script.cues.map((cue, index) => {
@@ -126,6 +131,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
                   min={1} max={MAX_DURATION_MS / 1000} apply={value => cueChange(cue.id, { durationOverrideMs: value === null ? null : value * 1000 })} />}
             </div>)}
           </details>}
+          </div>
         </section>
         <aside className="editor-inspector" aria-label="Text configuration">
           <TimingSettings script={script} />
