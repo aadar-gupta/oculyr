@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ConnectError } from '@oculyr/api-client'
 import { createDefaultDisplay, parseDisplayPreferences } from '@oculyr/shared-types'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
-import { createTimeline, PlaybackEngine } from '@oculyr/sync'
+import type { PlaybackEngine } from '@oculyr/sync'
 import { LiveContext } from './context'
 import type { HeaderTargets, LiveSession } from './context'
 import { registerOfflineShell } from './offline'
@@ -15,6 +15,7 @@ import { receiveConfig } from './receive-config'
 import { navigationDepth, recordNavigation } from './live-navigation'
 import { prepareSessionScreens } from './screen-loaders'
 import { afterInitialPaint } from './startup-work'
+import { playbackRuntime } from './playback-runtime'
 
 const RENDER_INTERVAL_MS = 100
 const defaultDisplay = () => parseDisplayPreferences({
@@ -127,7 +128,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     try {
       if (scriptFor(script.id) !== script || !modesForContent(script).includes(mode)) throw new Error('Sync method unavailable.')
       const presets = normalizeLivePresets({ ...presetsFor(script), [mode]: preset })
-      createTimeline(script.cues, mode, presets)
+      playbackRuntime().createTimeline(script.cues, mode, presets)
       setDrafts(previous => ({ ...previous, [script.id]: presets }))
       setPresetIssue(null); return true
     } catch {
@@ -136,6 +137,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }
   function begin(script: Script, selectedMode?: SyncMode, selectedPresets?: SyncPresets) {
     if (scriptFor(script.id) !== script) return
+    const { PlaybackEngine } = playbackRuntime()
     const current = sessionRef.current
     current?.engine.pause()
     const mode = modeForContent(script, selectedMode ?? modeFor(script))
