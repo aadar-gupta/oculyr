@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { ConnectError, HandoffClient } from '@oculyr/api-client'
+import { ConnectError } from '@oculyr/api-client'
 import { createDefaultDisplay, parseDisplayPreferences } from '@oculyr/shared-types'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import { createTimeline, PlaybackEngine } from '@oculyr/sync'
@@ -14,6 +14,7 @@ import { ReceiverStore } from './receiver-store'
 import { receiveConfig } from './receive-config'
 import { navigationDepth, recordNavigation } from './live-navigation'
 import { prepareSessionScreens } from './screen-loaders'
+import { afterInitialPaint } from './startup-work'
 
 const RENDER_INTERVAL_MS = 100
 const defaultDisplay = () => parseDisplayPreferences({
@@ -26,7 +27,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
   }))
   const [receiver] = useState(() => new ReceiverStore(() => config.kind === 'configured'
-    ? new HandoffClient(config.options)
+    ? { start: async signal => {
+      const { startHandoff } = await import('./receive-client')
+      return startHandoff(config.options, signal)
+    } }
     : { start: async () => { throw new ConnectError('invalid') } }, undefined, prepareSessionScreens))
   const receive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
   const headerTargets = useRef<HeaderTargets | null>(null)
@@ -82,8 +86,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [receiver, clearSession])
   useEffect(() => {
     let mounted = true
-    void registerOfflineShell().then(message => { if (mounted) setOfflineStatus(message) })
-    return () => { mounted = false }
+    const cancel = afterInitialPaint(() => {
+      void registerOfflineShell().then(message => { if (mounted) setOfflineStatus(message) })
+    })
+    return () => { mounted = false; cancel() }
   }, [])
 
   useLayoutEffect(() => {

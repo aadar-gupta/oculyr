@@ -1,5 +1,5 @@
 import { timingText } from './timing-values'
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
   ButtonGroup, InteractableBase, ProgressIndicator, TextColor, TextStyle, TextView,
@@ -14,6 +14,8 @@ import { SetupPage } from './SetupPage'
 import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
+
+const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
 
 export function PerformanceRoute() {
   const { id } = useParams()
@@ -63,10 +65,10 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const currentStyle = display.textSize === 'small' ? TextStyle.BODY2_EMPHASIZED
     : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
   const countdownStyle = display.textSize === 'small' ? TextStyle.NUMERAL2 : TextStyle.NUMERAL1
-  const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
   const cueTheme = display.textColour === 'neural-mint' ? mintTheme : undefined
-  const timingLabel = manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM`
-    : `${timingText(state.presets.time.durationMs, 'time')} / cue`
+  const timingLabel = useMemo(() => manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM`
+    : `${timingText(state.presets.time.durationMs, 'time')} / cue`,
+  [manual, state.mode, state.presets.bpm.bpm, state.presets.time.durationMs])
 
   function openControls() {
     engine.pause()

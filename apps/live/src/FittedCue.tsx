@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 
-export function FittedCue({ text, maximum, primary = false, overflow }: {
+export const FittedCue = memo(function FittedCue({ text, maximum, primary = false, overflow }: {
   text: string; maximum: TextStyle; primary?: boolean; overflow?: () => void
 }) {
   const viewport = useRef<HTMLDivElement>(null)
@@ -51,4 +51,4 @@ export function FittedCue({ text, maximum, primary = false, overflow }: {
       </TextView>
     </div>
   </div>
-}
+})
