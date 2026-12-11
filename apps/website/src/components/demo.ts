@@ -11,7 +11,7 @@ export const demo = () => `<div class="demo-grid" data-demo>
   </div>
   <div class="demo-controls">
     <label>Practice text<select data-sample><option value="song">First Light · song</option><option value="speech">Welcome · speech</option></select></label>
-    <label>Synchronization<select data-mode><option value="manual">Manual</option><option value="bpm">BPM</option><option value="time">Time</option></select></label>
+    <label><span id="demo-synchronization-label">Synchronization</span><select data-mode aria-labelledby="demo-synchronization-label"><option value="manual">Manual</option><option value="bpm">BPM</option><option value="time">Time</option></select></label>
     <div class="demo-fields" data-bpm-fields hidden><label>BPM<input data-bpm type="number" min="1" max="300" value="120"></label><label>Beats per cue<input data-beats type="number" min="0.25" step="0.25" max="16" value="4"></label></div>
     <label data-time-field hidden>Seconds per cue<input data-seconds type="number" min="1" max="600" step="0.1" value="4"></label>
     <label>Cue layout<select data-layout><option value="next">Current and next</option><option value="single">Current only</option><option value="context">Previous, current and next</option></select></label>

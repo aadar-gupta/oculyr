@@ -41,14 +41,15 @@ test('600px canvas with manual, time and BPM playback', async ({ page }) => {
   await page.getByLabel('Cue layout').selectOption('single')
   await expect(page.locator('[data-next]')).toBeEmpty()
 
-  await page.getByLabel('Synchronization', { exact: true }).selectOption('time')
+  const synchronization = page.getByRole('combobox', { name: 'Synchronization', exact: true })
+  await synchronization.selectOption('time')
   await page.getByLabel('Seconds per cue').fill('1')
   await page.getByRole('button', { name: 'Start playback' }).click()
   await expect(page.locator('[data-count]')).toHaveText('2 / 4', { timeout: 3000 })
   await page.getByRole('button', { name: 'Simulate select' }).click()
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
 
-  await page.getByLabel('Synchronization', { exact: true }).selectOption('bpm')
+  await synchronization.selectOption('bpm')
   await page.getByLabel('BPM', { exact: true }).fill('300')
   await page.getByLabel('Beats per cue').fill('4')
   await page.getByRole('button', { name: 'Start playback' }).click()
