@@ -19,7 +19,7 @@ test('a received text selects synchronization and Home ends it', async ({ page }
 
 test('Manual opens focused lyrics with directional navigation and no Previous/Next buttons', async ({ page }, info) => {
   await startManual(page)
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button')).toHaveAccessibleName('Go to beginning')
   await expect(page.getByRole('button', { name: /^(Previous|Next|Skip|Restart|Adjust sync|Exit)$/ })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })).toBeVisible()
   await expect(page.getByTestId('current-cue')).toHaveText('Find your rhythm.')
@@ -60,13 +60,17 @@ test('two right inputs advance two cues and final-cue navigation does not wrap',
 })
 
 test('BPM offers Set BPM and Tap sync and Continue directly opens automatic lyrics', async ({ page }) => {
+  await page.clock.install()
   await visitLive(page, '/scripts/11111111-1111-4111-8111-111111111111')
   await selectSyncMode(page, 'BPM')
   await expect(page.getByRole('button', { name: 'Set BPM', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Tap sync\b/ })).toBeVisible()
   await page.getByRole('button', { name: 'Set BPM', exact: true }).click()
   await launch(page)
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+  const buttons = page.getByRole('main').getByRole('button')
+  await expect(buttons).toHaveCount(2)
+  await expect(buttons.nth(0)).toHaveAccessibleName('Go to beginning')
+  await expect(buttons.nth(1)).toHaveAccessibleName('Pause playback')
   await pressButton(page, 'Pause')
   await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeVisible()
 })

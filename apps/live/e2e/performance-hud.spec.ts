@@ -41,6 +41,8 @@ test('header actions are Help, Settings, Menu in visual and directional order', 
   await startManual(page)
   for (const menuOpen of [false, true]) {
     if (menuOpen) await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+    await expect(page).toHaveURL(menuOpen ? /\/controls$/ : /\/perform$/)
+    await expect(page.locator('[data-page-transition-active]')).toHaveAttribute('data-page-transition-active', 'false')
     const header = page.getByRole('banner')
     await expect(header.getByRole('button')).toHaveCount(3)
     const names = ['Help', 'Settings', 'Performance menu']

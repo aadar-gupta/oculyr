@@ -12,9 +12,10 @@ test('session entry does not request a camera or offer arbitrary URL input', asy
   await expect(page).toHaveURL('/')
 })
 
-test('reading has no buttons and one complete Select opens controls only once', async ({ page }, info) => {
+test('one complete Select on the cue reader opens controls only once', async ({ page }, info) => {
   await startManual(page)
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+  const reader = page.getByRole('region', { name: 'Performance cues' })
+  await expect(reader).toBeFocused()
   await page.keyboard.down('Enter')
   await expect(page).toHaveURL(/\/perform$/)
   await page.keyboard.down('Enter')
@@ -26,7 +27,7 @@ test('reading has no buttons and one complete Select opens controls only once', 
   await capture(page, info.outputPath('performance-controls.png'))
   await pressButton(page, 'Resume')
   await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
-  await capture(page, info.outputPath('reading-no-button-rail.png'))
+  await capture(page, info.outputPath('reading-after-resume.png'))
 })
 
 test('repeated controls visits and tempo adjustment preserve cue and bounded history', async ({ page }) => {

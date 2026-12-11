@@ -164,11 +164,11 @@
   block-size: 100%;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--uit-spacing-medium);
+  gap: var(--uit-spacing-small);
 }
 
 .reading-cues-current-next { grid-template-rows: minmax(0, 3fr) minmax(0, 1fr); }
-.reading-cues-previous-current-next { grid-template-rows: minmax(0, 1fr) minmax(0, 4fr) minmax(0, 1fr); }
+.reading-cues-previous-current-next { grid-template-rows: minmax(0, 1fr) minmax(0, 5fr) minmax(0, 1fr); }
 .reading-cues-previous-current-next > .current-cue-block { grid-row: 2; }
 .previous-cue-block { grid-row: 1; }
 .next-cue-block { grid-row: -2; }
@@ -265,10 +265,14 @@
 
 .cue-stack {
   padding-inline: var(--uit-spacing-large);
-  padding-block: var(--uit-spacing-large);
+  padding-block: var(--uit-spacing-small);
+  border-radius: var(--uit-corner-radius-medium);
+  background-color: color-mix(in srgb,
+    color-mix(in srgb, var(--uit-color-background-window) 92%, var(--uit-color-text-accent)) 50%,
+    transparent);
   min-inline-size: 0;
   display: grid;
-  gap: var(--uit-spacing-medium);
+  gap: var(--uit-spacing-small);
   block-size: 100%;
   min-block-size: 0;
   grid-template-rows: auto minmax(0, 1fr);
