@@ -31,6 +31,26 @@ test('CI scopes five workers to parallel browser suites and keeps private Live s
   assert.match(privateConfig, /fullyParallel: false, workers: 1/)
 })
 
+test('database CI jobs reserve their fixed ports before dependency setup', () => {
+  const database = job('database')
+  assert.match(database, /steps:\n      - &reserve_supabase_ports\n/)
+  const reservation = database.match(/ip_local_reserved_ports=\$\{reserved:\+\$reserved,\}(\d+)-(\d+)/)
+  assert.ok(reservation)
+  const config = JSON.parse(readFileSync(new URL('../supabase/config.json', import.meta.url), 'utf8'))
+  assert.deepEqual([config.db.shadow_port, config.api.port, config.db.port,
+    config.edge_runtime.inspector_port, config.local_smtp.port], Array.from(
+    { length: Number(reservation[2]) - Number(reservation[1]) + 1 },
+    (_, index) => Number(reservation[1]) + index,
+  ))
+  for (const name of ['studio_auth', 'live_sessions', 'connect']) {
+    assert.match(job(name), /steps:\n      - \*reserve_supabase_ports\n/)
+  }
+  for (const name of ['database', 'studio_auth', 'live_sessions', 'connect']) {
+    assert.match(job(name), /id: install_database_tools\n        run: npm ci/)
+    assert.match(job(name), /if: always\(\) && steps\.install_database_tools\.outcome == 'success'\n        run: npm run db:stop/)
+  }
+})
+
 test('production configuration accepts public hosted builds, including legacy anon keys', () => {
   validateStudioReleaseConfig(publicEnv)
   validateStudioReleaseConfig({ ...publicEnv, VITE_SUPABASE_PUBLISHABLE_KEY: jwt('anon') })

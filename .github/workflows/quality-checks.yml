@@ -196,6 +196,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - &reserve_supabase_ports
+        name: Reserve Supabase ports for explicit binds
+        shell: bash
+        run: |
+          # Docker publishes these fixed ports, which fall inside Ubuntu's ephemeral range.
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55320-55324"
+          listeners=$(ss -H -ltn 'sport >= :55320 and sport <= :55324')
+          if [[ -n "$listeners" ]]; then
+            echo "::error::A fixed Oculyr test port already has a listener on this runner."
+            printf '%s\n' "$listeners"
+            exit 1
+          fi
       - name: Check out source code
         uses: actions/checkout@v4
       - name: Set up Node.js 24 and cache npm downloads
@@ -204,11 +217,12 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install exact dependencies from package-lock.json
+        id: install_database_tools
         run: npm ci
       - name: Test isolated local migrations, grants, RLS, transactions and concurrent saves
         run: npm run test:db
       - name: Stop this job's local Supabase containers
-        if: always()
+        if: always() && steps.install_database_tools.outcome == 'success'
         run: npm run db:stop
 
   studio_auth:
@@ -216,6 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - *reserve_supabase_ports
       - name: Check out source code
         uses: actions/checkout@v4
       - name: Set up Node.js 24 and cache npm downloads
@@ -224,6 +239,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install exact dependencies
+        id: install_database_tools
         run: npm ci
       - name: Install Chromium and Linux dependencies
         run: npm exec -w apps/studio -- playwright install --with-deps chromium
@@ -244,7 +260,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Stop isolated local services
-        if: always()
+        if: always() && steps.install_database_tools.outcome == 'success'
         run: npm run db:stop
 
   live_sessions:
@@ -252,6 +268,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - *reserve_supabase_ports
       - name: Check out source code
         uses: actions/checkout@v4
       - name: Set up Node.js 24 and cache npm downloads
@@ -260,6 +277,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install exact dependencies
+        id: install_database_tools
         run: npm ci
       - name: Install Chromium and Linux dependencies
         run: npm exec -w apps/live -- playwright install --with-deps chromium
@@ -278,7 +296,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Stop isolated local services
-        if: always()
+        if: always() && steps.install_database_tools.outcome == 'success'
         run: npm run db:stop
 
   connect:
@@ -286,6 +304,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - *reserve_supabase_ports
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Node.js 24
@@ -298,6 +317,7 @@ jobs:
         with:
           deno-version: v2.9.0
       - name: Install exact npm dependencies
+        id: install_database_tools
         run: npm ci
       - name: Test real Studio QR offers, single-use claims, cancellation and transitional authorization
         run: npm run test:connect
@@ -310,7 +330,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Stop isolated local services
-        if: always()
+        if: always() && steps.install_database_tools.outcome == 'success'
         run: npm run db:stop
 
   website_checks:
