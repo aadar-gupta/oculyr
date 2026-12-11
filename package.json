@@ -34,7 +34,11 @@
     "lint:packages": "eslint packages",
     "build:studio": "npm run build:packages && npm run build -w apps/studio",
     "build:live": "npm run build:packages && npm run build -w apps/live",
-    "build": "npm run build:studio && npm run build:live"
+    "build": "npm run build:studio && npm run build:live",
+    "dev:website": "npm run dev -w apps/website",
+    "build:website": "npm run build -w apps/website",
+    "preview:website": "npm run preview -w apps/website",
+    "test:website": "npm run test -w apps/website"
   },
   "repository": {
     "type": "git",

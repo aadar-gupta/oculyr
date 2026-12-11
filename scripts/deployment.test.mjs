@@ -66,8 +66,13 @@ test('both release jobs require the quality gate and push-to-main, never PR or m
   assert.ok(deploy)
   assert.match(build, /needs: required_quality_checks/)
   assert.match(deploy, /needs: \[required_quality_checks, studio_release_build\]/)
-  for (const job of [build, deploy]) {
+  for (const job of [build, liveBuild]) {
+    assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && needs\.required_quality_checks\.outputs\.website_only != 'true'\n/)
+  }
+  for (const job of [deploy, liveDeploy]) {
     assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/)
+  }
+  for (const job of [build, liveBuild, deploy, liveDeploy]) {
     assert.doesNotMatch(job, /if: always\(\)|continue-on-error:/)
   }
   assert.match(workflow, /run: npm run test:deployment/)

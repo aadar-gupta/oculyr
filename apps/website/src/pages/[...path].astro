@@ -1,0 +1,10 @@
+---
+import Layout from '../components/Layout.astro'
+import { renderPage, routes } from '../render'
+
+export function getStaticPaths() {
+  return Object.keys(routes).map((key) => ({ params: { path: key || undefined } }))
+}
+const page = renderPage(Astro.params.path ?? '')
+---
+<Layout {...page} />

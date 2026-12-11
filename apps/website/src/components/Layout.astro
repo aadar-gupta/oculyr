@@ -1,0 +1,42 @@
+---
+import { ClientRouter } from 'astro:transitions'
+import '@fontsource-variable/inter'
+import '../tailwind.css'
+import { site } from '../config'
+interface Props {
+  title: string
+  description: string
+  canonical: string
+  draft: boolean
+  html: string
+}
+const { title, description, canonical, draft, html } = Astro.props
+const identity = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Oculyr', url: site }
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content={description}>
+    <meta name="theme-color" content="#080B10">
+    {draft && <meta name="robots" content="noindex">}
+    <title>{title}</title>
+    <link rel="canonical" href={canonical}>
+    <link rel="icon" type="image/png" href="/images/icon-dark.png" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/png" href="/images/icon-light.png">
+    <link rel="stylesheet" href="/styles.css">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Oculyr">
+    <meta property="og:title" content={title}>
+    <meta property="og:description" content={description}>
+    <meta property="og:url" content={canonical}>
+    <meta property="og:image" content={new URL('/images/social.jpg', site).href}>
+    <meta property="og:image:alt" content="Concept photograph of black display glasses edged in mint light">
+    <meta name="twitter:card" content="summary_large_image">
+    {canonical === site + '/' && <script type="application/ld+json" set:html={JSON.stringify(identity)} />}
+    <ClientRouter />
+    <script type="module" src="/scripts/website.mjs" is:inline></script>
+  </head>
+  <body><Fragment set:html={html} /></body>
+</html>

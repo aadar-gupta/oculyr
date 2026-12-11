@@ -1,0 +1,10 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@theme {
+  --color-obsidian: #080b10;
+  --color-graphite: #161d27;
+  --color-neural-mint: #b4f6d8;
+  --color-pure-light: #f5f7fa;
+  --color-slate: #8994a5;
+  --color-deep-mint: #5ecba1;
+}

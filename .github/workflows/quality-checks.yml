@@ -319,7 +319,34 @@ jobs:
     needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      website_only: ${{ steps.scope.outputs.website_only }}
     steps:
+      - name: Check out the main push for release scope
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Identify website-only changes
+        id: scope
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          scope=false
+          if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null &&
+             git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/oculyr-changed"; then
+            scope=true
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                apps/website/*|docs/website/*|docs/legal/REVIEW_REQUIRED.md|.github/workflows/website-checks.yml) ;;
+                *) scope=false; break ;;
+              esac
+            done < "$RUNNER_TEMP/oculyr-changed"
+          fi
+          printf 'website_only=%s\n' "$scope" >> "$GITHUB_OUTPUT"
       - name: Require every typecheck, lint, test and build job to succeed
         env:
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
@@ -347,7 +374,7 @@ jobs:
   studio_release_build:
     name: Studio - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.required_quality_checks.outputs.website_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -430,7 +457,7 @@ jobs:
   live_release_build:
     name: Live - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.required_quality_checks.outputs.website_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
