@@ -313,40 +313,48 @@ jobs:
         if: always()
         run: npm run db:stop
 
+  website_checks:
+    name: Website - Typecheck, Lint, Tests and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w apps/website
+      - run: npm run lint -w apps/website
+      - run: npm run test:website
+      - run: npm run build:website
+      - run: npm exec -w apps/website -- playwright install --with-deps chromium
+      - run: npm run test:browser -w apps/website
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: website-browser-review
+          path: apps/website/test-results/
+          if-no-files-found: ignore
+
+      - name: Upload the tested Website build from this revision
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website-pages-release-${{ github.sha }}
+          path: apps/website/dist/
+          if-no-files-found: error
+          retention-days: 1
+
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect]
+    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect, website_checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      website_only: ${{ steps.scope.outputs.website_only }}
     steps:
-      - name: Check out the main push for release scope
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Identify website-only changes
-        id: scope
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          BASE_SHA: ${{ github.event.before }}
-        shell: bash
-        run: |
-          scope=false
-          if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null &&
-             git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/oculyr-changed"; then
-            scope=true
-            while IFS= read -r -d '' path; do
-              case "$path" in
-                apps/website/*|docs/website/*|docs/legal/REVIEW_REQUIRED.md|.github/workflows/website-checks.yml) ;;
-                *) scope=false; break ;;
-              esac
-            done < "$RUNNER_TEMP/oculyr-changed"
-          fi
-          printf 'website_only=%s\n' "$scope" >> "$GITHUB_OUTPUT"
       - name: Require every typecheck, lint, test and build job to succeed
         env:
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
@@ -359,6 +367,7 @@ jobs:
           STUDIO_AUTH_RESULT: ${{ needs.studio_auth.result }}
           LIVE_SESSIONS_RESULT: ${{ needs.live_sessions.result }}
           CONNECT_RESULT: ${{ needs.connect.result }}
+          WEBSITE_RESULT: ${{ needs.website_checks.result }}
         run: |
           test "$TYPECHECK_RESULT" = "success"
           test "$LINT_RESULT" = "success"
@@ -370,11 +379,12 @@ jobs:
           test "$STUDIO_AUTH_RESULT" = "success"
           test "$LIVE_SESSIONS_RESULT" = "success"
           test "$CONNECT_RESULT" = "success"
+          test "$WEBSITE_RESULT" = "success"
 
   studio_release_build:
     name: Studio - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.required_quality_checks.outputs.website_only != 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -457,7 +467,7 @@ jobs:
   live_release_build:
     name: Live - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.required_quality_checks.outputs.website_only != 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -537,3 +547,53 @@ jobs:
           packageManager: npm
           workingDirectory: live-pages
           command: pages deploy assets --project-name=oculyr-live --branch=main --commit-hash=${{ github.sha }} --commit-message=GitHub-Actions-release
+
+  website_pages_deploy:
+    name: Website - Publish to Cloudflare Pages
+    needs: [required_quality_checks, website_checks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cloudflare-pages-website-production
+      cancel-in-progress: false
+    steps:
+      # Deliberately no checkout, npm ci, build scripts or repository package.json.
+      - name: Set up Node.js 24 for the pinned Wrangler CLI
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Download the configured release from this workflow run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: website-pages-release-${{ github.sha }}
+          path: website-pages/assets
+      - name: Check settings and reject stale commits before publishing
+        id: release
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        with:
+          script: |
+            if (!/^[a-f0-9]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID || '') ||
+                !process.env.CLOUDFLARE_API_TOKEN?.trim()) {
+              core.setFailed('Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN before publishing.');
+              return;
+            }
+            const { data } = await github.rest.git.getRef({
+              ...context.repo, ref: 'heads/main',
+            });
+            const current = data.object.sha === context.sha;
+            core.setOutput('current', String(current));
+            if (!current) core.notice('A newer main revision exists; this release will not be published.');
+      - name: Publish the checked main revision to the existing Website project
+        if: steps.release.outputs.current == 'true'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.171.0'
+          packageManager: npm
+          workingDirectory: website-pages
+          command: pages deploy assets --project-name=oculyr-website --branch=main --commit-hash=${{ github.sha }} --commit-message=GitHub-Actions-release

@@ -12,6 +12,8 @@ const build = job('studio_release_build')
 const deploy = job('studio_pages_deploy')
 const liveBuild = job('live_release_build')
 const liveDeploy = job('live_pages_deploy')
+const websiteChecks = job('website_checks')
+const websiteDeploy = job('website_pages_deploy')
 const publicEnv = {
   VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_nonAuthorizingTestFixture',
@@ -61,21 +63,24 @@ test('configuration CLI fails closed without reflecting supplied configuration',
   assert.doesNotMatch(result.stdout + result.stderr, new RegExp(marker))
 })
 
-test('both release jobs require the quality gate and push-to-main, never PR or manual publishing', () => {
+test('all release jobs require the quality gate and push-to-main, never PR or manual publishing', () => {
   assert.ok(build)
   assert.ok(deploy)
   assert.match(build, /needs: required_quality_checks/)
   assert.match(deploy, /needs: \[required_quality_checks, studio_release_build\]/)
   for (const job of [build, liveBuild]) {
-    assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && needs\.required_quality_checks\.outputs\.website_only != 'true'\n/)
-  }
-  for (const job of [deploy, liveDeploy]) {
     assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/)
   }
-  for (const job of [build, liveBuild, deploy, liveDeploy]) {
+  for (const job of [deploy, liveDeploy, websiteDeploy]) {
+    assert.match(job, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/)
+  }
+  for (const job of [build, liveBuild, deploy, liveDeploy, websiteDeploy]) {
     assert.doesNotMatch(job, /if: always\(\)|continue-on-error:/)
   }
   assert.match(workflow, /run: npm run test:deployment/)
+  assert.doesNotMatch(workflow, /website_only|^    paths:/m)
+  assert.match(job('required_quality_checks'), /needs: \[.*website_checks\]/)
+  assert.match(job('required_quality_checks'), /test "\$WEBSITE_RESULT" = "success"/)
 })
 
 test('production build is configured, credential-free and has its own same-run artifact', () => {
@@ -206,4 +211,13 @@ test('Live publish guard permits current main, rejects stale main and fails clos
     assert.equal(result.outputs.current, undefined)
   }
   await assert.rejects(runPublishGuard({ source: liveDeploy, apiError: true }), /fixture API unavailable/)
+})
+
+test('Website publishes only the same-run build that passed its browser checks', () => {
+  const expected = deploy.replaceAll('studio_release_build', 'website_checks')
+    .replaceAll('studio', 'website').replaceAll('Studio', 'Website')
+  assert.equal(websiteDeploy.trim(), expected.trim())
+  assert.match(websiteChecks, /run: npm run test:browser -w apps\/website[\s\S]*name: website-pages-release-\$\{\{ github\.sha \}\}/)
+  assert.match(websiteChecks, /path: apps\/website\/dist\//)
+  assert.doesNotMatch(websiteChecks, /secrets\.|CLOUDFLARE_API_TOKEN|include-hidden-files:/)
 })
