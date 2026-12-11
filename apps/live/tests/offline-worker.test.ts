@@ -36,7 +36,7 @@ describe('offline worker boundaries', () => {
     handlers.get('install')!({ waitUntil: promise => { install = promise } })
     await install
     expect(cache.addAll.mock.calls[0]![0].map(({ url, cache }) => [url, cache])).toEqual([
-      ['https://oculyr.test/live/index.html', 'default'],
+      ['https://oculyr.test/live/', 'default'],
       ['https://oculyr.test/live/assets/app.js', 'force-cache'],
     ])
     const request = { method: 'GET', mode: 'cors', url: 'https://oculyr.test/live/assets/timing.js' }
@@ -80,7 +80,7 @@ describe('offline worker boundaries', () => {
     handlers.get('install')!({ waitUntil: promise => work.push(promise) })
     await Promise.all(work)
     expect(cache.addAll.mock.calls[0]![0].map(request => request.url)).toEqual([
-      'https://oculyr.test/live/index.html', 'https://oculyr.test/live/assets/app.js',
+      'https://oculyr.test/live/', 'https://oculyr.test/live/assets/app.js',
     ])
     handlers.get('activate')!({ waitUntil: promise => work.push(promise) })
     await Promise.all(work)
@@ -165,7 +165,7 @@ describe('offline worker boundaries', () => {
 })
 
 describe('critical public asset graph', () => {
-  const branding = ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', ...LIVE_LAUNCHER_ASSETS]
+  const branding = ['index.html', ...LIVE_LAUNCHER_ASSETS]
   const graph = {
     'index.html': { file: 'assets/entry.js', css: ['assets/entry.css'], assets: ['assets/font.woff2'], dynamicImports: ['src/mount-app.tsx'] },
     'src/mount-app.tsx': { file: 'assets/app.js', imports: ['shared'], dynamicImports: ['src/TimingPage.tsx'] },

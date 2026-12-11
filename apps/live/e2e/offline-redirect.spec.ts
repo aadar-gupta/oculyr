@@ -74,11 +74,13 @@ test('Pages-style index redirect survives controlled reloads, deep links and off
   await page.goto(hosted.origin)
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
-  // Prove the fixture exercises the same redirected cached shell as production.
+  // Installation caches the canonical launch document even on a host that redirects /index.html.
   expect(await page.evaluate(async () => {
     const names = (await caches.keys()).filter(name => name.startsWith('oculyr-live-shell-v1-'))
-    return (await (await caches.open(names[0]!)).match(new URL('/index.html', location.href)))?.redirected
-  })).toBe(true)
+    const cache = await caches.open(names[0]!)
+    const shell = await cache.match(new URL('/', location.href))
+    return { status: shell?.status, redirected: shell?.redirected, hasIndex: Boolean(await cache.match('/index.html')) }
+  })).toEqual({ status: 200, redirected: false, hasIndex: false })
   for (let visit = 0; visit < 3; visit++) {
     const response = await page.reload()
     expect(response?.status()).toBe(200)

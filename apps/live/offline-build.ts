@@ -35,7 +35,7 @@ export function selectPrecacheFiles(manifest: unknown, files: readonly string[])
       }
     }
   }
-  for (const path of ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', ...LIVE_LAUNCHER_ASSETS]) add(path)
+  for (const path of ['index.html', ...LIVE_LAUNCHER_ASSETS]) add(path)
   for (const entry of ['index.html', 'src/mount-app.tsx', 'src/SettingsPage.tsx']) visit(entry)
   return [...selected].sort()
 }
@@ -46,13 +46,13 @@ export function createOfflineWorker(files: readonly string[], version: string, p
 const PREFIX = 'oculyr-live-shell-v1-';
 const CACHE = PREFIX + ${JSON.stringify(version)};
 const URLS = ${JSON.stringify(files)}.map(path => new URL(path, self.registration.scope).href);
+const SHELL = new URL(self.registration.scope).href;
 const PRECACHE = ${JSON.stringify(precache)}.map(path => {
-  const url = new URL(path, self.registration.scope);
+  const url = path === 'index.html' ? SHELL : new URL(path, self.registration.scope);
   // Content-hashed assets are immutable. Reuse the HTTP cache warmed by the
   // first page instead of making it download the same bundle for installation.
   return new Request(url, { cache: path.startsWith('assets/') ? 'force-cache' : 'default' });
 });
-const SHELL = new URL('index.html', self.registration.scope).href;
 function navigationResponse(response) {
   // Pages redirects index.html to /. Chromium rejects that cached redirected
   // response for a navigation request whose redirect mode is "manual".
@@ -119,7 +119,7 @@ export function offlineShellPlugin(): Plugin {
       const manifestPath = resolve(directory, '.vite/manifest.json')
       const manifest: unknown = JSON.parse(await readFile(manifestPath, 'utf8'))
       const names = (await readdir(directory, { recursive: true })).filter(name =>
-        name.startsWith('assets/') || ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', ...LIVE_LAUNCHER_ASSETS].includes(name),
+        name.startsWith('assets/') || ['index.html', ...LIVE_LAUNCHER_ASSETS].includes(name),
       ).filter(name => !name.endsWith('.map')).sort()
       const files: string[] = []
       const hash = createHash('sha256')

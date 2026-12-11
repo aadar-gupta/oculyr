@@ -1,12 +1,15 @@
+import eye from './assets/oculyr.png?inline'
+import wordmark from './assets/oculyr-wordmark.webp?inline'
+
 // Source-image metadata reserves the correct aspect ratio; CSS determines rendered size.
 export const LIVE_WORDMARK = Object.freeze({
-  src: '/oculyr-wordmark.webp',
+  src: wordmark,
   intrinsicWidth: 256,
   intrinsicHeight: 50,
 })
 
 export const LIVE_EYE = Object.freeze({
-  src: '/oculyr.png',
+  src: eye,
   intrinsicWidth: 96,
   intrinsicHeight: 52,
 })

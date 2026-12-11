@@ -64,8 +64,8 @@ describe('public Live launcher assets', () => {
     expect(headers).toContain('/manifest.webmanifest\n  Content-Type: application/manifest+json; charset=utf-8')
     expect(headers).toContain('X-Content-Type-Options: nosniff')
     const branding = readFileSync(new URL('../src/brand-assets.ts', import.meta.url), 'utf8')
-    expect(branding).toContain("'/oculyr.png'")
-    expect(branding).toContain("'/oculyr-wordmark.webp'")
+    expect(branding).toContain("'./assets/oculyr.png?inline'")
+    expect(branding).toContain("'./assets/oculyr-wordmark.webp?inline'")
   })
   it('admits only the six named public launcher assets, not an entire icon or well-known directory', () => {
     expect(LIVE_LAUNCHER_ASSETS).toEqual([
