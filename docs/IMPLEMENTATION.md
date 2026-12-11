@@ -18,6 +18,8 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
+Live's cue screen now offers a go-to-beginning action and a pause/play toggle for BPM and Time. Going to the beginning seeks to cue one, clears any count-in and preserves whether playback is paused or running. The toggle shows a play triangle when paused. All 458 unit tests, Live lint and typecheck, both production builds and the Meta structure validator passed. Browser coverage was added for both automatic modes; the local preview server could not bind to loopback in the sandbox, so those browser cases remain unverified.
+
 Additional Live payload checkpoint of plan `340e2ca9-03a7-40ec-afd3-b3ff980a2aa7` is implemented locally against `1abd764`. Live uses pinned development-only Terser 5.51.4 with three conservative compression passes, two build workers, no unsafe transforms/property mangling and the unchanged browser target. PlaybackEngine/timeline code is no longer required by the idle receiver: a single-flight public-code loader prepares it alongside the existing screens before a received session can become ready. Transport, consume/replay policy, timing behavior and private-content persistence are unchanged.
 
 Additional payload evidence:

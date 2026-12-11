@@ -59,6 +59,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const ended = state.status === 'ended'
   const countingIn = state.countdownRemainingMs > 0
   const manual = state.mode === 'manual'
+  const paused = state.status === 'paused'
   const status = ended ? 'Finished' : state.status === 'countdown'
     ? `Count in ${state.countdownBeatsRemaining ?? Math.ceil(state.countdownRemainingMs / 1000)}`
     : state.status === 'paused' ? 'Paused' : 'Playing'
@@ -81,6 +82,18 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
     reader.current?.focus({ preventScroll: true })
     engine.restart()
     engine.start()
+  }
+
+  function toggleAutomaticPlayback() {
+    if (!active || document.hidden) return
+    if (engine.getSnapshot().status === 'paused') engine.resume()
+    else engine.pause()
+  }
+
+  function goToBeginning() {
+    if (!active || document.hidden) return
+    engine.seekCue(0)
+    reader.current?.focus({ preventScroll: true })
   }
 
   function moveManual(direction: -1 | 1) {
@@ -191,9 +204,17 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
               </div>
             </div>
           </div>
-          {ended && <ButtonGroup>
-            <LiveButton title="Restart" initialFocusEligible={false} onClick={restart} />
-          </ButtonGroup>}
+          <ButtonGroup>
+            {ended ? (
+              <LiveButton title="Restart" initialFocusEligible={false} onClick={restart} />
+            ) : (
+              <LiveButton title="<<" aria-label="Go to beginning" initialFocusEligible={false} onClick={goToBeginning} />
+            )}
+            {!ended && !manual && (
+              <LiveButton title={paused ? '▶' : '||'} aria-label={paused ? 'Resume playback' : 'Pause playback'}
+                initialFocusEligible={false} onClick={toggleAutomaticPlayback} />
+            )}
+          </ButtonGroup>
         </div>
       </div>
     </Page>

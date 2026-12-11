@@ -63,6 +63,38 @@ test('header actions are Help, Settings, Menu in visual and directional order', 
 })
 
 for (const mode of ['manual', 'bpm', 'time'] as const) {
+  if (mode !== 'manual') {
+    test(`${mode} controls pause, rewind and resume on the cue screen`, async ({ page }) => {
+      await page.clock.install()
+      await openTiming(page, mode)
+      await launch(page)
+      const duration = mode === 'bpm' ? 2000 : 4000
+      const cueCount = mode === 'bpm' ? 5 : 3
+      const cue = (index: number) => page.getByLabel(`Cue ${index} of ${cueCount}`, { exact: true })
+      const home = page.getByRole('button', { name: 'Go to beginning', exact: true })
+      const url = page.url()
+
+      await page.clock.fastForward(duration + 100)
+      await expect(cue(2)).toBeVisible()
+      await page.getByRole('button', { name: 'Pause playback', exact: true }).press('Enter')
+      await expect(page.getByRole('status')).toHaveText('Paused')
+      await page.clock.fastForward(duration * 2)
+      await expect(cue(2)).toBeVisible()
+
+      await home.press('Enter')
+      await expect(cue(1)).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('Paused')
+      await page.getByRole('button', { name: 'Resume playback', exact: true }).press('Enter')
+      await page.clock.fastForward(duration + 100)
+      await expect(cue(2)).toBeVisible()
+
+      await home.press('Enter')
+      await expect(cue(1)).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('Playing')
+      await expect(page).toHaveURL(url)
+    })
+  }
+
   test(`${mode} completion shows an on-screen Restart which starts once without navigation`, async ({ page }, info) => {
     await page.clock.install()
     if (mode === 'manual') await startManual(page)
