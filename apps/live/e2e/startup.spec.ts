@@ -14,7 +14,7 @@ test.describe('nonblocking startup', () => {
     })
     try {
       await receiveSample(page)
-      expect(fontRequested).toBe(true)
+      await expect.poll(() => fontRequested).toBe(true)
       await selectSyncMode(page, 'Manual')
       await expect(page.getByTestId('current-cue')).toHaveText('Find your rhythm.')
       await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')

@@ -21,6 +21,12 @@ html {
 
 .live-startup a { color: inherit; }
 
+.live-startup-action {
+  font: inherit;
+  color: inherit;
+  padding: 3% 5%;
+}
+
 #root {
   display: grid;
   place-items: center;

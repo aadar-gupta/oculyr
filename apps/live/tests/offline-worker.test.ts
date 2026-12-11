@@ -11,7 +11,7 @@ interface WorkerEvent {
 function fixture(files: readonly string[] = ['index.html', 'assets/app.js'], precache: readonly string[] = files) {
   const handlers = new Map<string, (event: WorkerEvent) => void>()
   const cache = {
-    addAll: vi.fn<(urls: string[]) => Promise<void>>().mockResolvedValue(undefined),
+    addAll: vi.fn<(requests: Request[]) => Promise<void>>().mockResolvedValue(undefined),
     match: vi.fn<(key: unknown) => Promise<Response | undefined>>().mockResolvedValue(undefined),
     put: vi.fn<(key: unknown, response: Response) => Promise<void>>().mockResolvedValue(undefined),
   }
@@ -24,7 +24,7 @@ function fixture(files: readonly string[] = ['index.html', 'assets/app.js'], pre
   runInNewContext(createOfflineWorker(files, 'test', precache), {
     self: { registration: { scope: 'https://oculyr.test/live/' },
       addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
-    caches, fetch, URL, Response,
+    caches, fetch, URL, Request, Response,
   })
   return { handlers, cache, caches, fetch }
 }
@@ -35,7 +35,10 @@ describe('offline worker boundaries', () => {
     let install: Promise<unknown> | undefined
     handlers.get('install')!({ waitUntil: promise => { install = promise } })
     await install
-    expect(cache.addAll).toHaveBeenCalledWith(['https://oculyr.test/live/index.html', 'https://oculyr.test/live/assets/app.js'])
+    expect(cache.addAll.mock.calls[0]![0].map(({ url, cache }) => [url, cache])).toEqual([
+      ['https://oculyr.test/live/index.html', 'default'],
+      ['https://oculyr.test/live/assets/app.js', 'force-cache'],
+    ])
     const request = { method: 'GET', mode: 'cors', url: 'https://oculyr.test/live/assets/timing.js' }
     let response: Promise<Response> | undefined
     handlers.get('fetch')!({ request, respondWith: promise => { response = promise } })
@@ -76,7 +79,7 @@ describe('offline worker boundaries', () => {
     const work: Promise<unknown>[] = []
     handlers.get('install')!({ waitUntil: promise => work.push(promise) })
     await Promise.all(work)
-    expect(cache.addAll).toHaveBeenCalledWith([
+    expect(cache.addAll.mock.calls[0]![0].map(request => request.url)).toEqual([
       'https://oculyr.test/live/index.html', 'https://oculyr.test/live/assets/app.js',
     ])
     handlers.get('activate')!({ waitUntil: promise => work.push(promise) })
@@ -162,7 +165,7 @@ describe('offline worker boundaries', () => {
 })
 
 describe('critical public asset graph', () => {
-  const branding = ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', 'settings-cog.svg', ...LIVE_LAUNCHER_ASSETS]
+  const branding = ['index.html', 'oculyr.png', 'oculyr-wordmark.webp', ...LIVE_LAUNCHER_ASSETS]
   const graph = {
     'index.html': { file: 'assets/entry.js', css: ['assets/entry.css'], assets: ['assets/font.woff2'], dynamicImports: ['src/mount-app.tsx'] },
     'src/mount-app.tsx': { file: 'assets/app.js', imports: ['shared'], dynamicImports: ['src/TimingPage.tsx'] },

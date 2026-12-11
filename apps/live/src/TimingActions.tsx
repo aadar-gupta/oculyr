@@ -1,3 +1,4 @@
+import settingsIcon from './assets/settings-cog.svg'
 import { ButtonGroup } from '@wearables-ui-toolkit/mrbd'
 import { useCallback } from 'react'
 import { LiveButton as Button } from './live-theme'
@@ -8,7 +9,7 @@ export function DialActions({ options, confirm, mode }: {
 }) {
   return <ButtonGroup>
     <Button icon={confirmIcon} aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
-    <Button title="Options" icon="/settings-cog.svg" onClick={options} />
+    <Button title="Options" icon={settingsIcon} onClick={options} />
   </ButtonGroup>
 }
 

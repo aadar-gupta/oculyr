@@ -1,18 +1,89 @@
-import typeface from './assets/noto-sans-latin.woff2'
+import { formatSessionCode } from '@oculyr/shared-types'
+import { createReceiveRuntime } from './receive-runtime'
+import type { ReceiveRuntime } from './receive-runtime'
 import { afterInitialPaint } from './startup-work'
 
+function enableStartupReceive({ receiver, config }: ReceiveRuntime) {
+  const action = document.getElementById('startup-action') as HTMLButtonElement | null
+  const status = document.getElementById('startup-status')
+  if (!import.meta.env.PROD || location.pathname !== '/' || config.kind !== 'configured' || !action || !status) {
+    return () => {}
+  }
+
+  function update() {
+    if (!action || !status) return
+    const { phase, ticket, error, cooldownUntil } = receiver.getSnapshot()
+    const pending = phase !== 'idle' && phase !== 'error'
+    action.textContent = pending ? 'End session while Live loads' : 'Start session while Live loads'
+    action.disabled = !pending && cooldownUntil > Date.now()
+    status.textContent = phase === 'waiting' && ticket ? formatSessionCode(ticket.code)
+      : phase === 'starting' ? 'Starting session…'
+        : phase === 'loading' || phase === 'ready' ? 'Loading text…' : error ?? 'Loading…'
+  }
+  function activate() {
+    const { phase } = receiver.getSnapshot()
+    if (phase !== 'idle' && phase !== 'error') receiver.end()
+    else void receiver.startSession()
+  }
+  function suppressRepeat(event: KeyboardEvent) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+  }
+  function visibilityChanged() { receiver.setVisible(!document.hidden) }
+  function leave() { receiver.end() }
+
+  receiver.start()
+  visibilityChanged()
+  const unsubscribe = receiver.subscribe(update)
+  action.addEventListener('click', activate)
+  action.addEventListener('keydown', suppressRepeat)
+  document.addEventListener('visibilitychange', visibilityChanged)
+  window.addEventListener('pagehide', leave)
+  action.hidden = false
+  if (document.activeElement === document.body && !document.hidden) action.focus({ preventScroll: true })
+  return () => {
+    unsubscribe()
+    action.removeEventListener('click', activate)
+    action.removeEventListener('keydown', suppressRepeat)
+    document.removeEventListener('visibilitychange', visibilityChanged)
+    window.removeEventListener('pagehide', leave)
+  }
+}
+
 async function mount() {
-  // Supply the toolkit's documented face locally without changing its metrics.
-  // The app's CSP independently denies its external font-registration fallback.
-  const { mountApp } = await import('./mount-app')
-  mountApp(document.getElementById('root')!)
-  afterInitialPaint(() => {
-    // The local font stays available, but its download must not take bandwidth
-    // from the JavaScript needed to make Start session actually usable.
-    const face = new FontFace('Noto Sans', `url(${typeface})`, { weight: '100 900', display: 'swap' })
-    document.fonts.add(face)
-    void face.load().catch(() => undefined)
-  })
+  const root = document.getElementById('root')!
+  const loadMount = () => import('./mount-app')
+  const runtime = createReceiveRuntime(async () => (await loadMount()).prepareSessionScreens())
+  const detachStartupReceive = enableStartupReceive(runtime)
+  let mounted = false
+  try {
+    const { mountApp } = await loadMount()
+    mountApp(root, runtime, () => {
+      if (mounted) return
+      mounted = true
+      detachStartupReceive()
+      loadFontOnUse()
+    })
+  } catch (error) {
+    detachStartupReceive()
+    runtime.receiver.dispose()
+    throw error
+  }
+}
+
+function loadFontOnUse() {
+  function detach() {
+    window.removeEventListener('keydown', load)
+    window.removeEventListener('click', load)
+    window.removeEventListener('pagehide', detach)
+  }
+  function load(event: Event) {
+    if (!event.isTrusted) return
+    detach()
+    afterInitialPaint(() => { void import('./live-font').then(({ loadLiveFont }) => loadLiveFont()).catch(() => {}) })
+  }
+  window.addEventListener('keydown', load)
+  window.addEventListener('click', load)
+  window.addEventListener('pagehide', detach, { once: true })
 }
 void mount().catch(() => {
   const root = document.getElementById('root')!

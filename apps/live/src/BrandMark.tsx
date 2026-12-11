@@ -1,3 +1,4 @@
+import settingsIcon from './assets/settings-cog.svg'
 import { ButtonGroup, InteractableBase, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import type { CSSProperties } from 'react'
 import { useLayoutEffect, useRef } from 'react'
@@ -57,7 +58,7 @@ export function BrandMark() {
         <ButtonGroup alignment="end">
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
-          <LiveButton ref={settings} aria-label="Settings" icon="/settings-cog.svg" initialFocusEligible={false}
+          <LiveButton ref={settings} aria-label="Settings" icon={settingsIcon} initialFocusEligible={false}
             disabled={location.pathname === '/settings'} onClick={() => {
               live.session?.engine.pause()
               live.interruptReceive()

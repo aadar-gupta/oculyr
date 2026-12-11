@@ -13,6 +13,7 @@ import { BrandMark } from './BrandMark'
 import { HelpProvider } from './HelpProvider'
 import { ScreenBoundary, ScreenLoading } from './ScreenBoundary'
 import { useLive } from './context'
+import type { ReceiveRuntime } from './receive-runtime'
 import {
   loadBpm, loadPerformance, loadPerformanceControls, loadSettings, loadSetup, loadTiming,
 } from './screen-loaders'
@@ -39,7 +40,7 @@ function SessionScreen({ children }: { children: ReactNode }) {
   return live.scriptFor(id) ? children : <MissingPage />
 }
 
-function LiveApp() {
+function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: () => void }) {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   useLayoutEffect(() => {
     const update = () => {
@@ -63,7 +64,7 @@ function LiveApp() {
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
           <App style={liveTheme}>
-            <LiveProvider>
+            <LiveProvider runtime={runtime} onMounted={onMounted}>
               <HelpProvider>
                 <div className="live-frame">
                   <BrandMark />

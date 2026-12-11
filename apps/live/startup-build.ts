@@ -20,9 +20,16 @@ export function startupShellPlugin(): Plugin {
         // download from HTML, not one RTT later after the tiny entry executes.
         const mount = Object.values(context.bundle ?? {}).find(item => item.type === 'chunk'
           && item.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/mount-app.tsx'))
-        if (mount) tags.push({
-          tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href: base + mount.fileName }, injectTo: 'head',
-        })
+        if (mount?.type === 'chunk') {
+          tags.push({
+            tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href: base + mount.fileName }, injectTo: 'head',
+          })
+          for (const css of mount.viteMetadata?.importedCss ?? []) {
+            tags.push({
+              tag: 'link', attrs: { rel: 'preload', as: 'style', crossorigin: '', href: base + css }, injectTo: 'head',
+            })
+          }
+        }
         return tags
       },
     },

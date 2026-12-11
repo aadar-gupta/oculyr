@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { ConnectError } from '@oculyr/api-client'
 import { createDefaultDisplay, parseDisplayPreferences } from '@oculyr/shared-types'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import type { PlaybackEngine } from '@oculyr/sync'
@@ -10,10 +9,8 @@ import type { HeaderTargets, LiveSession } from './context'
 import { registerOfflineShell } from './offline'
 import { normalizeLivePresets } from './timing-values'
 import { modeForContent, modesForContent } from './content-policy'
-import { ReceiverStore } from './receiver-store'
-import { receiveConfig } from './receive-config'
+import type { ReceiveRuntime } from './receive-runtime'
 import { navigationDepth, recordNavigation } from './live-navigation'
-import { prepareSessionScreens } from './screen-loaders'
 import { afterInitialPaint } from './startup-work'
 import { playbackRuntime } from './playback-runtime'
 
@@ -22,17 +19,10 @@ const defaultDisplay = () => parseDisplayPreferences({
   ...createDefaultDisplay(), textSize: 'medium', alignment: 'left', showTiming: false,
 })
 
-export function LiveProvider({ children }: { children: ReactNode }) {
-  const [config] = useState(() => receiveConfig({
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  }))
-  const [receiver] = useState(() => new ReceiverStore(() => config.kind === 'configured'
-    ? { start: async signal => {
-      const { startHandoff } = await import('./receive-client')
-      return startHandoff(config.options, signal)
-    } }
-    : { start: async () => { throw new ConnectError('invalid') } }, undefined, prepareSessionScreens))
+export function LiveProvider({ children, runtime, onMounted }: {
+  children: ReactNode; runtime: ReceiveRuntime; onMounted: () => void
+}) {
+  const { receiver, config } = runtime
   const receive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
   const headerTargets = useRef<HeaderTargets | null>(null)
   const registerHeaderTargets = useCallback((targets: HeaderTargets) => {
@@ -80,11 +70,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     function leaving() { clearSession() }
     hidden()
     document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leaving)
+    onMounted()
     return () => {
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leaving)
       sessionRef.current?.engine.stop(); sessionRef.current = null; receiver.dispose()
     }
-  }, [receiver, clearSession])
+  }, [receiver, clearSession, onMounted])
   useEffect(() => {
     let mounted = true
     const cancel = afterInitialPaint(() => {

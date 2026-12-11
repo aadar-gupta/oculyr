@@ -23,6 +23,7 @@ for (const width of [600, 390]) {
         elements.map(element => element.getAttribute('href') ?? ''))
       expect(preloads.some(path => /mount-app-[^/]+\.js$/.test(path))).toBe(true)
       expect(preloads.some(path => /Settings|Timing|Performance|Bpm|woff2/.test(path))).toBe(false)
+      await expect(page.locator('link[rel="preload"][as="style"][href*="/assets/mount-app-"]')).toHaveCount(1)
       expect(fontRequests).toBe(0)
       await expect(loading).toContainText('Created by: Aadar Gupta')
       await expect(credit).toHaveAttribute('href', 'https://aadargupta.com')
@@ -45,10 +46,44 @@ for (const width of [600, 390]) {
   })
 }
 
+test('the startup shell starts one real fixture session before the Toolkit loads and hands it over', async ({ page }) => {
+  let release = () => {}
+  let starts = 0
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/assets/mount-app-*.js', async route => {
+    await held
+    await route.continue().catch(() => {})
+  })
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
+  })
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const earlyStart = page.getByRole('button', { name: 'Start session while Live loads' })
+    await expect(earlyStart).toBeFocused()
+    expect(starts).toBe(0)
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    await expect(page.getByRole('status')).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3} [A-Z2-9]{3}$/)
+    const code = await page.getByRole('status').innerText()
+    expect(starts).toBe(1)
+    release()
+    await expect(page.getByTestId('session-code')).toHaveText(code)
+    expect(starts).toBe(1)
+    await page.getByRole('button', { name: 'End session', exact: true }).press('Enter')
+    await expect(page.getByTestId('session-code')).toHaveCount(0)
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+})
+
 test('a delayed local font cannot block D-pad session creation or ending', async ({ page }) => {
-  let release = () => {}; let starts = 0
+  let release = () => {}; let starts = 0; let fontRequests = 0
   const held = new Promise<void>(resolve => { release = resolve })
   await page.route('**/assets/*.woff2', async route => {
+    fontRequests++
     await held
     await route.continue().catch(() => {})
   })
@@ -60,8 +95,10 @@ test('a delayed local font cannot block D-pad session creation or ending', async
     const start = page.getByRole('button', { name: 'Start session', exact: true })
     await expect(start).toBeFocused()
     await expect(start).toBeEnabled()
+    expect(fontRequests).toBe(0)
     await start.press('Enter')
     await expect(page.getByTestId('session-code')).toBeVisible()
+    await expect.poll(() => fontRequests).toBe(1)
     expect(starts).toBe(1)
     await page.getByRole('button', { name: 'End session', exact: true }).press('Enter')
     await expect(page.getByTestId('session-code')).toHaveCount(0)
