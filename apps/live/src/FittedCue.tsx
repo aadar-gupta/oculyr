@@ -14,35 +14,41 @@ export const FittedCue = memo(function FittedCue({ text, maximum, primary = fals
     ]
     return all.slice(Math.max(0, all.indexOf(maximum)))
   }, [maximum, primary])
-  const [fit, setFit] = useState({ text, maximum, level: 0, failed: false })
-  const current = fit.text === text && fit.maximum === maximum ? fit : { text, maximum, level: 0, failed: false }
+  const dimensions = useRef({ width: 0, height: 0 })
+  const [fitRevision, setFitRevision] = useState(0)
+  const [fit, setFit] = useState({ text, maximum, fitRevision, level: 0, failed: false })
+  const current = fit.text === text && fit.maximum === maximum && fit.fitRevision === fitRevision
+    ? fit : { level: 0, failed: false }
   const { level, failed } = current
   useLayoutEffect(() => {
-    const refit = () => setFit({ text, maximum, level: 0, failed: false })
+    const outer = viewport.current
+    if (!outer) return
+    const refit = () => setFitRevision(revision => revision + 1)
+    const observer = new ResizeObserver(() => {
+      if (outer.clientWidth !== dimensions.current.width || outer.clientHeight !== dimensions.current.height) refit()
+    })
+    observer.observe(outer)
     document.fonts.addEventListener('loadingdone', refit)
-    return () => document.fonts.removeEventListener('loadingdone', refit)
-  }, [text, maximum])
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', refit)
+    }
+  }, [])
   useLayoutEffect(() => {
     const outer = viewport.current
     const inner = content.current
     if (!outer || !inner) return
-    let width = outer.clientWidth
-    let height = outer.clientHeight
+    const width = outer.clientWidth
+    const height = outer.clientHeight
+    dimensions.current = { width, height }
     if (!failed && width > 0 && height > 0
       && (inner.scrollWidth > width || inner.getBoundingClientRect().height > height)) {
       const next = level + 1
       const failed = next >= sizes.length
-      setFit({ text, maximum, level: failed ? level : next, failed })
+      setFit({ text, maximum, fitRevision, level: failed ? level : next, failed })
       if (failed) overflow?.()
     }
-    const observer = new ResizeObserver(() => {
-      if (outer.clientWidth === width && outer.clientHeight === height) return
-      width = outer.clientWidth; height = outer.clientHeight
-      setFit({ text, maximum, level: 0, failed: false })
-    })
-    observer.observe(outer)
-    return () => observer.disconnect()
-  }, [text, maximum, level, failed, sizes, overflow])
+  }, [text, maximum, fitRevision, level, failed, sizes, overflow])
   return <div ref={viewport} className="fitted-cue" data-fit-failed={failed}>
     <div ref={content} className="fitted-cue-content">
       <TextView as={primary ? 'h1' : 'p'} textStyle={failed ? TextStyle.META1 : sizes[level]}

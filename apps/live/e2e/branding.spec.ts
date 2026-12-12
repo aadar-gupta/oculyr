@@ -72,7 +72,7 @@ test('compact performance keeps the original eye and the previous/current/upcomi
   await text.press('ArrowRight')
   await text.press('ArrowRight')
   const logo = page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })
-  await expect(logo).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect(logo).toHaveAttribute('src', /^data:image\/webp;base64,/)
   await expect(logo).toBeInViewport()
   await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(page.getByTestId('previous-cue')).toHaveText('Pause')

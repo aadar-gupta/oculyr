@@ -7,7 +7,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom'
 import { BRAND } from '@oculyr/shared-types'
 import type { Script } from '@oculyr/shared-types'
-import type { PlaybackEngine } from '@oculyr/sync'
+import type { PlaybackEngine, PlaybackSnapshot } from '@oculyr/sync'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
@@ -16,6 +16,38 @@ import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
 
 const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
+
+function countdownSeconds(state: PlaybackSnapshot) {
+  return Math.ceil(state.countdownRemainingMs / 1000)
+}
+
+// Progress ticks have their own subscriber. Publish reader snapshots only when
+// one of the values rendered by the reader changes.
+function createReaderSnapshot(engine: PlaybackEngine) {
+  let previous = engine.getSnapshot()
+  return () => {
+    const next = engine.getSnapshot()
+    if (next.status !== previous.status || next.mode !== previous.mode || next.presets !== previous.presets
+      || next.cueIndex !== previous.cueIndex || next.currentCue !== previous.currentCue
+      || countdownSeconds(next) !== countdownSeconds(previous)
+      || next.countdownBeatsRemaining !== previous.countdownBeatsRemaining) previous = next
+    return previous
+  }
+}
+
+function useReaderSnapshot(engine: PlaybackEngine) {
+  const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
+  const getSnapshot = useMemo(() => createReaderSnapshot(engine), [engine])
+  return useSyncExternalStore(subscribe, getSnapshot)
+}
+
+function ScriptProgress({ engine }: { engine: PlaybackEngine }) {
+  const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
+  const getProgress = useCallback(() => engine.getSnapshot().progress, [engine])
+  const progress = useSyncExternalStore(subscribe, getProgress)
+  return <ProgressIndicator value={progress} maximumValue={1} animated={false}
+    announceUpdatesForAccessibility={false} aria-label="Script progress" />
+}
 
 export function PerformanceRoute() {
   const { id } = useParams()
@@ -52,16 +84,14 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
       cancelSelect()
     }
   }, [active])
-  const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
-  const snapshot = useCallback(() => engine.getSnapshot(), [engine])
-  const state = useSyncExternalStore(subscribe, snapshot)
+  const state = useReaderSnapshot(engine)
   const display = live.display
   const ended = state.status === 'ended'
   const countingIn = state.countdownRemainingMs > 0
   const manual = state.mode === 'manual'
   const paused = state.status === 'paused'
   const status = ended ? 'Finished' : state.status === 'countdown'
-    ? `Count in ${state.countdownBeatsRemaining ?? Math.ceil(state.countdownRemainingMs / 1000)}`
+    ? `Count in ${state.countdownBeatsRemaining ?? countdownSeconds(state)}`
     : state.status === 'paused' ? 'Paused' : 'Playing'
   const currentStyle = display.textSize === 'small' ? TextStyle.BODY2_EMPHASIZED
     : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
@@ -165,8 +195,8 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                   {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
                 </TextView>
                 <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
-                  aria-label={`${Math.ceil(state.countdownRemainingMs / 1000)} seconds remaining`}>
-                  {Math.ceil(state.countdownRemainingMs / 1000)}
+                  aria-label={`${countdownSeconds(state)} seconds remaining`}>
+                  {countdownSeconds(state)}
                 </TextView>
                 <TextView as="p" className="sync-track-title" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
               </div> : <div className={`reading-cues reading-cues-${display.layout}`}>
@@ -190,10 +220,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
         </div>
         <div className="live-action-dock">
           <div className="performance-footer">
-            {display.showProgress && (
-              <ProgressIndicator value={state.progress} maximumValue={1} animated={false}
-                announceUpdatesForAccessibility={false} aria-label="Script progress" />
-            )}
+            {display.showProgress && <ScriptProgress engine={engine} />}
             <div className="performance-meta">
               {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
                 {timingLabel}

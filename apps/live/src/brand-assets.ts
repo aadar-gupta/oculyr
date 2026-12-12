@@ -1,4 +1,4 @@
-import eye from './assets/oculyr.png?inline'
+import eye from './assets/oculyr-eye.webp?inline'
 import wordmark from './assets/oculyr-wordmark.webp?inline'
 
 // Source-image metadata reserves the correct aspect ratio; CSS determines rendered size.
