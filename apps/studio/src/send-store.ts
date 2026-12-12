@@ -299,6 +299,10 @@ export class SendStore {
     if (this.#operation && !this.#operation.dispatched) this.#operation.controller.abort()
     this.#publish({ error: null, notice: null, savedVersion: null })
   }
+  interruptBeforeAttach() {
+    const operation = this.#operation
+    if (operation?.checkSource && !operation.dispatched) operation.controller.abort()
+  }
   expire() {
     for (const receipt of this.#state.receipts) {
       // Deadline alone cannot distinguish expired from already consumed offline.

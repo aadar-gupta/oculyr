@@ -1478,3 +1478,15 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - The action is explicit and uses only the public routing code. Receiver proof, private text, and session data stay out of the clipboard.
 - Passed `PLAYWRIGHT_WORKERS=5 npm run test:browser:live` (143), including Chromium clipboard readback after click and Select and denied-clipboard feedback before Toolkit load. Also passed `npm test` (459), workspace lint, test typechecks, both production builds, the pinned Meta structure validator, and `git diff --check`. Clipboard behavior on physical glasses remains unverified.
 - Suggested commit for the combined UI changes: `fix(live): dim foreground and copy session codes`.
+
+### Studio delivery popup state
+
+- While a delivery is unresolved, a request is active, or a server cooldown applies, the popup omits the code-entry form and its submit control. Pending delivery status and cancellation stay available when the server permits them. Code entry returns when the block clears.
+- Tab switches preserve the open popup, unsubmitted code, and visible delivery state in memory. The popup still blocks a new attachment if a send was interrupted before dispatch. A previously dispatched attachment can still resolve into a receipt. Explicit close and page exit retain their existing cleanup.
+- Passed `npm test` (460), workspace lint, test typechecks, both production builds, `npm run test:browser:studio` (22), `npm run test:browser:studio:auth` (70), and `git diff --check`. Authenticated coverage checked code retention across visibility changes, hidden forms during uncertain delivery and cooldown, and restored entry after cancellation.
+- Suggested commit: `fix(studio): preserve send popup across tab switches`.
+
+### Live clipboard announcements and fresh session status
+
+- The protected cancellation regression expected a fresh waiting session to have no session status after the previous `Session ended.` message cleared. The copy action had introduced an empty element with the status role. Copy feedback now uses a polite, atomic live region dedicated to clipboard announcements. The existing protected assertion and artifact safeguards remain unchanged, and the synthetic copy test asserts there is no session status before activation.
+- Suggested commit: `fix(live): separate clipboard announcements from session status`.

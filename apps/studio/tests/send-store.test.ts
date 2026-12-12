@@ -292,6 +292,18 @@ describe('text-scoped Save and send controller', () => {
     expect(m.client.attach).not.toHaveBeenCalled()
     expect(m.store.getSnapshot()).toMatchObject({ busy: null, error: null, savedVersion: null })
   })
+  it('interrupts lookup on tab hide while keeping the saved version and interruption visible', async () => {
+    const m = fixture(); const gate = deferred<HandoffCandidate>()
+    m.client.lookup.mockReturnValueOnce(gate.promise)
+    const sending = m.send()
+    await vi.waitFor(() => expect(m.client.lookup).toHaveBeenCalledTimes(1))
+    m.store.interruptBeforeAttach()
+    expect(m.client.lookup.mock.calls[0]![1]!.aborted).toBe(true)
+    gate.resolve(m.target)
+    expect(await sending).toBe(false)
+    expect(m.client.attach).not.toHaveBeenCalled()
+    expect(m.store.getSnapshot()).toMatchObject({ busy: null, error: expect.stringContaining('interrupted'), savedVersion: 1 })
+  })
   it('retains a safe late attach receipt after dismissal without reviving presentation', async () => {
     for (const succeeds of [true, false]) {
       const m = fixture(); const gate = deferred<HandoffReceipt>()

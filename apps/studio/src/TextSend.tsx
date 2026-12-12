@@ -28,6 +28,7 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
   const tooLong = current ? cueLengthIssues(current.cues).length > 0 : false
   const busy = state.busy !== null
   const cooling = state.cooldownUntil > now
+  const canEnterCode = !busy && !cooling && !receipt
   let validCode = false
   try { normalizeSessionCode(code); validCode = true } catch { /* Keep raw input for correction, never guess. */ }
   function close() {
@@ -48,8 +49,8 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
   useEffect(() => () => { sender.dismiss() }, [sender, scriptId])
   useEffect(() => { if (open) codeInput.current?.focus() }, [open])
   useEffect(() => {
-    if (open && !busy && document.activeElement === document.body) codeInput.current?.focus()
-  }, [open, busy])
+    if (open && canEnterCode && !document.hidden && document.activeElement === document.body) codeInput.current?.focus()
+  }, [open, canEnterCode])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     function update() {
@@ -63,16 +64,16 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
         .map(receipt => Date.parse(receipt.expiresAt))].filter(deadline => deadline > time)
       if (deadlines.length) timer = setTimeout(update, Math.min(...deadlines) - time)
     }
-    function hidden() {
-      if (document.hidden) { sender.dismiss(); setCode(''); setOpen(false) }
-      else update()
+    function visibilityChanged() {
+      if (document.hidden) sender.interruptBeforeAttach()
+      update()
     }
     function leaving() { sender.dismiss(); setCode(''); setOpen(false) }
     update()
-    document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leaving)
+    document.addEventListener('visibilitychange', visibilityChanged); window.addEventListener('pagehide', leaving)
     return () => {
       if (timer) clearTimeout(timer)
-      document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leaving)
+      document.removeEventListener('visibilitychange', visibilityChanged); window.removeEventListener('pagehide', leaving)
     }
   }, [sender, open, scriptId, state.cooldownUntil, state.receipts])
   return <>
@@ -88,8 +89,8 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
     {entryIssue && <p role="alert" className="error-copy">{entryIssue}</p>}</div>
     {open && <Dialog title="Send to Live" wide returnFocus={button} onClose={close}>
       <div className="text-send-content" aria-busy={busy}>
-        <p>Start a session in Live and enter its code. Sending saves this text first.</p>
-        <p className="muted">Display settings stay in Live. Closing this popup does not cancel a pending delivery.</p>
+        {canEnterCode && <p>Start a session in Live and enter its code. Sending saves this text first.</p>}
+        <p><strong>{current?.title}</strong>{current && <> · {current.cues.length} cues</>}</p>
         {state.error && <p role="alert" className="error-copy">{state.error}</p>}
         {state.notice && <p role="status">{state.notice}</p>}
         {state.savedVersion !== null && <p className="muted">Captured text saved as version {state.savedVersion}.</p>}
@@ -98,18 +99,17 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
           : state.busy === 'lookup' ? 'Finding Live session…'
             : state.busy === 'send' ? 'Sending saved text…'
               : state.busy === 'status' ? 'Checking delivery status…' : 'Cancelling undelivered text…'}</p>}
-        <form onSubmit={event => {
+        {canEnterCode && <form onSubmit={event => {
           event.preventDefault()
-          if (!validCode || busy || cooling || receipt) return
+          if (!validCode || !canEnterCode) return
           const submitted = code
           setCode('')
           void sender.send(scriptId, submitted)
         }}>
-          <p><strong>{current?.title}</strong>{current && <> · {current.cues.length} cues</>}</p>
           <div className="session-code-row"><label className="field" htmlFor={codeId}>Live session code
             <input ref={codeInput} id={codeId} type="text" inputMode="text" autoComplete="off"
               autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={64}
-              className="session-code-input" placeholder="ABC 234 XYZ" value={code} disabled={busy || !!receipt}
+              className="session-code-input" placeholder="ABC 234 XYZ" value={code}
               aria-describedby={`${codeId}-help`} onChange={event => {
                 updateCode(event.target.value, event.target.selectionStart ?? event.target.value.length)
               }} onKeyDown={event => {
@@ -126,10 +126,10 @@ function TextSender({ scriptId, sender }: { scriptId: string; sender: SendStore 
               }} />
           </label>
           <button type="submit" className="primary session-send-button" aria-label="Send to Live" title="Send to Live"
-            disabled={!validCode || busy || cooling || !!receipt}><Send size={24} aria-hidden="true" /></button></div>
+            disabled={!validCode}><Send size={24} aria-hidden="true" /></button></div>
           <p id={`${codeId}-help`} className="muted">Nine letters and numbers, with or without the spaces. Enter only the code shown by your intended Live session.</p>
           {tooLong && <p className="error-copy">Lines over {MAX_CUE_CHARACTERS} characters can be saved, but must be split before sending to Live.</p>}
-        </form>
+        </form>}
         {receipt?.state === 'unknown' && <p className="muted">
           Check or cancel this delivery before sending another. An unknown outcome does not confirm receipt.
         </p>}

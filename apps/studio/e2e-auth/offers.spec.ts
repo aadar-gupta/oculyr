@@ -21,6 +21,13 @@ async function sent(page: Page) {
   await expect(dialog(page).getByText('Waiting for Live — last checked', { exact: true })).toBeVisible()
 }
 async function close(page: Page) { await page.keyboard.press('Escape'); await expect(dialog(page)).toHaveCount(0) }
+async function setTabHidden(page: Page, hidden: boolean) {
+  await page.evaluate(value => {
+    if (value) Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    else Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}
 async function cancel(page: Page) {
   await dialog(page).getByRole('button', { name: 'Cancel delivery', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Confirm delivery cancellation' })).toHaveCount(0)
@@ -73,6 +80,10 @@ test('sender exists only on the text page and opening or invalid code entry neve
   await code.fill('abc234xyz')
   await code.selectText()
   await code.pressSequentially('234abcxyz')
+  await expect(code).toHaveValue('234 ABC XYZ')
+  await setTabHidden(page, true)
+  await setTabHidden(page, false)
+  await expect(dialog(page)).toBeVisible()
   await expect(code).toHaveValue('234 ABC XYZ')
   const dimensions = await dialog(page).evaluate(element => ({ width: element.getBoundingClientRect().width, viewport: innerWidth }))
   expect(dimensions.width >= Math.min(650, dimensions.viewport * .9)).toBe(true)
@@ -258,13 +269,17 @@ test('uncertain attachment retains a text-scoped status and cancellation target 
     await expect(dialog(page).getByRole('button', { name: 'Check status', exact: true })).toBeEnabled()
     await page.unrouteAll({ behavior: 'wait' }); await close(page); await popup(page)
     expect(sends).toBe(1); expect(posts).toBe(1)
-    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveValue('')
-    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toBeDisabled()
-    await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeDisabled()
+    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveCount(0)
+    await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toHaveCount(0)
     await expect(dialog(page).getByRole('listitem')).toHaveCount(1)
     expect(posts).toBe(1)
     await dialog(page).getByRole('button', { name: 'Check status', exact: true }).click(); await sent(page)
+    await setTabHidden(page, true)
+    await setTabHidden(page, false)
+    await sent(page)
+    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveCount(0)
     await cancel(page); await expect(dialog(page).getByText('Delivery cancelled.', { exact: true })).toBeVisible()
+    await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toBeEnabled()
     expect(posts).toBe(1)
     expect(await receiver.consume().then(value => { value.end(); return false }, () => true)).toBe(true)
   } finally { await page.unrouteAll({ behavior: 'wait' }) }
@@ -345,7 +360,8 @@ test('a real lookup cooldown survives editor navigation without saving unrelated
   expect(status).toBe(429)
   await popup(page); await submit(page, 'ABC234XYZ')
   await expect(dialog(page).getByText(/Session cooldown: try after/)).toBeVisible()
-  await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toBeDisabled()
+  await expect(dialog(page).getByRole('button', { name: 'Send to Live', exact: true })).toHaveCount(0)
+  await expect(dialog(page).getByRole('textbox', { name: 'Live session code', exact: true })).toHaveCount(0)
   await close(page); await page.getByRole('link', { name: 'Settings', exact: true }).click(); await page.goBack(); await popup(page)
   await expect(dialog(page).getByText(/Session cooldown: try after/)).toBeVisible()
 })
