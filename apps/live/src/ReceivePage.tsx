@@ -89,6 +89,8 @@ function SessionCode({ code }: { code: string }) {
         {code}
       </TextView>
     </InteractableBase>
-    <TextView as="p" role="status" textStyle={TextStyle.META1} className="receive-copy-status">{feedback}</TextView>
+    <TextView as="p" aria-live="polite" aria-atomic="true" textStyle={TextStyle.META1} className="receive-copy-status">
+      {feedback}
+    </TextView>
   </div>
 }

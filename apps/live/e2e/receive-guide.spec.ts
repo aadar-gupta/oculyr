@@ -112,6 +112,7 @@ test('clicking or selecting the session code copies its displayed value', async 
   await page.getByRole('button', { name: 'Start session', exact: true }).press('Enter')
   const code = page.getByTestId('session-code')
   await expect(code).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
   const displayed = await code.innerText()
   const action = page.getByRole('button', { name: `Copy session code ${displayed}`, exact: true })
   await action.click()
