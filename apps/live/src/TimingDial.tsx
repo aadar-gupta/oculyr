@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { IsolatedControl } from '@wearables-ui-toolkit/mrbd'
+import { InteractableBase } from '@wearables-ui-toolkit/mrbd'
 import type { TapMode } from '@oculyr/sync'
 import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
-import { useLiveMaterial, useLiveShape } from './live-material'
+import { TimingScale } from './TimingScale'
 import { TimingDrag } from './timing-drag'
 import { adjustTiming, dialPosition, timingText } from './timing-values'
 
@@ -13,16 +13,13 @@ export function TimingDial({ mode, value, active, change, confirm }: {
   change: (value: number) => void
   confirm: () => void
 }) {
-  const material = useLiveMaterial()
-  const shape = useLiveShape()
   const surface = useRef<HTMLDivElement>(null)
   const drag = useRef(new TimingDrag())
   const latestValue = useRef(value)
-  const releasedDirection = useRef<-1 | 1 | null>(null)
   const choices = mode === 'bpm' ? STANDARD_BPM_VALUES : STANDARD_DURATION_VALUES_MS
   const position = dialPosition(value, choices)
-  const focusControl = useCallback((control: { getElement(): HTMLElement | null } | null) => {
-    if (active) control?.getElement()?.focus({ preventScroll: true })
+  const focusControl = useCallback((control: HTMLDivElement | null) => {
+    if (active) control?.focus({ preventScroll: true })
   }, [active])
 
   function finish(cancel: boolean) {
@@ -85,7 +82,12 @@ export function TimingDial({ mode, value, active, change, confirm }: {
           event.currentTarget.getBoundingClientRect().width, latestValue.current, mode)
       }}
       onKeyDownCapture={event => {
-        releasedDirection.current = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : null
+        if (!active || document.hidden || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return
+        event.preventDefault()
+        event.stopPropagation()
+        const selected = adjustTiming(latestValue.current, mode, event.key === 'ArrowRight' ? 1 : -1)
+        latestValue.current = selected
+        change(selected)
       }}
       onPointerMoveCapture={event => {
         if (!active || document.hidden || drag.current.pointerId !== event.pointerId) return
@@ -115,21 +117,12 @@ export function TimingDial({ mode, value, active, change, confirm }: {
           event.stopPropagation()
         }
       }}>
-      <IsolatedControl ref={focusControl} data-oculyr-primary="" material={material} shapeProvider={shape} width="100%"
-        value={position} minimumValue={0} maximumValue={choices.length - 1}
-        incrementPercentage={1 / (choices.length - 1)} animated={false}
-        role="slider"
+      <InteractableBase as="div" ref={focusControl} data-oculyr-primary="" className="timing-dial" tabIndex={0}
+        role="slider" aria-valuemin={0} aria-valuemax={choices.length - 1} aria-valuenow={position}
         aria-label={mode === 'bpm' ? 'BPM dial' : 'Duration dial'} aria-valuetext={timingText(value, mode)}
-        onValueChanged={next => {
-          const direction = releasedDirection.current ?? (next === position ? null : next > position ? 1 : -1)
-          releasedDirection.current = null
-          if (active && direction !== null) {
-            const selected = adjustTiming(latestValue.current, mode, direction)
-            latestValue.current = selected
-            change(selected)
-          }
-        }}
-        onClick={() => { if (active && !document.hidden) confirm() }} />
+        onClick={() => { if (active && !document.hidden) confirm() }}>
+        <TimingScale mode={mode} value={value} />
+      </InteractableBase>
     </div>
   )
 }

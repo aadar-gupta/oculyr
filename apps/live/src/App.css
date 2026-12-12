@@ -13,6 +13,18 @@
   min-inline-size: 0;
 }
 
+.receive-shell .live-action-dock {
+  min-inline-size: 0;
+  padding-block-end: calc(var(--uit-spacing-large) + var(--uit-spacing-medium));
+}
+
+.receive-dock { display: flex; justify-content: center; min-inline-size: 0; }
+.receive-code {
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .receive-content {
   display: grid;
   justify-items: center;
@@ -266,10 +278,6 @@
 .cue-stack {
   padding-inline: var(--uit-spacing-large);
   padding-block: var(--uit-spacing-small);
-  border-radius: var(--uit-corner-radius-medium);
-  background-color: color-mix(in srgb,
-    color-mix(in srgb, var(--uit-color-background-window) 92%, var(--uit-color-text-accent)) 50%,
-    transparent);
   min-inline-size: 0;
   display: grid;
   gap: var(--uit-spacing-small);
@@ -329,6 +337,12 @@
   gap: var(--uit-spacing-2xs);
   min-inline-size: 0;
   text-align: center;
+}
+
+.timing-dial { display: block; padding: var(--uit-spacing-small); }
+.timing-dial:focus-visible {
+  outline: thin solid var(--uit-color-text-accent);
+  border-radius: var(--uit-corner-radius-small);
 }
 
 .timing-scale {
@@ -419,6 +433,10 @@
 }
 
 .sync-mode-icon {
+  box-sizing: content-box;
+  border-radius: var(--uit-corner-radius-large);
+  background: color-mix(in srgb, var(--uit-color-text-primary) 12%, var(--live-bubble));
+  padding: var(--uit-spacing-small);
   display: inline-flex;
   inline-size: var(--uit-icon-large);
   block-size: var(--uit-icon-large);
@@ -451,3 +469,30 @@
 
 .tap-action-groups { display: grid; gap: var(--uit-spacing-xsmall); }
 .timing-presentation-tap .timing-focus { gap: var(--uit-spacing-2xs); }
+
+.live-frame {
+  --live-bubble: color-mix(in srgb, var(--uit-color-text-primary) 20%, var(--uit-color-background-window));
+}
+
+.live-app {
+  --uit-color-control-active: var(--live-brand-accent);
+  --uit-color-text-accent: var(--live-brand-accent);
+  --uit-color-icon-accent: var(--live-brand-accent);
+}
+
+.live-app.live-inverted {
+  color-scheme: light;
+  --uit-color-background-window: #fff;
+  --uit-color-text-primary: #080808;
+  --uit-color-text-secondary: #343434;
+  --uit-color-icon-primary: #080808;
+  --uit-color-icon-secondary: #343434;
+  --uit-color-text-accent: #134431;
+  --uit-color-icon-accent: #134431;
+  --uit-color-control-active: #134431;
+  --uit-color-border-primary: #616161;
+  --uit-color-interactive-fill-pressed: #adadad;
+}
+
+.live-inverted .live-wordmark,
+.live-inverted .live-eye { filter: invert(1); }

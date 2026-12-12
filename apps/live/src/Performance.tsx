@@ -5,7 +5,6 @@ import {
   ButtonGroup, InteractableBase, ProgressIndicator, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
-import { BRAND } from '@oculyr/shared-types'
 import type { Script } from '@oculyr/shared-types'
 import type { PlaybackEngine, PlaybackSnapshot } from '@oculyr/sync'
 import { useLive } from './context'
@@ -15,7 +14,7 @@ import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
 
-const mintTheme = { '--uit-color-text-primary': BRAND.palette.neuralMint } as CSSProperties
+const mintTheme = { '--uit-color-text-primary': 'var(--uit-color-text-accent)' } as CSSProperties
 
 function countdownSeconds(state: PlaybackSnapshot) {
   return Math.ceil(state.countdownRemainingMs / 1000)
@@ -180,7 +179,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
             pointer.current = null
           }}
           onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">
-          <InteractableBase ref={reader} as="div" tabIndex={0} role="region"
+          <InteractableBase ref={reader} as="div" tabIndex={0} role="region" data-oculyr-primary=""
             aria-label="Performance cues" className="reading-surface" onClick={openControls}
             aria-description={manual ? 'Left: previous cue. Right: next cue. Select: controls.' : 'Select: performance controls.'}>
             <div className="cue-stack" style={{ textAlign: display.alignment }}>

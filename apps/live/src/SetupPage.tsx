@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 import type { RefObject } from 'react'
 import { LivePage as Page } from './live-theme'
 import {
-  Container, IconImage, Pager, PagerOrientation, PagerPage, PaginationIndicator,
+  Container, CornerRadius, IconImage, Pager, PagerOrientation, PagerPage, PaginationIndicator,
   TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
 import type { Script, SyncMode } from '@oculyr/shared-types'
@@ -27,17 +27,27 @@ export function SetupPage({ focusTarget: focusTargetRef }: { focusTarget?: RefOb
   const index = modes.indexOf(live.modeFor(script))
   return (
     <Page headerText="Synchronization" headerMetadata={script.title} enableSystemBarInset={false}>
-      <Pager orientation={PagerOrientation.HORIZONTAL} currentPageIndex={index}
-        onPageChange={next => {
-          const mode = modes[next]
-          if (mode) live.setMode(script.id, mode)
-        }}
-        ariaLabel="Select sync method" requestInitialFocusOnMount={false} useBackButtonForHome={false}>
-        {modes.map((mode, position) => <PagerPage key={mode}>
-          <ModePage script={script} mode={mode} index={position} count={modes.length}
-            active={position === index} focusTarget={focusTargetRef} />
-        </PagerPage>)}
-      </Pager>
+      <div className="sync-layout">
+        <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
+          className="sync-track-title">{script.title.toUpperCase()}</TextView>
+        <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}
+          className="sync-heading">Synchronization</TextView>
+        <Pager orientation={PagerOrientation.HORIZONTAL} currentPageIndex={index}
+          onPageChange={next => {
+            const mode = modes[next]
+            if (mode) live.setMode(script.id, mode)
+          }}
+          ariaLabel="Select sync method" requestInitialFocusOnMount={false} useBackButtonForHome={false}>
+          {modes.map((mode, position) => <PagerPage key={mode}>
+            <ModePage script={script} mode={mode} index={position} count={modes.length}
+              active={position === index} focusTarget={focusTargetRef} />
+          </PagerPage>)}
+        </Pager>
+        <div className="sync-pagination" role="img"
+          aria-label={`${modes[index] === 'bpm' ? 'BPM' : modes[index] === 'time' ? 'Time' : 'Manual'}, ${index + 1} of ${modes.length}`}>
+          <PaginationIndicator mode="dots" pageCount={modes.length} currentPage={index} />
+        </div>
+      </div>
     </Page>
   )
 }
@@ -47,7 +57,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   focusTarget?: RefObject<HTMLDivElement | null>
 }) {
   const material = useLiveMaterial()
-  const shape = useLiveShape()
+  const shape = useLiveShape(CornerRadius.MEDIUM)
   const navigate = useNavigate()
   const location = useLocation()
   const live = useLive()
@@ -78,32 +88,23 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   }
 
   return (
-      <div className="sync-layout" aria-label={`${title} synchronization`}>
-        <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
-          className="sync-track-title">{script.title.toUpperCase()}</TextView>
-        <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}
-          className="sync-heading">Synchronization</TextView>
-        <Container ref={focusSelected} width="100%" material={material} shapeProvider={shape}
-          data-sync-mode={title}
-          data-oculyr-primary={active ? '' : undefined} onClick={confirm}>
-          <div className="sync-mode">
-            <span className="sync-direction" aria-hidden="true">
-              {index > 0 && <IconImage source={previousIcon} />}
-            </span>
-            <div className="sync-mode-copy">
-              <span className="sync-mode-icon" aria-hidden="true"><IconImage source={icon} /></span>
-              <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT}>{title}</TextView>
-              <TextView as="p" id={`sync-value-${script.id}-${mode}`} textStyle={TextStyle.BODY2}
-                textColor={TextColor.SECONDARY}>{subtitle}</TextView>
-            </div>
-            <span className="sync-direction sync-direction-next" aria-hidden="true">
-              {index < count - 1 && <IconImage source={previousIcon} />}
-            </span>
-          </div>
-        </Container>
-        <div className="sync-pagination" role="img" aria-label={`${title}, ${index + 1} of ${count}`}>
-          <PaginationIndicator mode="dots" pageCount={count} currentPage={index} />
+    <Container ref={focusSelected} width="100%" material={material} shapeProvider={shape}
+      data-sync-mode={title}
+      data-oculyr-primary={active ? '' : undefined} onClick={confirm}>
+      <div className="sync-mode">
+        <span className="sync-direction" aria-hidden="true">
+          {index > 0 && <IconImage source={previousIcon} />}
+        </span>
+        <div className="sync-mode-copy">
+          <span className="sync-mode-icon" aria-hidden="true"><IconImage source={icon} /></span>
+          <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT}>{title}</TextView>
+          <TextView as="p" id={`sync-value-${script.id}-${mode}`} textStyle={TextStyle.BODY2}
+            textColor={TextColor.SECONDARY}>{subtitle}</TextView>
         </div>
+        <span className="sync-direction sync-direction-next" aria-hidden="true">
+          {index < count - 1 && <IconImage source={previousIcon} />}
+        </span>
       </div>
+    </Container>
   )
 }

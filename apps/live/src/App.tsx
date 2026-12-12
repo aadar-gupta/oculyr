@@ -1,7 +1,7 @@
 import { App } from '@wearables-ui-toolkit/mrbd'
 import type { CSSProperties, ReactNode } from 'react'
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { BRAND } from '@oculyr/shared-types'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   ReactRouterNavigationProvider, ReactRouterPageTransition,
 } from '@wearables-ui-toolkit/mrbd/react-router'
@@ -26,14 +26,6 @@ const SetupPage = lazy(() => loadSetup().then(module => ({ default: module.Setup
 const PerformanceRoute = lazy(() => loadPerformance().then(module => ({ default: module.PerformanceRoute })))
 const PerformanceControls = lazy(() => loadPerformanceControls().then(module => ({ default: module.PerformanceControls })))
 
-const liveTheme = {
-  inlineSize: '100%',
-  blockSize: '100%',
-  '--uit-color-control-active': BRAND.palette.neuralMint,
-  '--uit-color-text-accent': BRAND.palette.neuralMint,
-  '--uit-color-icon-accent': BRAND.palette.neuralMint,
-} as CSSProperties
-
 function SessionScreen({ children }: { children: ReactNode }) {
   const { id } = useParams()
   const live = useLive()
@@ -41,6 +33,7 @@ function SessionScreen({ children }: { children: ReactNode }) {
 }
 
 function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: () => void }) {
+  const [inverted, setInverted] = useState(false)
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   useLayoutEffect(() => {
     const update = () => {
@@ -61,13 +54,15 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
     <BrowserRouter>
       <ReactRouterNavigationProvider>
         <div className="live-display" style={{
+          '--live-brand-accent': BRAND.palette.neuralMint,
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
-          <App style={liveTheme}>
+          <App style={{ inlineSize: '100%', blockSize: '100%' }}
+            className={inverted ? 'live-app live-inverted' : 'live-app'}>
             <LiveProvider runtime={runtime} onMounted={onMounted}>
               <HelpProvider>
                 <div className="live-frame">
-                  <BrandMark />
+                  <BrandMark inverted={inverted} toggleVisibility={() => setInverted(previous => !previous)} />
                   <div className="live-route">
                     <ScreenBoundary>
                       <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}

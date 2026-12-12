@@ -26,7 +26,7 @@ class MintFocusStroke extends ContainerMaterialLayer {
     ctx.save()
     ctx.globalAlpha *= alpha
     ctx.lineWidth = this.#width
-    ctx.strokeStyle = BRAND.palette.neuralMint
+    ctx.strokeStyle = getComputedStyle(ctx.canvas).getPropertyValue('--uit-color-text-accent').trim() || BRAND.palette.neuralMint
     ctx.stroke(params.getInsetStrokePath(this.#width))
     ctx.restore()
   }
@@ -36,10 +36,9 @@ class MintFocusStroke extends ContainerMaterialLayer {
 
 export function createLiveMaterial() {
   return new ContainerMaterial({
-    alphaForState: state => state === VisualState.NONE ? 0 : 1,
     layers: [
-      createLayer('oculyr-black', LayerPlacement.BACKGROUND,
-        () => ({ background: 'var(--uit-color-background-window)' }), { sortOrder: 0 }),
+      createLayer('oculyr-bubble', LayerPlacement.BACKGROUND,
+        () => ({ background: 'var(--live-bubble)' }), { sortOrder: 0 }),
       createLayer('oculyr-press', LayerPlacement.BACKGROUND,
         (state, animated) => ({
           background: 'var(--uit-color-interactive-fill-pressed)',
@@ -57,7 +56,7 @@ export function useLiveMaterial() {
   return useMemo(() => createLiveMaterial(), [])
 }
 
-export function useLiveShape() {
-  return useMemo(() => new RoundedRectangleShapeProvider(CornerRadius.XSMALL), [])
+export function useLiveShape(radius = CornerRadius.XSMALL) {
+  return useMemo(() => new RoundedRectangleShapeProvider(radius), [radius])
 }
 

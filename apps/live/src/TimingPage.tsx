@@ -20,7 +20,6 @@ import { TimingDial } from './TimingDial'
 import { TimingOptions } from './TimingOptions'
 import { HelpContext } from './help-context'
 import { TapFeedback, TimingReadout } from './TimingReadout'
-import { TimingScale } from './TimingScale'
 import { StepNavigation } from './StepNavigation'
 import { boundedNavigation, navigationDepth } from './live-navigation'
 
@@ -174,12 +173,11 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             {stage !== 'advanced' && <TimingReadout mode={mode} value={stage === 'tap' ? tap.measuredValue : value} size={stage === 'tap' ? 'medium' : 'large'} />}
             {stage === 'dial' && (
               <>
-                <TimingScale mode={mode} value={value} />
+                <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
                 <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
                   {mode === 'bpm' ? `${MIN_BPM}–${MAX_BPM} BPM`
                     : `${MIN_DURATION_MS / 1000} sec–${MAX_DURATION_MS / 60_000} min`}
                 </TextView>
-                <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
                 {(value === minimum || value === maximum) && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
                   {value === minimum ? 'Minimum reached' : 'Maximum reached'}
                 </TextView>}

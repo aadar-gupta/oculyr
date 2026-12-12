@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ButtonGroup, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { Container, CornerRadius, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import { formatSessionCode } from '@oculyr/shared-types'
 import { useNavigate } from 'react-router-dom'
 import { useLive } from './context'
-import { LiveButton, LivePage } from './live-theme'
+import { useLiveMaterial, useLiveShape } from './live-material'
+import { LivePage } from './live-theme'
+import { regularReadout, useReadoutFit } from './use-readout-fit'
 import { boundedNavigation } from './live-navigation'
 
 export function ReceivePage() {
   const live = useLive()
+  const material = useLiveMaterial()
+  const shape = useLiveShape(CornerRadius.LARGE)
   const navigate = useNavigate()
   const [now, setNow] = useState(Date.now)
   const { ticket, script, phase } = live.receive
@@ -34,13 +38,19 @@ export function ReceivePage() {
     return () => { if (timer) clearTimeout(timer); document.removeEventListener('visibilitychange', update) }
   }, [active, ticket, live.receive.cooldownUntil, expireReceive])
   const pending = phase === 'starting' || phase === 'waiting' || phase === 'loading'
+  const unavailable = !pending && (!live.receiveAvailable || live.receive.cooldownUntil > now)
   const issue = live.receiveIssue ?? live.receive.error
+  function toggleSession() {
+    if (pending) live.endSession()
+    else void live.startReceive()
+  }
+
   return <LivePage headerText="Session" enableSystemBarInset={false}>
-    <div className="live-action-shell">
+    <div className="live-action-shell receive-shell">
       <div className="receive-content live-copy">
         {ticket && phase === 'waiting' ? <>
           <TextView as="h1" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>SESSION CODE</TextView>
-          <TextView as="p" textStyle={TextStyle.BODY2_EMPHASIZED} data-testid="session-code">{formatSessionCode(ticket.code)}</TextView>
+          <SessionCode code={formatSessionCode(ticket.code)} />
           <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
             Expires at {new Date(ticket.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
           </TextView>
@@ -53,11 +63,23 @@ export function ReceivePage() {
           Try again at {new Date(live.receive.cooldownUntil).toLocaleTimeString()}
         </TextView>}
       </div>
-      <div className="live-action-dock"><ButtonGroup>
-        <LiveButton title={pending ? 'End session' : 'Start session'} data-oculyr-primary=""
-          disabled={!pending && (!live.receiveAvailable || live.receive.cooldownUntil > now)}
-          onClick={() => { if (pending) live.endSession(); else void live.startReceive() }} />
-      </ButtonGroup></div>
+      <div className="live-action-dock receive-dock">
+        <Container material={material} shapeProvider={shape} data-oculyr-primary=""
+          onClick={toggleSession} disabled={unavailable}>
+          <div className="live-copy">
+            <TextView textStyle={TextStyle.BODY2_EMPHASIZED}>{pending ? 'End session' : 'Start session'}</TextView>
+          </div>
+        </Container>
+      </div>
     </div>
   </LivePage>
+}
+
+function SessionCode({ code }: { code: string }) {
+  const { viewport, readoutRef, style } = useReadoutFit(code, regularReadout)
+  return <div className="receive-code" ref={viewport}>
+    <TextView as="p" ref={readoutRef} textStyle={style} data-testid="session-code">
+      {code}
+    </TextView>
+  </div>
 }

@@ -25,6 +25,9 @@ html {
   font: inherit;
   color: inherit;
   padding: 3% 5%;
+  border: thin solid currentColor;
+  border-radius: var(--uit-corner-radius-large);
+  background: var(--uit-color-interactive-fill-pressed);
 }
 
 #root {

@@ -6,15 +6,16 @@ import { afterInitialPaint } from './startup-work'
 function enableStartupReceive({ receiver, config }: ReceiveRuntime) {
   const action = document.getElementById('startup-action') as HTMLButtonElement | null
   const status = document.getElementById('startup-status')
-  if (!import.meta.env.PROD || location.pathname !== '/' || config.kind !== 'configured' || !action || !status) {
+  const label = document.getElementById('startup-action-label')
+  if (!import.meta.env.PROD || location.pathname !== '/' || config.kind !== 'configured' || !action || !status || !label) {
     return () => {}
   }
 
   function update() {
-    if (!action || !status) return
+    if (!action || !status || !label) return
     const { phase, ticket, error, cooldownUntil } = receiver.getSnapshot()
     const pending = phase !== 'idle' && phase !== 'error'
-    action.textContent = pending ? 'End session while Live loads' : 'Start session while Live loads'
+    label.textContent = pending ? 'End session while Live loads' : 'Start session while Live loads'
     action.disabled = !pending && cooldownUntil > Date.now()
     status.textContent = phase === 'waiting' && ticket ? formatSessionCode(ticket.code)
       : phase === 'starting' ? 'Starting session…'

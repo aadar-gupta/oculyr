@@ -37,15 +37,15 @@ test('performance follows all three HUD layouts with persistent eye and global a
   }
 })
 
-test('header actions are Help, Settings, Menu in visual and directional order', async ({ page }) => {
+test('header actions are display inversion, Help, Settings, and Menu in visual and directional order', async ({ page }) => {
   await startManual(page)
   for (const menuOpen of [false, true]) {
     if (menuOpen) await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await expect(page).toHaveURL(menuOpen ? /\/controls$/ : /\/perform$/)
     await expect(page.locator('[data-page-transition-active]')).toHaveAttribute('data-page-transition-active', 'false')
     const header = page.getByRole('banner')
-    await expect(header.getByRole('button')).toHaveCount(3)
-    const names = ['Help', 'Settings', 'Performance menu']
+    const names = ['Invert display colors', 'Help', 'Settings', 'Performance menu']
+    await expect(header.getByRole('button')).toHaveCount(names.length)
     const buttons = header.getByRole('button')
     for (let index = 0; index < names.length; index++) {
       await expect(buttons.nth(index)).toHaveAccessibleName(names[index]!)
@@ -57,10 +57,10 @@ test('header actions are Help, Settings, Menu in visual and directional order', 
       }
     }
     await buttons.nth(0).focus()
-    await page.keyboard.press('ArrowRight')
-    await expect(buttons.nth(1)).toBeFocused()
-    await page.keyboard.press('ArrowRight')
-    await expect(buttons.nth(2)).toBeFocused()
+    for (let index = 1; index < names.length; index++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(buttons.nth(index)).toBeFocused()
+    }
   }
 })
 

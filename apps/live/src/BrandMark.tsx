@@ -1,6 +1,7 @@
+import sunIcon from './assets/visibility-sun.svg'
+import moonIcon from './assets/visibility-moon.svg'
 import settingsIcon from './assets/settings-cog.svg'
 import { ButtonGroup, InteractableBase, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
-import type { CSSProperties } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { BRAND } from '@oculyr/shared-types'
@@ -13,7 +14,7 @@ import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
 
-export function BrandMark() {
+export function BrandMark({ inverted, toggleVisibility }: { inverted: boolean; toggleVisibility: () => void }) {
   const live = useLive()
   const { trigger: helpTrigger, open: helpOpen, toggle: toggleHelp, overlay: helpOverlay } = useScreenHelp()
   const home = useRef<HTMLAnchorElement>(null)
@@ -35,8 +36,7 @@ export function BrandMark() {
           : location.pathname.endsWith('/timing') ? ''
             : location.pathname.endsWith('/bpm') ? 'BPM SETUP' : 'SYNCHRONIZATION'
   return (
-    <div className="live-brand" role="banner" aria-label={BRAND.live}
-      style={{ '--uit-color-text-accent': BRAND.palette.neuralMint } as CSSProperties}>
+    <div className="live-brand" role="banner" aria-label={BRAND.live}>
       <div className={compact ? 'live-identity-compact' : 'live-identity'}>
         <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
           aria-description={live.receive.script ? 'Exit and end the current session' : 'Open session'}
@@ -56,6 +56,8 @@ export function BrandMark() {
       {location.pathname === '/' && <TextView as="h1" className="live-screen-title" textStyle={TextStyle.META1}>Live session</TextView>}
       <div className="live-brand-actions">
         <ButtonGroup alignment="end">
+          <LiveButton icon={inverted ? moonIcon : sunIcon} aria-label="Invert display colors"
+            aria-pressed={inverted} initialFocusEligible={false} onClick={toggleVisibility} />
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon={settingsIcon} initialFocusEligible={false}

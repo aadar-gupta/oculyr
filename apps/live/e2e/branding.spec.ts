@@ -81,7 +81,7 @@ test('compact performance keeps the original eye and the previous/current/upcomi
   await expect(page.getByRole('status')).toHaveCSS('clip-path', 'inset(50%)')
   await expect(page.getByRole('progressbar', { name: /Script progress/ })).toBeInViewport()
   expect(await page.getByTestId('upcoming-cue').evaluate(element =>
-    element.style.getPropertyValue('--uit-color-text-primary'))).toBe(BRAND.palette.neuralMint)
+    getComputedStyle(element).getPropertyValue('--uit-color-text-primary').trim())).toBe(BRAND.palette.neuralMint)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await capture(page, info.outputPath('branded-three-cue-performance.png'))
 })

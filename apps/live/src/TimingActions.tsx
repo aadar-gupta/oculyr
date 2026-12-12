@@ -9,7 +9,7 @@ export function DialActions({ options, confirm, mode }: {
 }) {
   return <ButtonGroup>
     <Button icon={confirmIcon} aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
-    <Button title="Options" icon={settingsIcon} onClick={options} />
+    <Button aria-label="Options" icon={settingsIcon} onClick={options} />
   </ButtonGroup>
 }
 
