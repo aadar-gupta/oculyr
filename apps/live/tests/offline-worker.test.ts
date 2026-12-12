@@ -8,7 +8,10 @@ interface WorkerEvent {
   request?: { method: string; mode: string; url: string }
 }
 
-function fixture(files: readonly string[] = ['index.html', 'assets/app.js'], precache: readonly string[] = files) {
+function fixture(
+  files: readonly string[] = ['index.html', 'assets/app.js'], precache: readonly string[] = files,
+  launcher?: Parameters<typeof createOfflineWorker>[3],
+) {
   const handlers = new Map<string, (event: WorkerEvent) => void>()
   const cache = {
     addAll: vi.fn<(requests: Request[]) => Promise<void>>().mockResolvedValue(undefined),
@@ -21,7 +24,7 @@ function fixture(files: readonly string[] = ['index.html', 'assets/app.js'], pre
     delete: vi.fn<(name: string) => Promise<boolean>>().mockResolvedValue(true),
   }
   const fetch = vi.fn<(request: unknown) => Promise<Response>>().mockImplementation(async () => new Response('online'))
-  runInNewContext(createOfflineWorker(files, 'test', precache), {
+  runInNewContext(createOfflineWorker(files, 'test', precache, launcher), {
     self: { registration: { scope: 'https://oculyr.test/live/' },
       addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
     caches, fetch, URL, Request, Response,
@@ -53,6 +56,28 @@ describe('offline worker boundaries', () => {
   })
   it('rejects a precache containing files outside the complete allowlist', () => {
     expect(() => createOfflineWorker(['index.html'], 'test', ['private.json'])).toThrow('allowlist')
+  })
+  it('installs bundled launcher bytes under their original URLs without separate fetches', async () => {
+    const path = 'manifest.webmanifest'
+    const files = ['index.html', path]
+    const bytes = Buffer.from('{"name":"Oculyr Live"}')
+    const pack = { file: 'assets/launcher-0123456789abcdef.bin', entries: [{ path, bytes: bytes.length }] }
+    const { handlers, cache, fetch } = fixture(files, files, pack)
+    fetch.mockResolvedValue(new Response(bytes))
+    let install: Promise<unknown> | undefined
+    handlers.get('install')!({ waitUntil: promise => { install = promise } })
+    await install
+    expect(cache.addAll.mock.calls[0]![0].map(request => request.url)).toEqual(['https://oculyr.test/live/'])
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      new URL('https://oculyr.test/live/assets/launcher-0123456789abcdef.bin'), { cache: 'force-cache' },
+    )
+    const [url, response] = cache.put.mock.calls[0]!
+    expect(url).toBe('https://oculyr.test/live/manifest.webmanifest')
+    expect(response.headers.get('Content-Type')).toBe('application/manifest+json; charset=utf-8')
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes)
+    expect(() => createOfflineWorker(['private.json'], 'test', ['private.json'], {
+      ...pack, entries: [{ path: 'private.json', bytes: bytes.length }],
+    })).toThrow('launcher allowlist')
   })
   it('caches only explicitly owned public launcher metadata/artwork with their response types intact', async () => {
     const { handlers, cache, fetch } = fixture(['index.html', ...LIVE_LAUNCHER_ASSETS])

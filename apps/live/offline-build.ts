@@ -40,19 +40,56 @@ export function selectPrecacheFiles(manifest: unknown, files: readonly string[])
   return [...selected].sort()
 }
 
-export function createOfflineWorker(files: readonly string[], version: string, precache: readonly string[] = files): string {
+type LauncherPack = {
+  file: string
+  entries: readonly { path: string; bytes: number }[]
+}
+
+export function createOfflineWorker(
+  files: readonly string[], version: string, precache: readonly string[] = files,
+  launcher?: LauncherPack,
+): string {
   if (precache.some(file => !files.includes(file))) throw new Error('Live precache exceeds public allowlist')
+  if (launcher && (!/^assets\/launcher-[a-f0-9]{16}\.bin$/.test(launcher.file)
+    || launcher.entries.some(({ path, bytes }) => !LIVE_LAUNCHER_ASSETS.includes(path) || !precache.includes(path)
+      || !Number.isSafeInteger(bytes) || bytes <= 0))) {
+    throw new Error('Embedded Live launcher asset exceeds the launcher allowlist')
+  }
+  const embedded = new Set(launcher?.entries.map(({ path }) => path))
   return `
 const PREFIX = 'oculyr-live-shell-v1-';
 const CACHE = PREFIX + ${JSON.stringify(version)};
 const URLS = ${JSON.stringify(files)}.map(path => new URL(path, self.registration.scope).href);
 const SHELL = new URL(self.registration.scope).href;
-const PRECACHE = ${JSON.stringify(precache)}.map(path => {
+const LAUNCHER = ${JSON.stringify(launcher ?? null)};
+const PRECACHE = ${JSON.stringify(precache.filter(path => !embedded.has(path)))}.map(path => {
   const url = path === 'index.html' ? SHELL : new URL(path, self.registration.scope);
   // Content-hashed assets are immutable. Reuse the HTTP cache warmed by the
   // first page instead of making it download the same bundle for installation.
   return new Request(url, { cache: path.startsWith('assets/') ? 'force-cache' : 'default' });
 });
+async function installShell() {
+  const cache = await caches.open(CACHE);
+  const [pack, shell] = await Promise.allSettled([loadLauncherPack(cache), cache.addAll(PRECACHE)]);
+  if (pack.status === 'rejected') throw pack.reason;
+  if (shell.status === 'rejected') throw shell.reason;
+}
+async function loadLauncherPack(cache) {
+  if (!LAUNCHER) return;
+  const response = await fetch(new URL(LAUNCHER.file, SHELL), { cache: 'force-cache' });
+  if (!response.ok) throw new Error('Live launcher bundle unavailable');
+  const data = await response.arrayBuffer();
+  const size = LAUNCHER.entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  if (data.byteLength !== size) throw new Error('Invalid Live launcher bundle size');
+  let offset = 0;
+  for (const { path, bytes } of LAUNCHER.entries) {
+    const body = data.slice(offset, offset + bytes);
+    offset += bytes;
+    const type = path.endsWith('.png') ? 'image/png'
+      : path.endsWith('.webmanifest') ? 'application/manifest+json; charset=utf-8' : 'application/json; charset=utf-8';
+    await cache.put(new URL(path, SHELL).href, new Response(body, { headers: { 'Content-Type': type } }));
+  }
+}
 function navigationResponse(response) {
   // Pages redirects index.html to /. Chromium rejects that cached redirected
   // response for a navigation request whose redirect mode is "manual".
@@ -62,7 +99,7 @@ function navigationResponse(response) {
 }
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    try { await (await caches.open(CACHE)).addAll(PRECACHE); }
+    try { await installShell(); }
     catch (error) {
       try { await caches.delete(CACHE); } catch {}
       throw error;
@@ -122,6 +159,8 @@ export function offlineShellPlugin(): Plugin {
         name.startsWith('assets/') || ['index.html', ...LIVE_LAUNCHER_ASSETS].includes(name),
       ).filter(name => !name.endsWith('.map')).sort()
       const files: string[] = []
+      const launcherEntries: { path: string; bytes: number }[] = []
+      const launcherParts: Buffer[] = []
       const hash = createHash('sha256')
       // A worker-only repair must not reuse an older worker's cache namespace.
       hash.update(createOfflineWorker([], ''))
@@ -130,6 +169,10 @@ export function offlineShellPlugin(): Plugin {
           const data = await readFile(resolve(directory, name))
           hash.update(name).update(data)
           files.push(name)
+          if (LIVE_LAUNCHER_ASSETS.includes(name)) {
+            launcherEntries.push({ path: name, bytes: data.byteLength })
+            launcherParts.push(data)
+          }
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'EISDIR') throw error
         }
@@ -137,7 +180,12 @@ export function offlineShellPlugin(): Plugin {
       if (!files.includes('index.html')) throw new Error('Offline build requires index.html')
       const precache = selectPrecacheFiles(manifest, files)
       hash.update(JSON.stringify(precache))
-      await writeFile(resolve(directory, 'sw.js'), createOfflineWorker(files, hash.digest('hex').slice(0, 16), precache))
+      const pack = Buffer.concat(launcherParts)
+      const packFile = `assets/launcher-${createHash('sha256').update(pack).digest('hex').slice(0, 16)}.bin`
+      await writeFile(resolve(directory, packFile), pack)
+      await writeFile(resolve(directory, 'sw.js'), createOfflineWorker(files, hash.digest('hex').slice(0, 16), precache, {
+        file: packFile, entries: launcherEntries,
+      }))
       await unlink(manifestPath)
     },
   }

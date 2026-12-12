@@ -214,17 +214,21 @@ test('active BPM and time can be adjusted from the menu without resetting the cu
 })
 
 test('End session stops and clears the old text before receiving a new one', async ({ page }) => {
-  for (const action of ['End session']) {
-    await startManual(page)
-    await page.keyboard.press('ArrowRight')
-    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
-    await page.getByRole('button', { name: action, exact: true }).press('Enter')
-    await expect(page).toHaveURL('/')
-    await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
-    await receiveSample(page)
-    await selectSyncMode(page, 'Manual')
-    await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
-  }
+  await startManual(page)
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
+  await expect(page).toHaveURL(/\/controls$/)
+  await expect(page.locator('[data-page-transition-active]')).toHaveAttribute('data-page-transition-active', 'false')
+  await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('button', { name: 'End session', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await receiveSample(page)
+  await selectSyncMode(page, 'Manual')
+  await expect(page.getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
 })
 
 test('HUD metadata is optional while status remains available to assistive technology', async ({ page }, info) => {
