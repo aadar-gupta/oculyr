@@ -33,7 +33,7 @@ function SessionScreen({ children }: { children: ReactNode }) {
 }
 
 function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: () => void }) {
-  const [inverted, setInverted] = useState(false)
+  const [dimForeground, setDimForeground] = useState(false)
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   useLayoutEffect(() => {
     const update = () => {
@@ -58,11 +58,11 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
           <App style={{ inlineSize: '100%', blockSize: '100%' }}
-            className={inverted ? 'live-app live-inverted' : 'live-app'}>
+            className={dimForeground ? 'live-app live-dim-foreground' : 'live-app'}>
             <LiveProvider runtime={runtime} onMounted={onMounted}>
               <HelpProvider>
                 <div className="live-frame">
-                  <BrandMark inverted={inverted} toggleVisibility={() => setInverted(previous => !previous)} />
+                  <BrandMark dimForeground={dimForeground} toggleVisibility={() => setDimForeground(previous => !previous)} />
                   <div className="live-route">
                     <ScreenBoundary>
                       <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}

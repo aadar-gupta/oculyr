@@ -1,30 +1,40 @@
 import { formatSessionCode } from '@oculyr/shared-types'
 import { createReceiveRuntime } from './receive-runtime'
 import type { ReceiveRuntime } from './receive-runtime'
+import { copySessionCode } from './copy-session-code'
 import { afterInitialPaint } from './startup-work'
 
 function enableStartupReceive({ receiver, config }: ReceiveRuntime) {
   const action = document.getElementById('startup-action') as HTMLButtonElement | null
   const status = document.getElementById('startup-status')
   const label = document.getElementById('startup-action-label')
-  if (!import.meta.env.PROD || location.pathname !== '/' || config.kind !== 'configured' || !action || !status || !label) {
+  const codeAction = document.querySelector<HTMLButtonElement>('#startup-copy-code')
+  if (!import.meta.env.PROD || location.pathname !== '/' || config.kind !== 'configured' || !action || !status || !label || !codeAction) {
     return () => {}
   }
 
   function update() {
-    if (!action || !status || !label) return
+    if (!action || !status || !label || !codeAction) return
     const { phase, ticket, error, cooldownUntil } = receiver.getSnapshot()
     const pending = phase !== 'idle' && phase !== 'error'
     label.textContent = pending ? 'End session while Live loads' : 'Start session while Live loads'
     action.disabled = !pending && cooldownUntil > Date.now()
-    status.textContent = phase === 'waiting' && ticket ? formatSessionCode(ticket.code)
-      : phase === 'starting' ? 'Starting session…'
+    const code = phase === 'waiting' && ticket ? formatSessionCode(ticket.code) : ''
+    codeAction.textContent = code
+    codeAction.hidden = !code
+    status.textContent = code ? '' : phase === 'starting' ? 'Starting session…'
         : phase === 'loading' || phase === 'ready' ? 'Loading text…' : error ?? 'Loading…'
   }
   function activate() {
     const { phase } = receiver.getSnapshot()
     if (phase !== 'idle' && phase !== 'error') receiver.end()
     else void receiver.startSession()
+  }
+  async function copyCode() {
+    if (!codeAction || !status || codeAction.hidden) return
+    const code = codeAction.textContent
+    const feedback = await copySessionCode(code)
+    if (codeAction.isConnected && !codeAction.hidden && codeAction.textContent === code) status.textContent = feedback
   }
   function suppressRepeat(event: KeyboardEvent) {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
@@ -36,6 +46,7 @@ function enableStartupReceive({ receiver, config }: ReceiveRuntime) {
   visibilityChanged()
   const unsubscribe = receiver.subscribe(update)
   action.addEventListener('click', activate)
+  codeAction.addEventListener('click', copyCode)
   action.addEventListener('keydown', suppressRepeat)
   document.addEventListener('visibilitychange', visibilityChanged)
   window.addEventListener('pagehide', leave)
@@ -44,6 +55,7 @@ function enableStartupReceive({ receiver, config }: ReceiveRuntime) {
   return () => {
     unsubscribe()
     action.removeEventListener('click', activate)
+    codeAction.removeEventListener('click', copyCode)
     action.removeEventListener('keydown', suppressRepeat)
     document.removeEventListener('visibilitychange', visibilityChanged)
     window.removeEventListener('pagehide', leave)

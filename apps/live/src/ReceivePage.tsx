@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Container, CornerRadius, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { Container, CornerRadius, InteractableBase, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import { formatSessionCode } from '@oculyr/shared-types'
 import { useNavigate } from 'react-router-dom'
 import { useLive } from './context'
 import { useLiveMaterial, useLiveShape } from './live-material'
 import { LivePage } from './live-theme'
 import { regularReadout, useReadoutFit } from './use-readout-fit'
+import { copySessionCode } from './copy-session-code'
 import { boundedNavigation } from './live-navigation'
 
 export function ReceivePage() {
@@ -50,7 +51,7 @@ export function ReceivePage() {
       <div className="receive-content live-copy">
         {ticket && phase === 'waiting' ? <>
           <TextView as="h1" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>SESSION CODE</TextView>
-          <SessionCode code={formatSessionCode(ticket.code)} />
+          <SessionCode key={ticket.id} code={formatSessionCode(ticket.code)} />
           <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
             Expires at {new Date(ticket.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
           </TextView>
@@ -77,9 +78,17 @@ export function ReceivePage() {
 
 function SessionCode({ code }: { code: string }) {
   const { viewport, readoutRef, style } = useReadoutFit(code, regularReadout)
+  const [feedback, setFeedback] = useState('')
+  async function copyCode() {
+    setFeedback(await copySessionCode(code))
+  }
   return <div className="receive-code" ref={viewport}>
-    <TextView as="p" ref={readoutRef} textStyle={style} data-testid="session-code">
-      {code}
-    </TextView>
+    <InteractableBase as="button" type="button" className="receive-code-action" aria-label={`Copy session code ${code}`}
+      onClick={() => { void copyCode() }}>
+      <TextView as="span" ref={readoutRef} textStyle={style} data-testid="session-code">
+        {code}
+      </TextView>
+    </InteractableBase>
+    <TextView as="p" role="status" textStyle={TextStyle.META1} className="receive-copy-status">{feedback}</TextView>
   </div>
 }

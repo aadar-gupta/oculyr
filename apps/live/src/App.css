@@ -25,6 +25,26 @@
   white-space: nowrap;
 }
 
+.receive-code-action {
+  display: inline-block;
+  max-inline-size: 100%;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.receive-code-action:focus-visible {
+  outline: thin solid var(--uit-color-text-accent);
+  outline-offset: var(--uit-spacing-2xs);
+}
+
+.receive-copy-status {
+  min-block-size: var(--uit-spacing-large);
+  white-space: normal;
+}
+
 .receive-content {
   display: grid;
   justify-items: center;
@@ -471,7 +491,7 @@
 .timing-presentation-tap .timing-focus { gap: var(--uit-spacing-2xs); }
 
 .live-frame {
-  --live-bubble: color-mix(in srgb, var(--uit-color-text-primary) 20%, var(--uit-color-background-window));
+  --live-bubble: color-mix(in srgb, var(--uit-color-icon-primary) 20%, var(--uit-color-background-window));
 }
 
 .live-app {
@@ -480,19 +500,9 @@
   --uit-color-icon-accent: var(--live-brand-accent);
 }
 
-.live-app.live-inverted {
-  color-scheme: light;
-  --uit-color-background-window: #fff;
-  --uit-color-text-primary: #080808;
-  --uit-color-text-secondary: #343434;
-  --uit-color-icon-primary: #080808;
-  --uit-color-icon-secondary: #343434;
-  --uit-color-text-accent: #134431;
-  --uit-color-icon-accent: #134431;
-  --uit-color-control-active: #134431;
-  --uit-color-border-primary: #616161;
-  --uit-color-interactive-fill-pressed: #adadad;
+/* The black window remains optically clear on the additive display. */
+.live-app.live-dim-foreground {
+  --uit-color-text-primary: #a3a3a3;
+  --uit-color-text-secondary: #8f8f8f;
+  --uit-color-text-accent: #79a894;
 }
-
-.live-inverted .live-wordmark,
-.live-inverted .live-eye { filter: invert(1); }

@@ -14,7 +14,7 @@ import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
 
-export function BrandMark({ inverted, toggleVisibility }: { inverted: boolean; toggleVisibility: () => void }) {
+export function BrandMark({ dimForeground, toggleVisibility }: { dimForeground: boolean; toggleVisibility: () => void }) {
   const live = useLive()
   const { trigger: helpTrigger, open: helpOpen, toggle: toggleHelp, overlay: helpOverlay } = useScreenHelp()
   const home = useRef<HTMLAnchorElement>(null)
@@ -56,8 +56,8 @@ export function BrandMark({ inverted, toggleVisibility }: { inverted: boolean; t
       {location.pathname === '/' && <TextView as="h1" className="live-screen-title" textStyle={TextStyle.META1}>Live session</TextView>}
       <div className="live-brand-actions">
         <ButtonGroup alignment="end">
-          <LiveButton icon={inverted ? moonIcon : sunIcon} aria-label="Invert display colors"
-            aria-pressed={inverted} initialFocusEligible={false} onClick={toggleVisibility} />
+          <LiveButton icon={dimForeground ? moonIcon : sunIcon} aria-label="Dim foreground for bright surroundings"
+            aria-pressed={dimForeground} initialFocusEligible={false} onClick={toggleVisibility} />
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon={settingsIcon} initialFocusEligible={false}

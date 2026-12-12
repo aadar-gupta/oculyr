@@ -1464,3 +1464,17 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Compared `647e229` against the final production build in disposable Chromium contexts at 600 × 600, 500 Kbps, 150 ms latency, and 6× CPU slowdown. Ten cold and ten warm launches per build used Brotli where applicable. Cold origin requests through worker activation fell from 15 to 10 and response bodies fell from 238,736 to 236,587 bytes. Cold Start was available at a median 664 ms and the full Toolkit UI at 3.87 s, effectively unchanged. The measured warm reloads made zero origin requests. Two identity-encoding diagnostics per build transferred 799,046 → 797,340 bytes and put the full UI near 12.2 s. The raw transfer still exceeds 300 KB.
 - `PLAYWRIGHT_WORKERS=5 npm run ci` passed locally with 459 unit tests, 142 synthetic Live browser tests including End session, 22 synthetic Studio browser tests, 402 SQL assertions plus concurrency checks, 70 Studio Auth checks, 15 private Live session checks, and Connect HTTP integration. Both builds, coverage, typechecks, lint, deployment checks, Meta's pinned structure validator, and `git diff --check` passed. No GitHub Actions run or deployment was triggered. The hosted audit grade and physical 30 Hz frame pacing remain unverified.
 - Suggested commit: `perf(live): batch offline launcher assets`.
+
+### Live foreground dimming
+
+- Replaced full palette inversion with a sun/moon text dimmer. The Toolkit window stays black in both states so the background remains optically clear on the additive display. Dimming uses nonblack gray for primary and secondary text and muted mint for accent text. The mode stays in memory and preserves a waiting or loaded session.
+- Updated the browser regression to check the black window in both modes, the dimmed and restored foreground, and an unchanged waiting code. Physical-glasses visibility and battery effects remain unverified.
+- Passed `PLAYWRIGHT_WORKERS=5 npm run test:browser:live` (142), `npm test` (459), workspace lint, test typechecks, both production builds, the pinned Meta structure validator, and `git diff --check`.
+- Suggested commit: `fix(live): dim text without filling the wearable display`.
+
+### Copy Live session code
+
+- The visible code is a copy action in both the lightweight startup shell and the loaded receive screen. Click and keyboard activation write the displayed nine-character code with its spaces to the system clipboard. The UI confirms success and shows manual-entry guidance if the Clipboard API is unavailable or denied.
+- The action is explicit and uses only the public routing code. Receiver proof, private text, and session data stay out of the clipboard.
+- Passed `PLAYWRIGHT_WORKERS=5 npm run test:browser:live` (143), including Chromium clipboard readback after click and Select and denied-clipboard feedback before Toolkit load. Also passed `npm test` (459), workspace lint, test typechecks, both production builds, the pinned Meta structure validator, and `git diff --check`. Clipboard behavior on physical glasses remains unverified.
+- Suggested commit for the combined UI changes: `fix(live): dim foreground and copy session codes`.

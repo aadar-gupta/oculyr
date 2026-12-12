@@ -65,8 +65,17 @@ test('the startup shell starts one real fixture session before the Toolkit loads
     await page.keyboard.down('Enter')
     await page.keyboard.down('Enter')
     await page.keyboard.up('Enter')
-    await expect(page.getByRole('status')).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3} [A-Z2-9]{3}$/)
-    const code = await page.getByRole('status').innerText()
+    const copy = page.getByRole('button', { name: 'Copy session code', exact: true })
+    await expect(copy).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3} [A-Z2-9]{3}$/)
+    const code = await copy.innerText()
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+      })
+    })
+    await copy.press('Enter')
+    await expect(page.getByRole('status')).toHaveText('Clipboard unavailable. Enter the code in Studio.')
+    await expect(copy).toHaveText(code)
     expect(starts).toBe(1)
     release()
     await expect(page.getByTestId('session-code')).toHaveText(code)
