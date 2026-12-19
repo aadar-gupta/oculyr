@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const pattern = () => /oculyr_claim_v1_[A-Za-z0-9_-]+|oculyr_device_v1_[A-Za-z0-9_-]{43}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g
+const pattern = () => /oculyr_guest_v1_[A-Za-z0-9_-]*|oculyr_claim_v1_[A-Za-z0-9_-]+|oculyr_device_v1_[A-Za-z0-9_-]{43}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g
 
 export function hasSecrets(text, values = []) {
   return values.some(value => value && text.includes(value)) || pattern().test(text)

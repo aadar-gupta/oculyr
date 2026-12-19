@@ -1,4 +1,4 @@
-import { CONNECT_DOCUMENT_BYTES, CONNECT_REQUEST_BYTES } from '@oculyr/shared-types'
+import { CONNECT_DOCUMENT_BYTES, CONNECT_REQUEST_BYTES, GUEST_REQUEST_BYTES } from '@oculyr/shared-types'
 import { uuid } from './mapping.js'
 
 export type ConnectErrorKind = 'auth' | 'forbidden' | 'unavailable' | 'conflict' | 'expired'
@@ -119,8 +119,15 @@ export class ConnectHttp {
       this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis)
     } catch { throw new ConnectError('invalid') }
   }
-  async request(account: boolean, path: string, body: unknown, authorization: string | null,
+  request(account: boolean, path: string, body: unknown, authorization: string | null,
     signal?: AbortSignal, lifetime?: AbortSignal, method?: 'PATCH'): Promise<unknown> {
+    return this.#request(account, path, body, authorization, signal, lifetime, method, CONNECT_REQUEST_BYTES)
+  }
+  guestAttach(body: unknown, signal?: AbortSignal, lifetime?: AbortSignal): Promise<unknown> {
+    return this.#request(false, '/guest-handoffs/attach', body, null, signal, lifetime, undefined, GUEST_REQUEST_BYTES)
+  }
+  async #request(account: boolean, path: string, body: unknown, authorization: string | null,
+    signal: AbortSignal | undefined, lifetime: AbortSignal | undefined, method: 'PATCH' | undefined, requestBytes: number): Promise<unknown> {
     const controller = new AbortController()
     const signals = [signal, lifetime].filter((item): item is AbortSignal => item !== undefined)
     const abort = () => controller.abort()
@@ -130,7 +137,7 @@ export class ConnectHttp {
     const timer = setTimeout(() => { timedOut = true; controller.abort() }, 15_000)
     try {
       const encoded = body === undefined ? undefined : JSON.stringify(body)
-      if (encoded !== undefined && new TextEncoder().encode(encoded).byteLength > CONNECT_REQUEST_BYTES) throw new ConnectError('invalid')
+      if (encoded !== undefined && new TextEncoder().encode(encoded).byteLength > requestBytes) throw new ConnectError('invalid')
       const headers = new Headers({ apikey: this.#key, 'content-type': 'application/json' })
       if (authorization !== null) headers.set('authorization', 'Bearer ' + authorization)
       const response = await this.#fetch(this.#base + (account ? 'connect-account' : 'connect') + path, {

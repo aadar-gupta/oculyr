@@ -14,6 +14,66 @@ function rejects(operation: () => unknown) {
 const owner = '11111111-1111-4111-8111-111111111111'
 const origin = 'http://127.0.0.1:4174'
 const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+
+Deno.test('guest HTTP paths preserve proof separation, route limits and account JWT boundaries', async () => {
+  const calls: { name: string; args: Record<string, unknown> }[] = []
+  let rate: unknown = 0
+  const deps = {
+    key: cryptoKey, origins: new Set([origin]),
+    user: () => { throw new Error('Guest path must not authenticate or create an account') },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      if (name === 'guest_handoff_budget' || name === 'handoff_budget') return Promise.resolve(rate)
+      if (name === 'guest_retention_ready') return Promise.resolve(true)
+      return Promise.resolve({ id: owner, expiresAt: '2030-01-01T00:00:00Z', state: 'ready' })
+    },
+  }
+  const handler = createConnectHandler(false, deps)
+  const policy = await handler(request('/guest-handoffs/policy'))
+  check(policy.status === 200 && policy.headers.get('cache-control') === 'no-store')
+  check((await policy.json()).retentionMs === 604800000)
+  check((await handler(request('/guest-handoffs/policy?cursor=' + owner))).status === 400)
+  check((await handler(request('/guest-handoffs/policy', {}, {}, 'GET'))).status === 400)
+  check((await handler(request('/guest-handoffs/policy', {}, { authorization: 'Bearer unrelated' }))).status === 400)
+  const account = createConnectHandler(true, deps)
+  const accountGuest = new Request('http://127.0.0.1/functions/v1/connect-account/guest-handoffs/lookup', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: '{"code":"ABC234XYZ"}',
+  })
+  check((await account(accountGuest)).status === 404)
+  check((await handler(request('/guest-handoffs/lookup', { code: 'abc 234 xyz' }))).status === 200)
+  const lookup = calls.filter(call => call.name === 'guest_handoff').at(-1)!
+  check(lookup.args.p_code === await hmac(cryptoKey, 'handoff:code:ABC234XYZ'))
+  const proof = 'oculyr_guest_v1_' + 'A'.repeat(43)
+  check((await handler(request(`/guest-handoffs/${owner}/status`, { proof }))).status === 200)
+  const manage = calls.filter(call => call.name === 'guest_handoff').at(-1)!
+  check(manage.args.p_sender === await digest('guest-sender:v1:' + proof))
+  check(manage.args.p_sender !== await digest('A'.repeat(43)))
+  for (const wrong of ['A'.repeat(43), 'ab'.repeat(32), 'oculyr_claim_v1_' + 'A'.repeat(43), 'oculyr_guest_v1_bad']) {
+    check((await handler(request(`/guest-handoffs/${owner}/cancel`, { proof: wrong }))).status === 400)
+  }
+  check((await handler(request(`/handoffs/${owner}/consume`, { proof }))).status === 400)
+  const text = { title: 'Synthetic', description: '', textType: 'speech', defaultMode: 'manual', presets: {},
+    cues: Array.from({ length: 500 }, (_, position) => ({ id: owner, position,
+      text: 'Synthetic large fixture', beatOverride: null, durationOverrideMs: null })) }
+  const attach = { id: owner, code: 'ABC234XYZ', senderHash: 'ab'.repeat(32), text }
+  check((await handler(request('/guest-handoffs/attach', attach))).status === 200)
+  check((await handler(request(`/handoffs/${owner}/poll`, attach))).status === 413, 'Legacy request limit changed')
+  check((await handler(request('/guest-handoffs/attach', { ...attach, ownerId: owner }))).status === 400)
+  check((await handler(request('/guest-handoffs/attach', { ...attach, text: { ...text, title: '\ud800' } }))).status === 400)
+  check((await handler(request('/guest-handoffs/attach', { ...attach, text: { ...text, cues: [{ ...text.cues[0], text: '\0' }] } }))).status === 400)
+  check((await handler(request('/guest-handoffs/attach', { ...attach, text: { ...text, cues: [] } }))).status === 400)
+  check((await handler(request('/guest-handoffs/attach', { ...attach, text: { ...text, description: 'x'.repeat(4194304) } }))).status === 413)
+  const before = calls.filter(call => call.args.p_kind === 'lookup-source').at(-1)?.args.p_subject
+  await (await handler(request('/guest-handoffs/policy', {}, { 'x-forwarded-for': '198.51.100.1' }))).body?.cancel()
+  check(calls.filter(call => call.args.p_kind === 'lookup-source').at(-1)?.args.p_subject === before)
+  rate = 7
+  const limited = await handler(request('/guest-handoffs/policy'))
+  check(limited.status === 429 && limited.headers.get('retry-after') === '7')
+  await limited.body?.cancel()
+  rate = 'invalid'
+  check((await handler(request('/guest-handoffs/policy'))).status === 503)
+})
+
 Deno.test('handoff code normalization matches the SDK and preserves legacy isolation', () => {
   for (const value of ['abc234xyz', '2bc def gh3', '2bc-def-gh3', 'ABCDEF23', 'abcd-ef23',
     null, 234567892, '', 'ABCDEFGHJ', '234567892', 'ABC 234-XYZ', ' ABC234XYZ',

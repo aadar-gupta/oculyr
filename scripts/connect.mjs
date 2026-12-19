@@ -35,6 +35,7 @@ const lock = await databaseLock()
 env.OCULYR_DB_LOCK_TOKEN = lock.token
 let runtime
 let expirySeeded=false
+let guestCounterSeeded=false
 const reportFile=`${root}/test-results/connect.xml`
 const expiredId='99999999-9999-4999-8999-999999999991'
 const expiredOfferOwner='99999999-9999-4999-8999-999999999992'
@@ -45,6 +46,19 @@ try {
   await run(process.execPath,['scripts/database.mjs','stop'])
   await run(process.execPath,['scripts/database.mjs','start'])
   await run(process.execPath,['scripts/database.mjs','reset'])
+  // Test-only aggregate visibility, never a production table-read grant.
+  await localSql(`begin;
+    create function public.oculyr_test_guest_account_counts() returns jsonb
+    language sql security definer set search_path='' as $$
+      select jsonb_build_array((select count(*) from auth.users),(select count(*) from public.profiles),
+        (select count(*) from public.user_preferences),(select count(*) from public.scripts),
+        (select count(*) from public.script_lines),(select count(*) from public.folders));
+    $$;
+    revoke all on function public.oculyr_test_guest_account_counts() from public,anon,authenticated;
+    grant execute on function public.oculyr_test_guest_account_counts() to service_role;
+    notify pgrst,'reload schema';
+    commit;`)
+  guestCounterSeeded=true
   let status
   try {
     status = JSON.parse(await run(`${root}/node_modules/.bin/supabase`,
@@ -72,13 +86,16 @@ try {
   expirySeeded=true
   runtime = await startLocalConnect(env)
   secrets.push(runtime.hashKey)
+  // Generated local-only signing material lets fixtures avoid spending the
+  // receiver's separately tested five-start quota. Never print or persist it.
+  env.OCULYR_CONNECT_HASH_KEY = runtime.hashKey
   await run(process.execPath,['scripts/database.mjs','verify'])
   await run('npm',['run','build:packages'])
   await run('deno',['check','--frozen','--config','supabase/functions/deno.json','supabase/functions/connect/index.ts','supabase/functions/connect-account/index.ts'])
   await run('deno',['lint','--config','supabase/functions/deno.json','supabase/functions','supabase/tests/functions'])
   try {
     await run('deno',['test','--frozen','--config','supabase/tests/functions/deno.json','--junit-path',reportFile,
-      '--allow-net=127.0.0.1:55321','--allow-env=OCULYR_CONNECT_PUBLIC_KEY,OCULYR_CONNECT_SERVICE_KEY,OCULYR_CONNECT_PASSWORD,OCULYR_CONNECT_EXPIRED_PROOF',
+      '--allow-net=127.0.0.1:55321','--allow-env=OCULYR_CONNECT_PUBLIC_KEY,OCULYR_CONNECT_SERVICE_KEY,OCULYR_CONNECT_PASSWORD,OCULYR_CONNECT_EXPIRED_PROOF,OCULYR_CONNECT_HASH_KEY',
       'supabase/tests/functions'])
   } finally {
     const report=await readFile(reportFile,'utf8').catch(()=>null)
@@ -92,6 +109,7 @@ try {
   try {
     try {
       await runtime?.stop()
+      if(guestCounterSeeded) await localSql('drop function public.oculyr_test_guest_account_counts();')
       if(expirySeeded) await localSql(`delete from private.pairing_requests where id='${expiredId}';
         delete from private.session_handoffs where id='${expiredId}';
         delete from auth.users where id='${expiredOfferOwner}';`)

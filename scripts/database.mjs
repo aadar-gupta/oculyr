@@ -70,6 +70,20 @@ async function verifyBindings() {
   }
 }
 
+async function verifyRetentionScheduler() {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const result = await docker(['exec','supabase_db_oculyr-local','psql','-X','-U','postgres',
+      '-d','postgres','-Atq','-v','ON_ERROR_STOP=1','-c',
+      "set statement_timeout='2s'; select public.guest_retention_ready();"])
+    if (result.code === 0 && result.output.trim().split('\n').at(-1) === 't') {
+      console.log('Verified local scheduled-retention execution and health.')
+      return
+    }
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+  throw new Error('Local scheduled retention is unavailable or unhealthy; required database gate refused.')
+}
+
 function redact(text) {
   return text.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[redacted database URL]')
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted token]')
@@ -112,7 +126,7 @@ try {
     }
     await rm(`${localRoot}/supabase/functions`, { recursive: true, force: true })
     // Explicit source roster: never stage a developer's function .env or link cache.
-    for (const file of ['deno.json','deno.lock','_shared/core.ts','_shared/handler.ts','_shared/handoff.ts','_shared/handoff-code.ts','_shared/offers.ts',
+    for (const file of ['deno.json','deno.lock','_shared/core.ts','_shared/handler.ts','_shared/handoff.ts','_shared/handoff-code.ts','_shared/offers.ts','_shared/guest.ts',
       '_shared/runtime.ts','connect/index.ts','connect-account/index.ts']) {
       await mkdir(`${localRoot}/supabase/functions/${file.slice(0,file.lastIndexOf('/') + 1)}`, { recursive: true })
       await cp(`${root}/supabase/functions/${file}`, `${localRoot}/supabase/functions/${file}`)
@@ -123,7 +137,7 @@ try {
   if (action === 'verify') await verifyBindings()
   if (action === 'stop') await cli(['stop', '--project-id', 'oculyr-local'], true)
   if (action === 'reset') { await verifyBindings(); await cli(['db', 'reset', '--local', '--no-seed', '--yes']) }
-  if (action === 'test') { await verifyBindings(); await cli(['test', 'db', '--local']) }
+  if (action === 'test') { await verifyBindings(); await verifyRetentionScheduler(); await cli(['test', 'db', '--local']) }
   if (action === 'lint') { await verifyBindings(); await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning']) }
   if (action === 'check') {
     await cli(['start'], true)
@@ -131,6 +145,7 @@ try {
     await cli(['db', 'reset', '--local', '--no-seed', '--yes'])
     await verifyBindings()
     await cli(['db', 'lint', '--local', '--schema', 'public,private', '--fail-on', 'warning'])
+    await verifyRetentionScheduler()
     await cli(['test', 'db', '--local'])
     await import('./database-concurrency.mjs')
     await new Promise((resolve,reject) => {

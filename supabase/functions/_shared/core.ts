@@ -57,12 +57,12 @@ export async function hmac(key: CryptoKey, value: string) {
   const bytes = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value))
   return '\\x' + Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
-export async function readJson(request: Request) {
+export async function readJson(request: Request, limit = REQUEST_BYTES) {
   if (!/^application\/json(?:\s*;.*)?$/i.test(request.headers.get('content-type') ?? '')) {
     throw new HttpError(415, 'json_required')
   }
   const length = request.headers.get('content-length')
-  if (length && (!/^\d+$/.test(length) || Number(length) > REQUEST_BYTES)) throw new HttpError(413, 'request_too_large')
+  if (length && (!/^\d+$/.test(length) || Number(length) > limit)) throw new HttpError(413, 'request_too_large')
   const reader = request.body?.getReader()
   if (!reader) throw new HttpError(400, 'invalid_request')
   const chunks: Uint8Array[] = []
@@ -76,7 +76,7 @@ export async function readJson(request: Request) {
       const next = await Promise.race([reader.read(), deadline])
       if (next.done) break
       size += next.value.byteLength
-      if (size > REQUEST_BYTES) throw new HttpError(413, 'request_too_large')
+      if (size > limit) throw new HttpError(413, 'request_too_large')
       chunks.push(next.value)
     }
     const bytes = new Uint8Array(size)

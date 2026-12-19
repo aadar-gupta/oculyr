@@ -187,6 +187,70 @@ try {
   await success(`update private.session_handoffs set expires_at=clock_timestamp()+interval '2 seconds' where id='${blocked}';`)
   await contended(`select id from public.scripts where id='${script}' for update`,attach(blocked,'b9')+';','P0410',2100)
   console.log('PASS: attachment rechecks expiry after waiting for the saved-script lock.')
+  const guestText=JSON.stringify({title:'Synthetic guest race',description:'',textType:'speech',defaultMode:'manual',
+    presets:{bpm:{bpm:120,beatsPerCue:4,countdownBeats:0,startOffsetMs:0},
+      time:{durationMs:4000,countdownMs:0,startOffsetMs:0},manual:{countdownMs:0,startCueIndex:0}},
+    cues:[{id:randomUUID(),position:0,text:'Synthetic guest cue',beatOverride:null,durationOverrideMs:null}]})
+  const guestAttach=(request,code,sender='e1')=>`select public.guest_handoff('attach','${request}',${hash(code)},${hash(sender)},'${guestText}')`
+  const guestManage=(request,action='status',sender='e1')=>`select public.guest_handoff('${action}','${request}',null,${hash(sender)})`
+  const accountWins=await handoff('d1','d2')
+  await contended(attach(accountWins,'d1'),guestAttach(accountWins,'d1')+';','P0002')
+  console.log('PASS: account attachment wins against a blocked guest without changing account ownership.')
+  const guestWins=await handoff('d3','d4')
+  await contended(guestAttach(guestWins,'d3'),attach(guestWins,'d3')+';','P0002')
+  console.log('PASS: guest attachment wins against a blocked account without creating account data.')
+  const guestRace=await handoff('d5','d6')
+  await contended(guestAttach(guestRace,'d5'),guestAttach(guestRace,'d5','e2')+';','P0002')
+  console.log('PASS: competing guest attachment proofs select exactly one sender.')
+  const guestStatus=await handoff('d7','d8')
+  const statusAfterAttach=await contended(guestAttach(guestStatus,'d7'),guestManage(guestStatus)+';','success')
+  assert.match(statusAfterAttach.loser,/"state": "ready"/)
+  console.log('PASS: guest status waits behind attachment and authenticates the committed sender.')
+  const guestCancel=await handoff('d9','da')
+  const cancelAfterAttach=await contended(guestAttach(guestCancel,'d9'),guestManage(guestCancel,'cancel')+';','success')
+  assert.match(cancelAfterAttach.loser,/"state": "cancelled"/)
+  console.log('PASS: guest cancellation queued behind attachment cannot lose management authority prematurely.')
+  const cancelBeforeConsume=await handoff('db','dc')
+  await success(guestAttach(cancelBeforeConsume,'db')+';')
+  await contended(guestManage(cancelBeforeConsume,'cancel'),
+    `select public.handoff_receive('${cancelBeforeConsume}',${hash('dc')},'consume');`,'P0002')
+  console.log('PASS: a receive waiting behind guest cancellation cannot retrieve the snapshot.')
+  const consumeBeforeCancel=await handoff('dd','de')
+  await success(guestAttach(consumeBeforeCancel,'dd')+';')
+  const actualConsumed=await contended(`select public.handoff_receive('${consumeBeforeCancel}',${hash('de')},'consume')`,
+    guestManage(consumeBeforeCancel,'cancel')+';','success')
+  assert.match(actualConsumed.loser,/"state": "consumed"/)
+  console.log('PASS: guest cancellation waiting behind consumption reports the actual consumed state.')
+  const healthRace=await handoff('df','e0')
+  try {
+    await contended(`select id from private.session_handoffs where id='${healthRace}' for update;
+      select cron.alter_job((select jobid from cron.job where jobname='oculyr-handoff-cleanup-v1'),active:=false)`,
+      guestAttach(healthRace,'df')+';','55000')
+  } finally {await success("select cron.alter_job((select jobid from cron.job where jobname='oculyr-handoff-cleanup-v1'),active:=true);")}
+  console.log('PASS: a guest attach waiting on a row lock rechecks disabled cleanup before accepting content.')
+  const expiredGuest=await handoff('e3','e4')
+  await contended(`update private.session_handoffs set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${expiredGuest}'`,
+    guestAttach(expiredGuest,'e3')+';','P0002',250)
+  console.log('PASS: waiting guest attachment rechecks access expiry after lock release.')
+  const swept=randomUUID();handoffs.push(swept)
+  await success(`insert into private.session_handoffs(id,attachment_kind,guest_sender_hash,state,created_at,expires_at)
+    values ('${swept}','guest',${hash('e5')},'expired',clock_timestamp()-interval '6 days 1 hour',
+      clock_timestamp()-interval '6 days 55 minutes');`)
+  const held=sql(`begin;select id from private.session_handoffs where id='${swept}' for update;select 'LOCKED';`,true)
+  await held.locked
+  try {
+    await success('select private.cleanup_handoffs();')
+    assert.match(await success(`select exists(select 1 from private.session_handoffs where id='${swept}');`),/t/)
+    assert.match(await success('select public.guest_retention_ready();'),/f/)
+  } finally {held.commit();await held.done}
+  let deleted=false
+  for(let attempt=0;attempt<100;attempt++){
+    const observed=await success(`select exists(select 1 from private.session_handoffs where id='${swept}');`)
+    if(observed.trim().split('\n').at(-1)==='f'){deleted=true;break}
+    await new Promise(resolve=>setTimeout(resolve,200))
+  }
+  assert.ok(deleted,'Real scheduled cleanup must remove old guest rows without request traffic or a manual sweep after unlock')
+  console.log('PASS: locked-row retention fails closed, then the real scheduled janitor deletes it without handoff traffic.')
   const qrSnapshot=randomUUID()
   await contended(issueOffer(qrSnapshot,'c1'),
     `begin;update public.scripts set title='QR after' where id='${script}';
