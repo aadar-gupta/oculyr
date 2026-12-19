@@ -9,7 +9,7 @@ select is(to_regprocedure('private.touch_referencing_setlists()'),null::regproce
 select is((select count(*) from pg_trigger where tgrelid='public.scripts'::regclass
   and tgname='invalidate_setlists'),0::bigint,'Script deletion has no retired trigger');
 select is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and c.relkind='r'),6::bigint,'Only current public application tables remain');
+  where n.nspname='public' and c.relkind='r'),7::bigint,'Only current public application tables remain, including sports preferences');
 
 select pg_temp.login('11111111-1111-4111-8111-111111111111');
 set local role authenticated;

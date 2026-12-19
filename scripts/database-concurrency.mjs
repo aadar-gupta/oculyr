@@ -34,7 +34,7 @@ async function succeeds(text) {
   return result.output
 }
 try {
-  await succeeds(`insert into auth.users(id) values ('${actor}');
+  await succeeds(`insert into auth.users(id,email_confirmed_at) values ('${actor}',clock_timestamp());
     insert into public.scripts(id,owner_id,title) values ('${script}','${actor}','Initial');`)
   {
     const call = `public.save_script('${script}',0,'{"title":"Winner"}','[]')`
@@ -47,6 +47,20 @@ try {
     assert.match(loser.errors, /40001/, 'Competing writer must specifically fail the version check')
     assert.match(await succeeds(`select title || ':' || version from public.scripts where id='${script}';`), /Winner:1/)
     console.log('PASS: concurrent script saves commit one winner and reject the stale writer.')
+  }
+  for (const version of [0, 1]) {
+    const focus = JSON.stringify([{ sport: 'cricket', provider: 'test', kind: 'team', id: `team-${version}` }])
+    const call = `public.save_sports_preferences(${version},'${focus}'::jsonb)`
+    const first = sql(`begin; ${auth} select ${call}; select 'LOCKED'; select pg_sleep(1); commit;`)
+    await Promise.race([first.locked, first.done.then(() => { throw new Error('Sports writer exited before lock marker') })])
+    const second = sql(`begin; ${auth} select ${call}; commit;`)
+    const [winner, loser] = await Promise.all([first.done, second.done])
+    assert.equal(winner.code, 0, 'First sports writer must commit')
+    assert.notEqual(loser.code, 0, 'Competing sports writer must fail')
+    assert.match(loser.errors, /40001/, 'Queued sports writer must recheck the locked version')
+    assert.match(await succeeds(`select version from public.user_sports_preferences where owner_id='${actor}';`),
+      new RegExp(`\\b${version + 1}\\b`))
+    console.log(`PASS: concurrent sports ${version === 0 ? 'first saves' : 'updates'} commit one winner and reject stale writes.`)
   }
 } finally {
   await succeeds(`delete from auth.users where id='${actor}';`)
