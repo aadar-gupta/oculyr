@@ -1,7 +1,7 @@
 import { expect, headerAction, noOverflow, openTiming, pressButton, test } from './fixtures.js'
 
 test('D-pad traversal scrolls only Settings and reaches both true list boundaries', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/receive')
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))

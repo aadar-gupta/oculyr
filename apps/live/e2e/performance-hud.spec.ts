@@ -223,7 +223,7 @@ test('End session stops and clears the old text before receiving a new one', asy
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('button', { name: 'End session', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/receive')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
   await receiveSample(page)

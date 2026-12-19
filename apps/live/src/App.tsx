@@ -8,6 +8,7 @@ import {
 import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
 import { LiveProvider } from './LiveProvider'
 import { ReceivePage } from './ReceivePage'
+import { LibraryPage } from './LibraryPage'
 import { MissingPage } from './MissingPage'
 import { BrandMark } from './BrandMark'
 import { HelpProvider } from './HelpProvider'
@@ -70,7 +71,9 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
                         {({ location }) => (
                           <Suspense fallback={<ScreenLoading />}>
                             <Routes location={location}>
-                              <Route path="/" element={<ReceivePage />} />
+                              <Route path="/" element={<LibraryPage />} />
+                              <Route path="/folders/:folderId" element={<LibraryPage />} />
+                              <Route path="/receive" element={<ReceivePage />} />
                               <Route path="/settings" element={<SettingsPage />} />
                               <Route path="/scripts/:id" element={<SessionScreen><SetupPage focusTarget={syncFocus} /></SessionScreen>} />
                               <Route path="/scripts/:id/bpm" element={<SessionScreen><BpmPage /></SessionScreen>} />

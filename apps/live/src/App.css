@@ -1,3 +1,10 @@
+.library-copy {
+  padding: var(--uit-spacing-large);
+}
+
+.live-brand.live-brand-library {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 .live-display {
   inline-size: var(--live-display-width);
   block-size: var(--live-display-height);
@@ -242,7 +249,8 @@
 }
 
 .live-brand-actions {
-  margin-inline-start: auto;
+  margin-inline-start: 0;
+  justify-self: stretch;
   min-inline-size: 0;
   grid-column: 2;
   grid-row: 1;

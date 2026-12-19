@@ -3,13 +3,13 @@ import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, openTiming, pressButton, selectSyncMode, startManual, test } from './fixtures.js'
 
 test('session entry does not request a camera or offer arbitrary URL input', async ({ page }, info) => {
-  await visitLive(page, '/')
+  await visitLive(page, '/receive')
   await expect(page.locator('video')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
   await capture(page, info.outputPath('receive-session-entry.png'))
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/receive')
 })
 
 test('one complete Select on the cue reader opens controls only once', async ({ page }, info) => {

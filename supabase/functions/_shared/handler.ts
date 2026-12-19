@@ -5,6 +5,7 @@ import {
 import { handoffRequest } from './handoff.ts'
 import { offerRequest } from './offers.ts'
 import { guestRequest } from './guest.ts'
+import { glassesRequest } from './glasses.ts'
 
 export interface ConnectDependencies {
   rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>
@@ -59,7 +60,9 @@ export function createConnectHandler(account: boolean, deps: ConnectDependencies
         return auth.slice(7)
       }
       let result: unknown
-      if (path.startsWith('/guest-handoffs/')) {
+      if (path.startsWith('/glasses/')) {
+        result = await glassesRequest(account, request, path, deps)
+      } else if (path.startsWith('/guest-handoffs/')) {
         if (account) throw new HttpError(404, 'unavailable')
         result = await guestRequest(request, path, deps)
       } else if (path === '/offers' || path.startsWith('/offers/')) {

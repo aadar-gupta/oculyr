@@ -15,7 +15,7 @@ async function noInternalScrolling(page: Page) {
 }
 
 test('the Meta display fills its 600 square viewport without scrolling or scaling controls', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/receive')
   await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
   await noInternalScrolling(page)
   const frame = (await page.locator('.live-frame').boundingBox())!

@@ -17,6 +17,7 @@ const cue='88888888-8888-4888-8888-888888888885'
 const hash=n=>`decode(repeat('${n}',32),'hex')`
 let sessionNumber=0
 const handoffs=[]
+const glassesRequests=[]
 function sql(text,hold=false) {
   const application=`oculyr-connect-${process.pid}-${sessionNumber++}`
   const child=spawn('docker',['exec','-i','supabase_db_oculyr-local','psql','-X','-U','postgres','-d','postgres',
@@ -251,6 +252,32 @@ try {
   }
   assert.ok(deleted,'Real scheduled cleanup must remove old guest rows without request traffic or a manual sweep after unlock')
   console.log('PASS: locked-row retention fails closed, then the real scheduled janitor deletes it without handoff traffic.')
+  const glasses=async(code,proof)=>{
+    const result=await success(`select public.glasses_pair('start',p_code:=${hash(code)},p_proof:=${hash(proof)},p_name:='Synthetic race glasses')->>'id';`)
+    const id=result.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
+    assert.ok(id);glassesRequests.push(id);return id
+  }
+  const glassesApprove=(id,code,owner=actor)=>`select public.glasses_account('${owner}','approve','${id}',${hash(code)})`
+  const glassesExchange=(id,proof,token)=>`select public.glasses_pair('exchange','${id}',p_proof:=${hash(proof)},p_credential:=${hash(token)})`
+  const glassesRace=await glasses('e6','e7')
+  await contended(glassesApprove(glassesRace,'e6'),glassesApprove(glassesRace,'e6',other)+';','P0002')
+  console.log('PASS: competing glasses approvals select one verified owner.')
+  await contended(glassesExchange(glassesRace,'e7','e8'),glassesExchange(glassesRace,'e7','e9')+';','P0002')
+  console.log('PASS: glasses exchange is atomic and cannot replay its one-time credential.')
+  await contended(`select public.glasses_account('${actor}','revoke',
+    (select connection_id from private.glasses_pairings where id='${glassesRace}'))`,
+    `select public.glasses_read(${hash('e8')},'text','${script}');`,'28000')
+  console.log('PASS: library reads waiting behind glasses revocation receive no text.')
+  const glassesExpiry=await glasses('ea','eb')
+  await success(glassesApprove(glassesExpiry,'ea')+';')
+  await contended(`update private.glasses_pairings set expires_at=clock_timestamp()+interval '200 milliseconds' where id='${glassesExpiry}'`,
+    glassesExchange(glassesExpiry,'eb','ec')+';','P0410',250)
+  console.log('PASS: glasses exchange rechecks expiry after a protected lock wait.')
+  const glassesCancel=await glasses('ed','ee')
+  await success(glassesApprove(glassesCancel,'ed')+';')
+  await contended(`select public.glasses_pair('cancel','${glassesCancel}',p_proof:=${hash('ee')})`,
+    glassesExchange(glassesCancel,'ee','ef')+';','P0002')
+  console.log('PASS: glasses cancellation winning exchange revokes its pending connection.')
   const qrSnapshot=randomUUID()
   await contended(issueOffer(qrSnapshot,'c1'),
     `begin;update public.scripts set title='QR after' where id='${script}';
@@ -287,5 +314,6 @@ try {
       delete from private.pairing_requests where code_hash in (${hash('91')},${hash('97')});
       delete from private.connect_budgets where subject=${hash('a2')};`)
     if(handoffs.length) await success(`delete from private.session_handoffs where id in (${handoffs.map(id=>`'${id}'`).join(',')});`)
+    if(glassesRequests.length) await success(`delete from private.glasses_pairings where id in (${glassesRequests.map(id=>`'${id}'`).join(',')});`)
   } finally {await lock.release()}
 }

@@ -37,7 +37,7 @@ for (const width of [600, 390]) {
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
       await capture(page, info.outputPath(`startup-credit-${width}.png`))
       release()
-      await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
+      await expect(page.getByRole('button', { name: 'Connect glasses', exact: true })).toBeFocused()
       await expect(loading).toHaveCount(0)
     } finally {
       release()
@@ -55,11 +55,11 @@ test('the startup shell starts one real fixture session before the Toolkit loads
     await route.continue().catch(() => {})
   })
   page.on('request', request => {
-    if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
+    if (request.method() === 'POST' && request.url().endsWith('/connect/glasses/pairings')) starts++
   })
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    const earlyStart = page.getByRole('button', { name: 'Start session while Live loads' })
+    const earlyStart = page.getByRole('button', { name: 'Connect glasses while Live loads' })
     await expect(earlyStart).toBeFocused()
     expect(starts).toBe(0)
     await page.keyboard.down('Enter')
@@ -78,10 +78,10 @@ test('the startup shell starts one real fixture session before the Toolkit loads
     await expect(copy).toHaveText(code)
     expect(starts).toBe(1)
     release()
-    await expect(page.getByTestId('session-code')).toHaveText(code)
+    await expect(page.getByTestId('glasses-code')).toHaveText(code)
     expect(starts).toBe(1)
-    await page.getByRole('button', { name: 'End session', exact: true }).press('Enter')
-    await expect(page.getByTestId('session-code')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Cancel connection', exact: true }).press('Enter')
+    await expect(page.getByTestId('glasses-code')).toHaveCount(0)
   } finally {
     release()
     await page.unrouteAll({ behavior: 'wait' })
@@ -97,20 +97,20 @@ test('a delayed local font cannot block D-pad session creation or ending', async
     await route.continue().catch(() => {})
   })
   page.on('request', request => {
-    if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
+    if (request.method() === 'POST' && request.url().endsWith('/connect/glasses/pairings')) starts++
   })
   try {
     await page.goto('/')
-    const start = page.getByRole('button', { name: 'Start session', exact: true })
+    const start = page.getByRole('button', { name: 'Connect glasses', exact: true })
     await expect(start).toBeFocused()
     await expect(start).toBeEnabled()
     expect(fontRequests).toBe(0)
     await start.press('Enter')
-    await expect(page.getByTestId('session-code')).toBeVisible()
+    await expect(page.getByTestId('glasses-code')).toBeVisible()
     await expect.poll(() => fontRequests).toBe(1)
     expect(starts).toBe(1)
-    await page.getByRole('button', { name: 'End session', exact: true }).press('Enter')
-    await expect(page.getByTestId('session-code')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Cancel connection', exact: true }).press('Enter')
+    await expect(page.getByTestId('glasses-code')).toHaveCount(0)
     await expect(start).toBeFocused()
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }) }
 })
@@ -126,7 +126,7 @@ test('the handoff transport loads only on Start and ending during its download n
     if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
   })
   try {
-    await page.goto('/')
+    await page.goto('/receive')
     const start = page.getByRole('button', { name: 'Start session', exact: true })
     await expect(start).toBeFocused()
     expect(downloads).toBe(0)

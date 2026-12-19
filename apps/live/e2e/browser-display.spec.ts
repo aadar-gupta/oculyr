@@ -18,7 +18,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 1000
       if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++
     })
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/receive')
     const start = page.getByRole('button', { name: 'Start session', exact: true })
     await expect(start).toBeFocused()
     await centeredDisplay(page)

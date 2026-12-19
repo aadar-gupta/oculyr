@@ -13,17 +13,22 @@ import type { ReceiveRuntime } from './receive-runtime'
 import { navigationDepth, recordNavigation } from './live-navigation'
 import { afterInitialPaint } from './startup-work'
 import { playbackRuntime } from './playback-runtime'
+import { connectionStorageKey } from './library-store'
 
 const RENDER_INTERVAL_MS = 100
 const defaultDisplay = () => parseDisplayPreferences({
   ...createDefaultDisplay(), textSize: 'medium', alignment: 'left', showTiming: false,
 })
+const noSubscribe = () => () => {}
+const noLibrary = () => null
 
 export function LiveProvider({ children, runtime, onMounted }: {
   children: ReactNode; runtime: ReceiveRuntime; onMounted: () => void
 }) {
-  const { receiver, config } = runtime
-  const receive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
+  const { receiver, config, library: libraryStore } = runtime
+  const legacyReceive = useSyncExternalStore(receiver.subscribe, receiver.getSnapshot)
+  const library = useSyncExternalStore(libraryStore?.subscribe ?? noSubscribe, libraryStore?.getSnapshot ?? noLibrary)
+  const receive = library?.script ? { ...legacyReceive, script: library.script, phase: 'ready' as const } : legacyReceive
   const headerTargets = useRef<HeaderTargets | null>(null)
   const registerHeaderTargets = useCallback((targets: HeaderTargets) => {
     headerTargets.current = targets
@@ -45,37 +50,52 @@ export function LiveProvider({ children, runtime, onMounted }: {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const returningHome = useRef(false)
+  const homePath = useRef('/')
   const previousPath = useRef(location.pathname)
   const clearSession = useCallback(() => {
     sessionRef.current?.engine.stop(); sessionRef.current = null
     pendingStarts.current = new WeakSet()
     setSession(null); setDrafts({}); setModes({}); setPresetIssue(null)
     setDisplay(defaultDisplay()); setShowPlaybackStatus(false)
+    libraryStore?.clearScript()
     receiver.end(); setReceiveInterrupt(previous => previous + 1); setPreparationId(previous => previous + 1)
-  }, [receiver])
+  }, [receiver, libraryStore])
 
   useLayoutEffect(() => {
-    if (location.pathname === '/' && previousPath.current !== '/' && receive.script) clearSession()
+    if (location.pathname === '/receive') homePath.current = '/receive'
+    else if (location.pathname === '/') homePath.current = '/'
+    if ((location.pathname === '/' || location.pathname === '/receive' || location.pathname.startsWith('/folders/')) &&
+      previousPath.current.startsWith('/scripts/') && receive.script) clearSession()
+    if (sessionRef.current && !receive.script) clearSession()
     previousPath.current = location.pathname
     const depth = recordNavigation(navigationType)
     if (returningHome.current && depth === 0) {
       returningHome.current = false
-      if (location.pathname !== '/') navigate('/', { replace: true })
+      if (location.pathname !== homePath.current) navigate(homePath.current, { replace: true })
     }
   }, [location.key, location.pathname, navigationType, navigate, receive.script, clearSession])
 
   useEffect(() => {
     receiver.start()
-    function hidden() { receiver.setVisible(!document.hidden) }
-    function leaving() { clearSession() }
+    libraryStore?.start()
+    function hidden() { receiver.setVisible(!document.hidden); libraryStore?.setVisible(!document.hidden) }
+    function leaving() { clearSession(); libraryStore?.dispose() }
+    function storageChanged(event: StorageEvent) {
+      if (event.key === null || config.kind === 'configured' && event.key === connectionStorageKey(config.options.projectUrl)) {
+        clearSession(); libraryStore?.storageChanged()
+      }
+    }
     hidden()
     document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leaving)
+    window.addEventListener('storage', storageChanged)
     onMounted()
     return () => {
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leaving)
+      window.removeEventListener('storage', storageChanged)
       sessionRef.current?.engine.stop(); sessionRef.current = null; receiver.dispose()
+      libraryStore?.dispose()
     }
-  }, [receiver, clearSession, onMounted])
+  }, [receiver, config, libraryStore, clearSession, onMounted])
   useEffect(() => {
     let mounted = true
     const cancel = afterInitialPaint(() => {
@@ -141,16 +161,20 @@ export function LiveProvider({ children, runtime, onMounted }: {
     sessionRef.current = next; setSession(next)
   }
   const startReceive = useCallback(() => receiver.startSession(), [receiver])
-  const resumeReceive = useCallback(() => { receiver.setActive(true) }, [receiver])
+  const resumeReceive = useCallback(() => { receiver.setActive(true); libraryStore?.setPairingActive(true) }, [receiver, libraryStore])
   const expireReceive = useCallback(() => { receiver.expire() }, [receiver])
   const cancelReceive = useCallback(() => { receiver.cancelPending() }, [receiver])
   const interruptReceive = useCallback(() => {
-    receiver.cancelPending(); setReceiveInterrupt(previous => previous + 1)
-  }, [receiver])
+    receiver.cancelPending(); libraryStore?.setPairingActive(false); setReceiveInterrupt(previous => previous + 1)
+  }, [receiver, libraryStore])
   function returnHome() {
+    if (library?.phase === 'connected') {
+      navigate(library.folderId ? `/folders/${library.folderId}` : '/', { replace: true })
+      return
+    }
     const depth = navigationDepth()
     if (depth > 0) { returningHome.current = true; navigate(-depth) }
-    else navigate('/', { replace: true })
+    else navigate(homePath.current, { replace: true })
   }
   function goHome() {
     if (receive.script || sessionRef.current || ['starting', 'waiting', 'loading'].includes(receive.phase)) endSession()
@@ -161,6 +185,7 @@ export function LiveProvider({ children, runtime, onMounted }: {
     returnHome()
   }
   return <LiveContext.Provider value={{
+    library, libraryStore,
     registerHeaderTargets, focusHeader, receive,
     receiveAvailable: config.kind === 'configured',
     receiveIssue: config.kind === 'configured' ? null : config.message,

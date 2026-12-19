@@ -7,7 +7,7 @@ const assets = [
 ]
 
 test('built Meta and browser icon URLs serve real JSON/PNG rather than SPA HTML and decode natively', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/receive')
   const response = await page.request.get(assets[0]!)
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toMatch(/^application\/json(?:;|$)/)
@@ -59,7 +59,7 @@ test('built Meta and browser icon URLs serve real JSON/PNG rather than SPA HTML 
 })
 
 test('only the public launcher assets survive controlled offline fetches with JSON and image MIME types', async ({ page, context }) => {
-  await page.goto('/')
+  await page.goto('/receive')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await page.reload()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)

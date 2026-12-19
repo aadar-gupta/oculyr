@@ -16,7 +16,7 @@ export function ReceivePage() {
   const navigate = useNavigate()
   const [now, setNow] = useState(Date.now)
   const { ticket, script, phase } = live.receive
-  const active = live.activePath === '/'
+  const active = live.activePath === '/receive'
   const { resumeReceive, cancelReceive, expireReceive } = live
   useEffect(() => {
     if (active) resumeReceive()

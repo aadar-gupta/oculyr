@@ -22,7 +22,7 @@ for (const format of ['seconds', 'http-date', 'malformed', 'missing'] as const) 
         : format === 'http-date' ? new Date(deadline).toUTCString() : 'not-a-delay'
       await route.fulfill({ status: 429, headers, contentType: 'text/html', body: 'Synthetic gateway limit' })
     })
-    await page.goto('/')
+    await page.goto('/receive')
     const start = page.getByRole('button', { name: 'Start session', exact: true })
     await start.press('Enter')
     await expect(page.getByRole('alert')).toHaveText('Too many requests. Wait before starting a new session.')

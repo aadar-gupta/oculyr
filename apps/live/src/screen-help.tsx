@@ -20,6 +20,10 @@ export function useScreenHelp() {
   let body = live.receive.script
     ? 'Choose synchronization for this received text. Exit or Home ends the session and clears its text and adjustments. Reloading or closing also loses the session.'
     : 'Start a session here. On the text’s Studio page, enter this code and choose Save and send. Share the code only with your intended sender. Codes expire in ten minutes. Exit ends the session; interrupted delivery needs a fresh session.'
+  if (path === '/' || path.startsWith('/folders/')) {
+    title = 'Account library'
+    body = 'Connect these glasses to your verified Studio account, then browse saved folders and texts. Only saved versions are available. The read-only credential is remembered in this browser; file contents stay in memory. Disconnect here or revoke from Studio. Ending playback clears the downloaded text without disconnecting.'
+  }
   if (path === '/settings') {
     title = 'Display settings'
     body = 'Choose how your cues appear: arrangement, size, alignment, colour and indicators. Changes last for this session and do not change your saved tracks.'
@@ -53,7 +57,7 @@ export function useScreenHelp() {
     body = script.textType === 'song'
       ? 'Swipe left or right to choose BPM or Manual, then select to confirm. BPM opens tempo setup. Manual opens the text immediately and lets you advance cues yourself.'
       : 'Swipe left or right to choose Manual or Time, then select to confirm. Manual opens the text immediately. Time opens the duration-per-cue dial.'
-  } else if (path !== '/') {
+  } else if (path !== '/' && path !== '/receive' && !path.startsWith('/folders/')) {
     title = 'Unavailable text'
     body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to start a fresh session.'
   }
@@ -61,7 +65,7 @@ export function useScreenHelp() {
   function close() {
     restore.current = open
     setOpenFor(null)
-    if (path === '/') live.resumeReceive()
+    if (path === '/' || path === '/receive' || path.startsWith('/folders/')) live.resumeReceive()
   }
 
   useLayoutEffect(() => {

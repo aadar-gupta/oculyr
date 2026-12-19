@@ -31,6 +31,9 @@ export function HelpPopup({ open, title, body, close }: {
   }, [open])
   return (
     <dialog ref={dialog} className="live-help-dialog" aria-label={`${title} help`}
+      onKeyDown={event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
+      }}
       onCancel={event => { event.preventDefault(); close() }}>
       <Panel width="100%" focusable={false}>
         <div className="live-help-copy">

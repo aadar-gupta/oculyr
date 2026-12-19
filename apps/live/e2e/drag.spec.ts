@@ -147,7 +147,7 @@ test('route and phase changes cancel drag without persisting timing or hijacking
   await beginDrag(page)
   await headerAction(page, 'Home')
   await page.mouse.up()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/receive')
   await openTiming(page)
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '120 BPM')
   await beginDrag(page)

@@ -2,7 +2,7 @@ import { expect, headerAction, openTiming, pressButton, test } from './fixtures.
 
 test('declares exactly one device-width viewport and caps the app at 600 square in a desktop browser', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/')
+  await page.goto('/receive')
   const viewport = page.locator('meta[name="viewport"]')
   await expect(viewport).toHaveCount(1)
   await expect(viewport).toHaveAttribute('content', 'width=device-width, initial-scale=1.0')
@@ -12,7 +12,7 @@ test('declares exactly one device-width viewport and caps the app at 600 square 
 })
 
 test('Settings adds a same-origin history entry and browser Back and Forward restore its screen', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/receive')
   await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
   const before = await page.evaluate(() => ({ length: history.length, index: history.state.idx, origin: location.origin }))
   await headerAction(page, 'Settings')

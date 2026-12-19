@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
-import { cueRows, HandoffAccountClient, readScript, scriptPatch } from '@oculyr/api-client'
+import { cueRows, GlassesAccountClient, HandoffAccountClient, readScript, scriptPatch } from '@oculyr/api-client'
 import { createDefaultDisplay, createDefaultPresets } from '@oculyr/shared-types'
 import type { HandoffCandidate, HandoffReceipt, Script, TextType } from '@oculyr/shared-types'
 import { expect, test as base } from '@playwright/test'
@@ -33,6 +33,8 @@ export const options = {
   allowLocalhost: true,
 }
 export type Owner = {
+  connectGlasses: (code: string) => Promise<string>
+  revokeGlasses: (id: string) => Promise<void>
   save: (type?: TextType, length?: number, firstText?: string) => Promise<Script>
   mutate: (script: Script) => Promise<void>
   lookup: (code: string) => Promise<HandoffCandidate>
@@ -48,7 +50,8 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
       const url = new URL(route.request().url())
       const shell = url.origin === 'http://127.0.0.1:4177'
       const handoff = url.origin === options.projectUrl
-        && /^\/functions\/v1\/connect\/handoffs(?:\/[a-f0-9-]{36}\/(?:poll|consume|cancel))?$/.test(url.pathname)
+        && (/^\/functions\/v1\/connect\/handoffs(?:\/[a-f0-9-]{36}\/(?:poll|consume|cancel))?$/.test(url.pathname)
+          || /^\/functions\/v1\/connect\/glasses\/(?:pairings(?:\/[a-f0-9-]{36}\/(?:poll|exchange|cancel))?|device|disconnect|folders|texts(?:\/[a-f0-9-]{36})?)$/.test(url.pathname))
       if (!shell && !handoff) { forbiddenRequests++; await route.abort('blockedbyclient') }
       else await route.continue()
     })
@@ -81,11 +84,13 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
     if (created.error || !created.data.user) throw new Error('Local fixture account creation failed.')
     const id = created.data.user.id
     let handoffs: HandoffAccountClient | undefined
+    let glasses: GlassesAccountClient | undefined
     try {
       const signed = await user.auth.signInWithPassword({ email, password })
       const token = signed.data.session?.access_token
       if (signed.error || !token) throw new Error('Local fixture account verification failed.')
       handoffs = new HandoffAccountClient(options, id, () => token)
+      glasses = new GlassesAccountClient(options, id, () => token)
       const save = async (script: Script, version: number | null) => {
         const result = await user.rpc('save_script', {
           p_id: script.id, p_expected_version: version, p_patch: scriptPatch(script), p_cues: cueRows(script.cues),
@@ -95,6 +100,11 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
         return readScript(row, cueRows(script.cues).map(cue => ({ ...cue, owner_id: id, script_id: script.id })), id)
       }
       await provide({
+        async connectGlasses(code) {
+          const candidate = await glasses!.lookup(code)
+          return (await glasses!.approve(candidate, code)).id
+        },
+        async revokeGlasses(connection) { await glasses!.revoke(connection) },
         async save(type = 'speech', length = 1201, firstText?: string) {
           const now = new Date().toISOString()
           const defaults = createDefaultPresets()
@@ -134,6 +144,7 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
       })
     } finally {
       handoffs?.close()
+      glasses?.close()
       await user.auth.signOut({ scope: 'local' }).catch(() => {})
       await admin.auth.admin.deleteUser(id).then(removed => {
         if (removed.error) throw new Error('Local fixture account cleanup failed.')
@@ -142,21 +153,44 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
   },
 })
 export { expect }
+function classifyStartFailure(created: number | null, polled: number | null, message: string) {
+  if (created === 400) throw new Error('Fixed creation status: invalid')
+  if (created === 401 || created === 403) throw new Error('Fixed creation status: authorization')
+  if (created === 503) throw new Error('Fixed creation status: unavailable')
+  if (created !== 200 && created !== 429) throw new Error('Fixed creation status: network or unexpected')
+  if (polled !== null && polled !== 200 && polled !== 429) throw new Error('Fixed first-poll status: rejected')
+  if (message === 'Receiving was interrupted. Start a fresh session.') throw new Error('Fixed receive category: interrupted')
+  if (message === 'Session expired. Start a fresh session.') throw new Error('Fixed receive category: expired')
+  if (message === 'Unable to receive text. Start a fresh session.') throw new Error('Fixed receive category: failed')
+  throw new Error('Fixed receive category: other')
+}
 export async function start(page: Page) {
-  const button = page.getByRole('button', { name: 'Start session', exact: true })
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await button.click()
-    await expect.poll(async () => await page.getByTestId('session-code').isVisible()
-      || await page.getByRole('alert').isVisible()).toBe(true)
-    if (await page.getByTestId('session-code').isVisible()) {
-      return (await page.getByTestId('session-code').innerText()).replaceAll(' ', '')
-    }
-    // Only a definite pre-creation 429 may be retried by this test driver.
-    // Production never retries creation, and uncertain outcomes are not retried.
-    expect(await page.getByRole('alert').innerText() === 'Too many requests. Wait before starting a new session.').toBe(true)
-    await expect(button).toBeEnabled({ timeout: 64_000 })
+  let created: number | null = null
+  let polled: number | null = null
+  const observe = (response: import('@playwright/test').Response) => {
+    if (response.request().method() !== 'POST') return
+    const path = new URL(response.url()).pathname
+    if (path === '/functions/v1/connect/handoffs') created = response.status()
+    if (/^\/functions\/v1\/connect\/handoffs\/[a-f0-9-]{36}\/poll$/.test(path)) polled = response.status()
   }
-  throw new Error('Local initiation budget did not recover.')
+  page.on('response', observe)
+  try {
+    const button = page.getByRole('button', { name: 'Start session', exact: true })
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await button.click()
+      await expect.poll(async () => await page.getByTestId('session-code').isVisible()
+        || await page.getByRole('alert').isVisible()).toBe(true)
+      if (await page.getByTestId('session-code').isVisible()) {
+        return (await page.getByTestId('session-code').innerText()).replaceAll(' ', '')
+      }
+      // Only a definite pre-creation 429 may be retried by this test driver.
+      // Production never retries creation, and uncertain outcomes are not retried.
+      const message = await page.getByRole('alert').innerText()
+      if (message !== 'Too many requests. Wait before starting a new session.') classifyStartFailure(created, polled, message)
+      await expect(button).toBeEnabled({ timeout: 64_000 })
+    }
+    throw new Error('Local initiation budget did not recover.')
+  } finally { page.off('response', observe) }
 }
 export async function receive(page: Page, owner: Owner, script: Script, afterSend?: () => Promise<void>) {
   const code = await start(page)
@@ -203,7 +237,7 @@ export async function end(page: Page) {
     await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
   }
   await page.getByRole('button', { name: 'End session', exact: true }).click()
-  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/receive')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
 }
 export async function privateStateEmpty(page: Page, script: Script) {

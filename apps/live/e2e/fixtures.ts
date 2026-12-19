@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { FIRST_ID, SPEECH_ID, installSyntheticSessions, receiveSample } from './receive-fixtures.js'
+import { installSyntheticGlasses } from './glasses-fixtures.js'
 
 export { FIRST_ID, SPEECH_ID, LONG_ID, receiveSample, sampleScript } from './receive-fixtures.js'
 
@@ -8,6 +9,7 @@ export const test = base.extend<{ runtimeErrors: string[]; expectedSessionRateLi
   expectedSessionRateLimit: [false, { option: true }],
   runtimeErrors: [async ({ page, expectedSessionRateLimit }, use) => {
     await installSyntheticSessions(page)
+    await installSyntheticGlasses(page)
     const errors: string[] = []
     let rateLimitErrors = 0
     page.on('pageerror', error => errors.push(error.message))

@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { DisplayPreferences, Script, SyncMode, SyncPresets } from '@oculyr/shared-types'
 import type { PlaybackEngine } from '@oculyr/sync'
 import type { ReceiverSnapshot } from './receiver-store'
+import type { LibrarySnapshot, LibraryStore } from './library-store'
 
 export interface LiveSession {
   readonly scriptId: string
@@ -14,6 +15,8 @@ export interface HeaderTargets {
 }
 
 interface LiveState {
+  readonly library: LibrarySnapshot | null
+  readonly libraryStore: LibraryStore | null
   readonly registerHeaderTargets: (targets: HeaderTargets) => () => void
   readonly focusHeader: (target: keyof HeaderTargets) => void
   readonly receive: ReceiverSnapshot

@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from 'react'
+import { Button, ButtonRail, ListItem, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useLive } from './context'
+import { LivePage } from './live-theme'
+import { usePageHeaderMeasurement } from './page-layout'
+import { boundedNavigation } from './live-navigation'
+import { LibraryState } from './LibraryState'
+import { ConnectionState, EmptyLibrary, StorageNotice } from './LibraryNotices'
+import folderIcon from '@wearables-ui-toolkit/icons/svg/folder__filled.svg'
+export function LibraryPage() {
+  const live = useLive()
+  const { folderId } = useParams()
+  const navigate = useNavigate()
+  const library = live.library
+  const store = live.libraryStore
+  const [now, setNow] = useState(Date.now)
+  const moreAction = useRef<ButtonHandle>(null)
+  const refreshAction = useRef<ButtonHandle>(null)
+  const { pageRef, headerHeight } = usePageHeaderMeasurement()
+  const folder = folderId ?? null
+  useEffect(() => {
+    store?.setPairingActive(true)
+    return () => store?.setPairingActive(false)
+  }, [store])
+  useEffect(() => {
+    if (library?.phase === 'connected' && !library.busy && library.folderId !== folder) void store?.browse(folder)
+  }, [store, folder, library?.phase, library?.busy, library?.folderId])
+  useEffect(() => {
+    const deadline = library?.cooldownUntil ?? 0
+    if (deadline <= Date.now()) return
+    const timer = setTimeout(() => setNow(Date.now()), deadline - Date.now())
+    return () => clearTimeout(timer)
+  }, [library?.cooldownUntil])
+  if (!store || !library) return <LibraryState title="Connect glasses" actions={null}>
+    <TextView as="p" textStyle={TextStyle.BODY2} role="alert">{live.receiveIssue}</TextView>
+  </LibraryState>
+  const limited = library.cooldownUntil > now
+  if (library.phase !== 'connected') return <ConnectionState library={library} store={store} limited={limited} />
+  if (library.storageIssue) return <StorageNotice library={library} store={store} />
+  const folders = folder === null ? library.folders : []
+  const hasRows = folders.length + library.texts.length > 0
+  if (library.issue || !hasRows) return <EmptyLibrary library={library} store={store} folder={folder} limited={limited} />
+  async function open(id: string) {
+    if (await store!.open(id)) navigate(`/scripts/${id}`, boundedNavigation())
+  }
+  async function more() {
+    const restoreFocus = moreAction.current?.getElement() === document.activeElement
+    await store!.browse(folder, folder === null && library!.foldersCursor ? 'folders' : 'texts')
+    const current = store!.getSnapshot()
+    if (restoreFocus && !(folder === null && current.foldersCursor || current.textsCursor)) {
+      refreshAction.current?.getElement()?.focus({ preventScroll: true })
+    }
+  }
+  return <LivePage ref={pageRef} headerText={folder ? 'Folder' : 'Library'} enableSystemBarInset={false}>
+    <div className="live-action-shell">
+      <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel={folder ? 'Folder texts' : 'Saved library'}>
+        {folders.map((item, index) => <ListItem key={item.id} title={item.name} icon={folderIcon} titleContentDescription={`${item.name} Folder`}
+          data-oculyr-primary={index === 0 ? '' : undefined} disabled={library.busy}
+          onClick={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
+        {library.texts.map((item, index) => <ListItem key={item.id} title={item.title} titleContentDescription={`${item.title} ${item.textType === 'song' ? 'Song' : 'Speech'}`}
+          data-oculyr-primary={!folders.length && index === 0 ? '' : undefined}
+          disabled={library.busy}
+          onClick={() => { void open(item.id) }} />)}
+      </VerticalList>
+      <div className="live-action-dock"><ButtonRail>
+        <Button ref={moreAction} title="More items" disabled={library.busy || limited || !(folder === null && library.foldersCursor || library.textsCursor)}
+          onClick={() => { void more() }} />
+        <Button ref={refreshAction} title="Refresh library" disabled={library.busy || limited} onClick={() => { void store.browse(folder) }} />
+        <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} />
+      </ButtonRail></div>
+    </div>
+  </LivePage>
+}

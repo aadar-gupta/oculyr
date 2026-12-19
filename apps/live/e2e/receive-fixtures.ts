@@ -68,7 +68,7 @@ export async function receiveSample(page: Page, id = FIRST_ID, patch: Partial<Sc
   const state = states.get(page)
   if (!state) throw new Error('Synthetic receive transport fixture missing.')
   state.queue.push(script)
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.goto('/receive', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Start session', exact: true }).click()
   await page.waitForURL(`/scripts/${script.id}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('main').locator('[data-oculyr-primary]')).toHaveAttribute('data-sync-mode', /^(BPM|Manual|Time)$/)

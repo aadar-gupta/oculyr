@@ -20,6 +20,11 @@ test('QR claim capabilities, device tokens and JWTs are suppressed without print
   assert.equal(hasSecrets('oculyr_claim_v1_partial_fixture'), true)
   assert.equal(hasSecrets('oculyr_guest_v1_partial_fixture'), true)
   assert.equal(hasSecrets('oculyr_guest_v1_'), true)
+  for (const prefix of ['oculyr_glasses_v1_', 'oculyr_glasses_proof_v1_']) {
+    assert.equal(hasSecrets(prefix), true)
+    assert.equal(hasSecrets(prefix + 'partial'), true)
+    assert.equal(redactSecrets(prefix + 'A'.repeat(43)).includes(prefix), false)
+  }
   assert.equal(hasSecrets('oculyr-session:1:public-locator:ABCDEF23'), false)
   assert.equal(hasSecrets('{"state":"ready","version":1}'), false)
   assert.equal(redactSecrets('postgresql://non-authorizing.invalid/database').includes('postgresql:'), false)

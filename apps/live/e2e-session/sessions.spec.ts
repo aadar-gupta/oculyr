@@ -4,6 +4,42 @@ import { end, expect, home, options, performanceAction, privateStateEmpty, recei
 const consumes = '**/functions/v1/connect/handoffs/*/consume'
 const polls = '**/functions/v1/connect/handoffs/*/poll'
 
+test('account-linked glasses remember only authority, reload saved library and clear it after revocation', async ({ page, owner }) => {
+  const script = await owner.save('speech', 1201)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Connect glasses', exact: true }).click()
+  const code = await page.getByTestId('glasses-code').innerText()
+  const connection = await owner.connectGlasses(code)
+  const library = page.getByRole('region', { name: 'Saved library', exact: true })
+  await expect(library).toBeVisible()
+  const text = page.getByRole('button', { name: script.title + ' Speech', exact: true })
+  // Locate private identity only in memory; all diagnostics remain metadata-only.
+  await expect(library.getByText(script.title, { exact: true })).toBeVisible()
+  const safe = await page.evaluate(({ title, cue }) => {
+    if (sessionStorage.length || localStorage.length !== 1) return false
+    const [key, raw] = Object.entries(localStorage)[0]!
+    const value = JSON.parse(raw) as Record<string, unknown>
+    return key === 'oculyr.live.glasses.v1:http://127.0.0.1:55321'
+      && Object.keys(value).sort().join(',') === 'credential,deviceId,ownerId,version'
+      && !raw.includes(title) && !raw.includes(cue)
+  }, { title: script.title, cue: script.cues[0]!.text })
+  expect(safe).toBe(true)
+  await page.reload()
+  await expect(library.getByText(script.title, { exact: true })).toBeVisible()
+  await text.click()
+  await expect.poll(() => new URL(page.url()).pathname === `/scripts/${script.id}`).toBe(true)
+  await selectMode(page, 'Manual')
+  expect(await page.getByTestId('current-cue').innerText() === script.cues[0]!.text).toBe(true)
+  await home(page)
+  await expect(library).toBeVisible()
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await owner.revokeGlasses(connection)
+  await page.getByRole('button', { name: 'Refresh library', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connect glasses', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await expect(library).toHaveCount(0)
+})
+
 test('complete saved snapshot preserves blanks fractional and inactive timing without playback networking', async ({ page, context, owner }) => {
   test.setTimeout(180_000)
   const script = await owner.save()
@@ -21,7 +57,7 @@ test('complete saved snapshot preserves blanks fractional and inactive timing wi
       && Number(data.script.time_duration_ms) === 1234.5
     await route.fulfill({ response }); await response.dispose()
   })
-  await page.goto('/')
+  await page.goto('/receive')
   await receive(page, owner, script, () => owner.mutate(script))
   expect(complete).toBe(true); expect(calls).toBe(1)
   await expect(page.getByRole('main').locator('[data-oculyr-primary]')).toHaveAttribute('data-sync-mode', 'Manual')
@@ -61,7 +97,7 @@ test('over-limit saved text is consumed once but never installed or automaticall
   const script = await owner.save('speech', 3, '界'.repeat(81))
   let calls = 0
   page.on('request', request => { if (/\/handoffs\/[^/]+\/consume$/.test(request.url())) calls++ })
-  await page.goto('/'); const code = await start(page); await owner.send(script, code)
+  await page.goto('/receive'); const code = await start(page); await owner.send(script, code)
   await expect(page.getByRole('alert')).toContainText('80 characters')
   expect(calls).toBe(1); await page.waitForTimeout(500); expect(calls).toBe(1)
   await expect(page.getByTestId('session-code')).toHaveCount(0)
@@ -70,7 +106,7 @@ test('over-limit saved text is consumed once but never installed or automaticall
 
 test('hidden playback pauses with complete text retained and never resumes automatically', async ({ page, owner }) => {
   const script = await owner.save('speech', 3)
-  await page.goto('/'); await receive(page, owner, script); await selectMode(page, 'Time')
+  await page.goto('/receive'); await receive(page, owner, script); await selectMode(page, 'Time')
   await page.getByRole('slider').press('Enter')
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
@@ -101,7 +137,7 @@ test('short code cannot authorize receipt and the actual receiver proof cannot r
     }
     await route.continue()
   })
-  await page.goto('/'); const code = await start(page); const candidate = await owner.lookup(code)
+  await page.goto('/receive'); const code = await start(page); const candidate = await owner.lookup(code)
   const wrong = randomBytes(32).toString('base64url')
   const denied = await fetch(`${options.projectUrl}/functions/v1/connect/handoffs/${candidate.id}/consume`, {
     method: 'POST', headers: { apikey: options.publishableKey, 'content-type': 'application/json' },
@@ -131,7 +167,7 @@ for (const terminal of ['cancelled', 'expired'] as const) {
     let release = () => {}; const held = new Promise<void>(resolve => { release = resolve })
     await page.route(polls, async route => { await held; await route.continue().catch(() => {}) })
     try {
-      await page.goto('/'); const code = await start(page); const receipt = await owner.send(script, code)
+      await page.goto('/receive'); const code = await start(page); const receipt = await owner.send(script, code)
       if (terminal === 'cancelled') await owner.cancel(receipt.id)
       else await owner.expire(receipt.id)
       release()
@@ -160,7 +196,7 @@ test('Studio cancellation wins an in-flight consume and Live starts clean only o
     await route.continue().catch(() => {})
   })
   try {
-    await page.goto('/'); const code = await start(page)
+    await page.goto('/receive'); const code = await start(page)
     const receipt = await owner.send(script, code); await entered
     await owner.cancel(receipt.id); release()
     await expect(page.getByRole('status')).toHaveText('Session ended.')
@@ -183,7 +219,7 @@ test('lost successful consume response is never replayed or installed', async ({
     calls++; const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
     await response.dispose(); await route.abort('failed')
   })
-  await page.goto('/'); const code = await start(page); await owner.send(script, code)
+  await page.goto('/receive'); const code = await start(page); await owner.send(script, code)
   await expect(page.getByRole('alert')).toBeVisible()
   await page.waitForTimeout(500); expect(calls).toBe(1)
   await expect(page.getByTestId('current-cue')).toHaveCount(0); await privateStateEmpty(page, script)
@@ -203,7 +239,7 @@ for (const leave of ['end', 'help', 'route', 'hidden'] as const) {
       await route.fulfill({ response }).catch(() => {}); await response.dispose()
     })
     try {
-      await page.goto('/'); const code = await start(page); await owner.send(script, code); await entered
+      await page.goto('/receive'); const code = await start(page); await owner.send(script, code); await entered
       if (leave === 'end') await page.getByRole('button', { name: 'End session', exact: true }).click()
       if (leave === 'help') await page.getByRole('button', { name: 'Help', exact: true }).click()
       if (leave === 'route') await home(page)
@@ -221,7 +257,7 @@ for (const leave of ['end', 'help', 'route', 'hidden'] as const) {
 
 test('Live display ownership survives incoming Studio display while Home ends the session', async ({ page, owner }) => {
   const script = await owner.save('speech', 3)
-  await page.goto('/'); await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.goto('/receive'); await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: /^Layout / }).click()
   const before = await page.getByRole('region', { name: 'Display preferences' }).innerText()
   await home(page); await receive(page, owner, script)
@@ -236,7 +272,7 @@ test('Live display ownership survives incoming Studio display while Home ends th
 
 test('waiting pauses while hidden and receives an attached text only after returning visible', async ({ page, owner }) => {
   const script = await owner.save('speech', 3)
-  await page.goto('/'); const code = await start(page)
+  await page.goto('/receive'); const code = await start(page)
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
     document.dispatchEvent(new Event('visibilitychange'))
@@ -256,7 +292,7 @@ test('waiting pauses while hidden and receives an attached text only after retur
 test('waiting help and Settings retain the code but never create a second handoff', async ({ page }) => {
   let creations = 0
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) creations++ })
-  await page.goto('/'); const code = await start(page); const before = creations
+  await page.goto('/receive'); const code = await start(page); const before = creations
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await page.getByRole('button', { name: 'Close help', exact: true }).click()
   expect((await page.getByTestId('session-code').innerText()).replaceAll(' ', '') === code).toBe(true)

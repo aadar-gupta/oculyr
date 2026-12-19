@@ -14,7 +14,7 @@ async function helpContent(page: Page) {
 }
 
 for (const [route, title] of [
-    ['/', 'Session code'], ['/settings', 'Display settings'],
+    ['/', 'Account library'], ['/settings', 'Display settings'],
     ['/scripts/11111111-1111-4111-8111-111111111111', 'Synchronization'], ['/scripts/11111111-1111-4111-8111-111111111111/bpm', 'Tempo setup'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing', 'Set BPM'], ['/scripts/22222222-2222-4222-8222-222222222222/timing', 'Set duration'],
     ['/scripts/11111111-1111-4111-8111-111111111111/timing?input=tap', 'Tap sync'], ['/not-a-route', 'Unavailable text'],
@@ -76,7 +76,7 @@ test('reading help pauses automatic playback and does not silently resume on dis
 })
 
 test('directional navigation reaches Help and Escape dismisses only the popup', async ({ page }) => {
-  await visitLive(page, '/')
+  await visitLive(page, '/receive')
   const header = page.getByRole('banner')
   await expect.poll(async () => {
     if (await header.evaluate(element => element.contains(document.activeElement))) return true
@@ -98,6 +98,7 @@ test('directional navigation reaches Help and Escape dismisses only the popup', 
   await expect(page.getByRole('button', { name: 'Close help', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Help')
   await expect(help).toBeFocused()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/receive')
 })

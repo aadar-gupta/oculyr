@@ -51,7 +51,7 @@ test('full Live branding stays visible on Advanced timing', async ({ page }, inf
 test('wordmark and Live label stay adjacent in Meta, desktop and narrow browser layouts', async ({ page }, info) => {
   for (const viewport of [{ width: 600, height: 600 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/receive')
     await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
     await adjacentIdentity(page)
     await noOverflow(page)

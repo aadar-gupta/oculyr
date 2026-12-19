@@ -1,0 +1,97 @@
+# Remembered glasses connection
+Plan `084a4756-9ca1-4273-8407-86d338790ce3` replaces Live's default single-text
+receive screen with a read-only account library. Phase 1 adds backend/shared
+contracts and Live; Studio approval/management UI is phase 2. Sports is deferred.
+Hosted activation requires separate approval. The old `/receive` frontend and
+handoff/guest/offer/device backend contracts remain compatible, not the default.
+
+## Authority and storage
+An explicit Connect glasses action creates a ten-minute nine-character routing
+code and independent 256-bit `oculyr_glasses_proof_v1_` proof. Only verified,
+non-anonymous account approval followed by the proof holder's atomic exchange
+creates a connection. The code alone cannot exchange or download. Creation and
+exchange are never automatically replayed after uncertainty.
+
+Exchange returns a random `oculyr_glasses_v1_` bearer once. The database stores
+only `SHA-256("glasses:credential:v1:" + bearer)` in a separate private table.
+Proof hashes use `glasses:proof:v1:` and codes use a distinct `glasses:code:`
+HMAC purpose. No legacy credential grants this API; the glasses bearer cannot
+grant legacy defaults writes, account JWT access or handoff/offer consumption.
+All new SQL RPCs are service-only, with RLS-enabled private storage and empty
+search paths. Account RPC ownership comes from server-verified Auth.
+
+As explicitly chosen by the user, Live remembers only version, bearer, device ID
+and owner ID under `oculyr.live.glasses.v1:<configured-project-origin>`. This is
+ordinary browser bearer storage, not encrypted hardware storage: same-origin
+JavaScript/XSS can read it. Protect the app origin/CSP and revoke lost/shared
+connections. Storage can be denied, corrupted or evicted. A failed write is
+reported as connected for this open app only. No private file/listing, timing
+state, account JWT, pairing proof or login password is stored.
+
+Restoration validates device/owner identity with the server before exposing a
+library. Transient failure requires explicit retry, never implicit re-pairing.
+Authorization rejection clears memory and attempts removal of the remembered
+key; removal failure is visible and the current controller will not reread it.
+Other browser-local writing is never read, migrated or cleared.
+
+## Endpoint contract
+All new requests are POST JSON, limited to 16 KiB, relative to
+`<project>/functions/v1/`. Responses remain bounded at 4 MiB and no-store.
+Query parameters and unknown request fields are rejected.
+
+- `connect/glasses/pairings`: `{name,proofHash}` returns ID, code, expiry and
+  two-second minimum poll interval.
+- `connect/glasses/pairings/:id/poll|exchange|cancel`: `{proof}`. Poll returns
+  pending/approved; exchange returns device metadata plus the once-only bearer;
+  cancel invalidates pending authority and any pending approved connection.
+- `connect-account/glasses/account`: verified JWT plus strict action-specific
+  bodies for lookup, approve, request status, devices, rename and revoke.
+  Request status reconciles a lost approval/exchange without returning secrets.
+- `connect/glasses/device`: `{}` returns metadata after credential validation.
+- `connect/glasses/folders`: `{cursor}` returns an owner-only page.
+- `connect/glasses/texts`: `{cursor,folderId}` returns an owner-only page;
+  null folder means unfoldered texts. Foreign/missing folders are unavailable.
+- `connect/glasses/texts/:id`: `{}` downloads one coherent complete saved text
+  and all cues under the existing parent lock.
+- `connect/glasses/disconnect`: `{}` revokes the current credential.
+
+Only the final five read/manage operations use the new bearer header.
+No text/folder mutation or saved-default write exists. Every operation rechecks
+credential/revocation/account eligibility. Folder and text pages contain at most
+100 records with validated increasing-ID cursors; the UI can request all pages.
+
+## Quotas and races
+Separate committed minute budgets: start 5/shared-source and 60/global; account
+60/owner, 100/shared-source and 300/global; poll 60/request, 300/shared-source and
+3,000/global; exchange 30/shared-source and 100/global; reads 120/device,
+300/shared-source and 3,000/global. Forwarded-IP headers are not identity.
+At most 20 non-revoked connections may belong to an account; approval admission
+is serialized. Old pairing rows are pruned in bounded request-time work after
+expiry plus 24 hours. Remembered connections deliberately last until revoked or
+their account is deleted; they are not governed by guest handoff retention.
+
+Pairing operations lock the request before its connection. Library operations
+and revocation share the connection lock. Competing approvals/exchanges have
+one winner; expiry is checked after lock waits. Revoke winning against a queued
+read denies the read; a completed download remains independent.
+
+## Live lifecycle and UI
+Root/folder routes use Toolkit Page and one VerticalList. Static connection,
+empty and error branches use one ScrollView and sibling bottom action dock.
+Directional focus, semantic row names and Back are browser-tested. Only the
+active visible pairing screen polls; Help/Settings/hidden pages suspend it.
+
+Live downloads a complete saved snapshot before sync/playback; unsaved Studio
+drafts never appear. Cue limits are checked without truncation or write-back.
+Playback can continue independently offline. Home/End stops the engine and
+clears downloaded text/session adjustments while keeping the account connection.
+Back cannot resurrect discarded text. Disconnect clears local state first and
+attempts server revocation; if offline or uncertain, Studio must revoke the
+remaining connection. No claim of remote erasure of offline copies is made.
+
+Public fixtures are synthetic and non-authorizing. Actual local Auth/Edge/SQL
+and remembered browser-credential tests use the existing protected report guard:
+no screenshots, trace, video, DOM dumps, private console output or implicit
+failure context. Redaction recognizes full, partial and bare glasses prefixes.
+Desktop tests do not certify glasses storage continuity, suspension behavior or
+physical hardware operation.

@@ -142,13 +142,13 @@ test('Live settings apply the three-cue layout to the received text', async ({ p
 test('End session returns to idle receive without a text library', async ({ page }) => {
   await startManual(page)
   await railAction(page, 'End session')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/receive')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
 })
 
 test('directional navigation reaches global controls from receive', async ({ page }) => {
-  await visitLive(page, '/')
+  await visitLive(page, '/receive')
   const header = page.getByRole('banner')
   await expect.poll(async () => {
     if (await header.evaluate(element => element.contains(document.activeElement))) return true
@@ -209,7 +209,7 @@ for (const surface of ['receive', 'settings', 'method', 'lyrics'] as const) {
   test(`${surface} surface passes accessibility checks`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     if (surface === 'receive' || surface === 'settings') {
-      await visitLive(page, '/')
+      await visitLive(page, '/receive')
       await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
       if (surface === 'settings') {
         await headerAction(page, 'Settings')

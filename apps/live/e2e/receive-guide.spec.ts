@@ -9,7 +9,7 @@ test('receive contacts only its shell and configured handoff origin', async ({ p
 test('starts only explicitly and shows a readable mixed code with no camera paste or library', async ({ page }, info) => {
   let starts = 0
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) starts++ })
-  await page.goto('/')
+  await page.goto('/receive')
   const start = page.getByRole('button', { name: 'Start session', exact: true })
   await expect(start).toBeFocused()
   await expect(start.getByText('Start session', { exact: true })).toHaveCSS('font-weight', '700')
@@ -39,7 +39,7 @@ test('waiting status polling stops while hidden and resumes without creating ano
     if (request.url().endsWith('/connect/handoffs')) starts++
     if (/\/handoffs\/[^/]+\/poll$/.test(request.url())) polls++
   })
-  await page.goto('/'); await page.getByRole('button', { name: 'Start session', exact: true }).click()
+  await page.goto('/receive'); await page.getByRole('button', { name: 'Start session', exact: true }).click()
   await expect.poll(() => polls).toBeGreaterThan(0)
   const code = await page.getByTestId('session-code').innerText()
   await page.evaluate(() => {
@@ -55,7 +55,7 @@ test('waiting status polling stops while hidden and resumes without creating ano
   expect(starts).toBe(1); await expect(page.getByTestId('session-code')).toHaveText(code)
 })
 test('help and Settings pause waiting reads without replacing the session code', async ({ page }) => {
-  await page.goto('/'); await page.getByRole('button', { name: 'Start session', exact: true }).click()
+  await page.goto('/receive'); await page.getByRole('button', { name: 'Start session', exact: true }).click()
   const code = await page.getByTestId('session-code').innerText()
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await page.getByRole('button', { name: 'Close help', exact: true }).click()
@@ -87,7 +87,7 @@ test('Back to session start ends text and a retired paste URL cannot restore it'
 })
 
 test('header visibility toggle dims the text while keeping the window black without ending a waiting session', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/receive')
   await page.getByRole('button', { name: 'Start session', exact: true }).press('Enter')
   const code = page.getByTestId('session-code')
   await expect(code).toBeVisible()
@@ -108,7 +108,7 @@ test('header visibility toggle dims the text while keeping the window black with
 
 test('clicking or selecting the session code copies its displayed value', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/')
+  await page.goto('/receive')
   await page.getByRole('button', { name: 'Start session', exact: true }).press('Enter')
   const code = page.getByTestId('session-code')
   await expect(code).toBeVisible()

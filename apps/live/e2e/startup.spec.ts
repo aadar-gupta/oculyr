@@ -33,7 +33,7 @@ test.describe('nonblocking startup', () => {
         return this.family === 'Noto Sans' ? Promise.reject(new Error('Synthetic font failure')) : load.call(this)
       }
     })
-    await page.goto('/')
+    await page.goto('/receive')
     const start = page.getByRole('button', { name: 'Start session', exact: true })
     await expect(start).toBeFocused()
     await start.press('Enter')
@@ -51,7 +51,7 @@ test.describe('nonblocking startup', () => {
       await route.continue()
     })
     try {
-      await page.goto('/')
+      await page.goto('/receive')
       await expect(page.getByRole('button', { name: 'Start session', exact: true })).toBeFocused()
       expect(requests).toBe(0)
       await headerAction(page, 'Settings')
