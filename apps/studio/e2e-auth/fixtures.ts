@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { ConnectError, HandoffClient } from '@oculyr/api-client'
-import type { PendingHandoff } from '@oculyr/api-client'
+import { ConnectError, GlassesClient, HandoffClient } from '@oculyr/api-client'
+import type { GlassesPairing, PendingHandoff } from '@oculyr/api-client'
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 export const liveOptions = {
   projectUrl: 'http://127.0.0.1:55321', publishableKey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, allowLocalhost: true,
 }
-export const test = base.extend<{ privateCaptureGuard: void; liveSession: () => Promise<PendingHandoff> }>({
+export const test = base.extend<{ privateCaptureGuard: void; liveSession: () => Promise<PendingHandoff>; glassesPairing: () => Promise<GlassesPairing> }>({
   privateCaptureGuard: [async ({ context }, use, info) => {
     const deny = async () => { throw new Error('Private browser capture is prohibited.') }
     const protect = (page: Page) => {
@@ -43,6 +43,28 @@ export const test = base.extend<{ privateCaptureGuard: void; liveSession: () => 
           }
         }
         throw new Error('Local receiver start budget did not recover.')
+      })
+    } finally {
+      for (const request of pending) { await request.cancel().catch(() => {}); request.close() }
+    }
+  },
+  glassesPairing: async ({ browserName }, provide) => {
+    if (browserName !== 'chromium' || process.env.OCULYR_AUTH_ARTIFACT_GUARD !== '1'
+      || process.env.VITE_SUPABASE_URL !== liveOptions.projectUrl) throw new Error('Protected local glasses fixture required.')
+    const pending: GlassesPairing[] = []
+    try {
+      await provide(async () => {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            const request = await new GlassesClient(liveOptions).start()
+            pending.push(request); return request
+          } catch (error) {
+            // Only definite pre-creation quota rejection is retryable here.
+            if (!(error instanceof ConnectError) || error.kind !== 'rate') throw error
+            await new Promise(resolve => setTimeout(resolve, Math.min(60_000, Math.max(1000, error.retryAfterMs))))
+          }
+        }
+        throw new Error('Local glasses creation budget did not recover.')
       })
     } finally {
       for (const request of pending) { await request.cancel().catch(() => {}); request.close() }

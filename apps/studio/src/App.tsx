@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
+import { Glasses, Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
 import { BRAND } from '@oculyr/shared-types'
 import { useStudio } from './context'
 import { createText } from './model'
@@ -14,6 +14,8 @@ import { AuthFrame, AuthScreens } from './AuthScreens'
 import { brandStyle } from './brand-style'
 import { Dialog } from './components'
 import { DeveloperFooter } from './DeveloperFooter'
+import { GlassesDialog } from './GlassesControls'
+import { useGlasses } from './glasses-context'
 import './App.css'
 
 function Shell() {
@@ -24,6 +26,14 @@ function Shell() {
   const editing = location.pathname.startsWith('/scripts/')
   const [leaving, setLeaving] = useState(false)
   const [themeIssue, setThemeIssue] = useState('')
+  const [glassesOpen, setGlassesOpen] = useState(false)
+  const glassesFocus = useRef<HTMLElement>(null)
+  const glasses = useGlasses()
+  const closeGlasses = useCallback(() => setGlassesOpen(false), [])
+  function connectGlasses(element: HTMLElement) {
+    glassesFocus.current = element
+    setGlassesOpen(true)
+  }
   const selectedTheme = studio.preferences?.theme === 'system'
     ? window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
     : studio.preferences?.theme ?? 'dark'
@@ -51,6 +61,8 @@ function Shell() {
             <span>Studio</span>
           </Link>
           <div className="topbar-actions">
+            <button className="secondary connect-glasses-button" disabled={studio.blocked}
+              onClick={event => connectGlasses(event.currentTarget)}><Glasses size={18} aria-hidden="true" /><span>Connect glasses</span></button>
             <button className="primary" aria-label="New text" onClick={create} disabled={studio.blocked}><Plus size={18} /><span className="new-text-label">New text</span></button>
             <button className="icon-button" aria-label={`Switch to ${selectedTheme === 'dark' ? 'light' : 'dark'} theme`} onClick={toggleTheme} disabled={!studio.preferences}>
               {selectedTheme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
@@ -68,6 +80,10 @@ function Shell() {
         </aside>}
         {auth.storageIssue && <aside className="workspace-mode" aria-label="Session storage">Session storage is unavailable. This sign-in may not survive closing the tab.</aside>}
         {auth.message && <aside className="workspace-mode" aria-label="Session notice">{auth.message}</aside>}
+        {glasses.state.approval && !glassesOpen && <aside className="workspace-mode" aria-label="Glasses approval notice">
+          <span>A glasses approval is unresolved. Closing the dialog did not cancel access.</span>
+          <button className="text-action" onClick={event => connectGlasses(event.currentTarget)}>Review current approval</button>
+        </aside>}
         {(studio.error || themeIssue) && <div className="workspace-notice" role="alert">
           <div><strong>{studio.blocked ? 'Workspace unavailable' : 'Keep your edits safe'}</strong>
             <p>{studio.error || themeIssue}</p></div>
@@ -85,12 +101,13 @@ function Shell() {
             : <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={<LibraryPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings" element={<SettingsPage connectGlasses={connectGlasses} />} />
               <Route path="/scripts/:id" element={<Editor />} />
               <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/library">Return to your library</Link></div>} />
             </Routes>}
         </main>
         <DeveloperFooter />
+        {glassesOpen && <GlassesDialog onClose={closeGlasses} returnFocus={glassesFocus} />}
         {leaving && <Dialog title="Keep your unsaved writing" onClose={() => setLeaving(false)}>
           <p>Your edits have not all reached the cloud. Export them before leaving or explicitly discard them.</p>
           <div className="form-actions">

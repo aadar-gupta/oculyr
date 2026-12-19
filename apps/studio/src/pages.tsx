@@ -7,6 +7,7 @@ import type { StudioScript } from './model'
 import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { downloadBackup } from './backup'
 import { AccountSettings } from './AccountSettings'
+import { ConnectedGlasses } from './GlassesControls'
 
 export function TextCard({ script }: { script: StudioScript }) {
   const { store, status } = useStudio()
@@ -90,16 +91,17 @@ export function LibraryPage() {
   )
 }
 
-export function SettingsPage() {
+export function SettingsPage({ connectGlasses }: { connectGlasses(element: HTMLElement): void }) {
   const { workspace } = useStudio()
   return (
     <>
-      <div className="page-heading"><div><span className="eyebrow">MAKE ROOM FOR YOUR PERFORMANCE</span><h1>Workspace settings</h1></div></div>
+      <div className="page-heading"><div><span className="eyebrow">YOUR OCULYR ACCOUNT</span><h1>Account and workspace settings</h1></div></div>
       <div className="settings-grid">
         <section className="surface"><h2>Cloud workspace</h2>
           <p className="muted">Save each text from its editor to update your Supabase library. Saving one text never saves drafts in other texts. Folder actions synchronize independently. Keep a backup before leaving with unsaved changes.</p>
           <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button></div></section>
         <AccountSettings />
+        <ConnectedGlasses connect={connectGlasses} />
       </div>
     </>
   )

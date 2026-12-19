@@ -1,7 +1,8 @@
 # Remembered glasses connection
 Plan `084a4756-9ca1-4273-8407-86d338790ce3` replaces Live's default single-text
 receive screen with a read-only account library. Phase 1 adds backend/shared
-contracts and Live; Studio approval/management UI is phase 2. Sports is deferred.
+contracts and Live; phase 2 adds Studio approval/management. Both are implemented
+locally, not activated on the hosted backend by these checkpoints. Sports is separate.
 Hosted activation requires separate approval. The old `/receive` frontend and
 handoff/guest/offer/device backend contracts remain compatible, not the default.
 
@@ -95,3 +96,34 @@ no screenshots, trace, video, DOM dumps, private console output or implicit
 failure context. Redaction recognizes full, partial and bare glasses prefixes.
 Desktop tests do not certify glasses storage continuity, suspension behavior or
 physical hardware operation.
+
+## Studio approval and management
+Studio exposes Connect glasses from its verified workspace header and settings,
+without navigating away from an open draft. Entering a grouped nine-character
+code performs lookup only. A separate review discloses read-only access to
+**all saved files and folders**, saved-only content, device-name impersonation
+limits, remembered-browser authority and inability to recall offline copies.
+Only Approve account access dispatches approval.
+
+The controller is bound to a captured verified owner/auth generation. Code and
+device metadata stay in memory; Studio never receives the glasses credential.
+Code edits, dismissal, expiry or hiding invalidate an unsubmitted review.
+Already-dispatched approval is not silently cancelled on closure. Unknown
+outcomes retain a request locator for explicit status; an early 404 does not
+exclude a delayed commit and cannot release the request for replay. A known
+connection can be explicitly revoked, including while pending, with confirmation.
+
+Settings provides explicit paginated refresh/load-more, rename and confirmed
+revoke. Connected means authorized at the last successful check, not online.
+Connection management never saves text or overwrites preferences. The normal
+editor no longer starts one-text sends; unresolved legacy delivery management
+remains available through its existing account-lifetime receipt controller.
+
+The protected Studio harness also builds unchanged Live and serves its fixed
+loopback preview, acquiring the Live-preview lock before the database lock.
+Desktop/mobile Studio approval and revoke are exercised against Live at the
+600 × 600 glasses test profile, with the same capture/file/report guards.
+No private screenshots, traces, HTML diagnostics or new report channels are
+permitted. Concurrent Sports source is outside this checkpoint's isolated
+validation baseline; consult the implementation evidence before claiming a
+combined working-tree CI result.

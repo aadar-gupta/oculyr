@@ -88,6 +88,13 @@
 .card-management { display: flex; justify-content: space-between; padding: 7px 6px 16px; }
 .card-management .text-action { font-size: 11px; color: var(--muted); }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 28px; }
+.glasses-settings { grid-column: 1 / -1; }
+.glasses-content { display: grid; gap: 16px; min-width: 0; }
+.glasses-content p, .glasses-device { overflow-wrap: anywhere; }
+.glasses-approval { display: grid; gap: 10px; margin-top: 18px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.glasses-devices { display: grid; gap: 16px; list-style: none; padding: 0; margin: 20px 0 0; }
+.glasses-device { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.glasses-device .form-actions { margin-top: 0; }
 .surface { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-soft); padding: 24px; }
 .surface > h2 { margin-bottom: 14px; }
 .surface > .muted { font-size: 13px; line-height: 1.8; }

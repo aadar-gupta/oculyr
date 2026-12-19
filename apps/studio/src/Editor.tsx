@@ -9,7 +9,7 @@ import { useStudio } from './context'
 import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
-import { TextSend } from './TextSend'
+import { LegacyDelivery } from './LegacyDelivery'
 
 export function Editor() {
   const { id } = useParams()
@@ -25,6 +25,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
   const [showCounts, setShowCounts] = useState(false)
   const [moving, setMoving] = useState(false)
   const moveButton = useRef<HTMLButtonElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
   const folder = workspace.folders.find(item => item.id === script.folderId)
   const status = store.textStatus(script.id)
   const lengthIssues = useMemo(() => cueLengthIssues(script.cues), [script.cues])
@@ -74,12 +75,12 @@ function EditorScreen({ script }: { script: StudioScript }) {
             }} />
         </div>
         <div className="editor-heading-actions" role="group" aria-label="Text actions">
-          <button className="secondary" onClick={() => void store.saveText(script.id)}
+          <button ref={saveButton} className="secondary" onClick={() => void store.saveText(script.id)}
             disabled={store.getSnapshot().status === 'saving'}><Save size={18} />{status === 'saving' ? 'Saving text…' : 'Save text'}</button>
           <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`} aria-label={script.favourite ? 'Remove favourite' : 'Mark favourite'}
             aria-pressed={script.favourite} onClick={() => store.mutate(state => editText(state, script.id, current => ({ favourite: !current.favourite })))}>
             <Star size={20} fill={script.favourite ? 'currentColor' : 'none'} /></button>
-          <TextSend scriptId={script.id} />
+          <LegacyDelivery scriptId={script.id} returnFocus={saveButton} />
           <p className="muted editor-save-state" role="status" data-state={status}>
             {status === 'saved' ? <Check size={16} aria-hidden="true" /> : <Circle size={12} aria-hidden="true" />}
             <span>{status === 'saving' ? 'Saving this text…' : status === 'error' ? 'This text needs attention. Retry Save text, or export and reload if it changed elsewhere.'
@@ -104,7 +105,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
               store.mutate(state => editText(state, script.id, current => ({ cues: cuesFromText(current.cues, text) })))
             }} />
           {lengthIssues.length > 0 && <div id="script-content-errors" className="cue-length-errors error-copy" role="alert">
-            <p>Split these lines before sending to Live. Nothing has been shortened or removed.</p>
+            <p>Split these lines before opening this text in Live. Nothing has been shortened or removed.</p>
             <ul>{lengthIssues.map(issue => <li key={issue.line}>
               Line {issue.line}: {issue.characters} / {MAX_CUE_CHARACTERS} characters.
             </li>)}</ul>

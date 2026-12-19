@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readFile, readdir } from 'node:fs/promises'
 import { databaseLock, studioTestLock } from './database-lock.mjs'
@@ -29,7 +31,10 @@ function run(binary, args, capture = false) {
   })
 }
 const preview = await studioTestLock()
-const lock = await databaseLock().catch(async error => { await preview.release(); throw error })
+// Match Live's preview-before-database ordering to avoid lock inversion.
+const livePreview = await databaseLock(join(tmpdir(), `oculyr-live-preview-${process.getuid?.() ?? 'user'}.lock`), null)
+  .catch(async error => { await preview.release(); throw error })
+const lock = await databaseLock().catch(async error => { await livePreview.release(); await preview.release(); throw error })
 env.OCULYR_STUDIO_TEST_LOCK_TOKEN = preview.token
 env.OCULYR_DB_LOCK_TOKEN = lock.token
 let runtime
@@ -66,10 +71,13 @@ try {
   await run(process.execPath, ['scripts/database.mjs','verify'])
   await run('npm', ['run','build:packages'])
   await run('npm', ['run','build','-w','apps/studio','--','--outDir','dist-auth'])
-  for (const name of await readdir(`${root}/apps/studio/dist-auth/assets`)) {
-    if (!/\.(js|css)$/.test(name)) continue
-    const content = await readFile(`${root}/apps/studio/dist-auth/assets/${name}`,'utf8')
-    if (content.includes(env.OCULYR_TEST_PASSWORD)) throw new Error('Refusing a bundle containing a private test credential.')
+  await run('npm', ['run','build','-w','apps/live'])
+  for (const app of ['studio/dist-auth','live/dist']) {
+    for (const name of await readdir(`${root}/apps/${app}/assets`)) {
+      if (!/\.(js|css)$/.test(name)) continue
+      const content = await readFile(`${root}/apps/${app}/assets/${name}`,'utf8')
+      if (protectedValues.some(value => value && content.includes(value))) throw new Error('Refusing a bundle containing a private test credential.')
+    }
   }
   // Do not print browser subprocess output, even after plaintext redaction:
   // assertion diagnostics can contain encoded QR images or private text.
@@ -93,5 +101,5 @@ try {
     try { await runtime?.stop() }
     finally { await run(process.execPath, ['scripts/database.mjs','stop']) }
   }
-  finally { await lock.release(); await preview.release() }
+  finally { await lock.release(); await livePreview.release(); await preview.release() }
 }
