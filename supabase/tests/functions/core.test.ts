@@ -2,6 +2,7 @@ import { createConnectHandler } from '../../functions/_shared/handler.ts'
 import { digest, hmac, HttpError, normalizeCode, presetPatch, randomCode, randomSecret, readJson, record, secret, uuid } from '../../functions/_shared/core.ts'
 import { normalizeHandoffCode, normalizeSessionCode, randomSessionCode } from '../../functions/_shared/handoff-code.ts'
 import { normalizeHandoffCode as sdkHandoffCode, normalizeSessionCode as sdkSessionCode } from '../../../packages/shared-types/dist/index.js'
+import { verifySharedSourceQuota } from './quota-fixture.ts'
 
 function check(value: unknown, message = 'Connect assertion failed'): asserts value {
   if (!value) throw new Error(message)
@@ -14,6 +15,63 @@ function rejects(operation: () => unknown) {
 const owner = '11111111-1111-4111-8111-111111111111'
 const origin = 'http://127.0.0.1:4174'
 const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+
+Deno.test('guest quota fixture handles minute rollover without accepting bypasses or unexpected errors', async () => {
+  const denied = { status: 429, retryAfter: '30' }
+  let moment = 0; let primes = 0; const attempts: number[] = []
+  await verifySharedSourceQuota({
+    now: () => moment, wait: ms => { moment += ms; return Promise.resolve() },
+    prime: () => Promise.resolve(++primes === 1 ? 1 : 30),
+    attempt: index => { attempts.push(index); return Promise.resolve(denied) },
+  })
+  check(primes === 2 && attempts.join(',') === '0,1', 'Near-boundary fixture sent unbounded requests')
+  moment = 0; primes = 0
+  await verifySharedSourceQuota({
+    now: () => moment,
+    prime: () => { primes++; return Promise.resolve(30) },
+    attempt: () => {
+      if (primes === 1) { moment = 30_000; return Promise.resolve({ status: 404, retryAfter: null }) }
+      return Promise.resolve(denied)
+    },
+  })
+  check(primes === 2, 'A crossed window was mistaken for a quota bypass')
+  moment = 0; primes = 0
+  await verifySharedSourceQuota({
+    now: () => moment, wait: ms => { moment += ms; return Promise.resolve() },
+    prime: () => { primes++; moment += 2000; return Promise.resolve(primes === 1 ? 2 : 30) },
+    attempt: () => Promise.resolve(denied),
+  })
+  check(primes === 2, 'Priming latency was not included in the deadline')
+  for (const response of [
+    { status: 404, retryAfter: null }, { status: 503, retryAfter: null },
+    { status: 400, retryAfter: null }, { status: 200, retryAfter: null },
+    { status: 429, retryAfter: '0' }, { status: 429, retryAfter: null },
+    { status: 429, retryAfter: '61' }, { status: 429, retryAfter: 'invalid' },
+  ]) {
+    let calls = 0; let failed = false
+    try {
+      await verifySharedSourceQuota({ now: () => 0, prime: () => Promise.resolve(30),
+        attempt: () => { calls++; return Promise.resolve(response) } })
+    } catch { failed = true }
+    check(failed && calls === 1, 'A stable-window denial failure was retried away')
+  }
+  for (const retry of [-1, 61, NaN, 0.5]) {
+    let failed = false
+    try {
+      await verifySharedSourceQuota({ prime: () => Promise.resolve(retry),
+        attempt: () => { throw new Error('Invalid priming reached HTTP') } })
+    } catch { failed = true }
+    check(failed, 'Invalid server quota delay accepted')
+  }
+  primes = 0
+  let failed = false
+  try {
+    await verifySharedSourceQuota({ now: () => 0, wait: () => Promise.resolve(),
+      prime: () => { primes++; return Promise.resolve(0) },
+      attempt: () => { throw new Error('Unprimed fixture reached HTTP') } })
+  } catch { failed = true }
+  check(failed && primes === 3, 'Quota fixture setup was not bounded')
+})
 
 Deno.test('guest HTTP paths preserve proof separation, route limits and account JWT boundaries', async () => {
   const calls: { name: string; args: Record<string, unknown> }[] = []

@@ -3,6 +3,7 @@ import { GuestAttachError, GuestHandoffClient, PendingHandoff } from '../../../p
 import { ConnectHttp } from '../../../packages/api-client/dist/connect-http.js'
 import { createDefaultPresets, parseGuestText } from '../../../packages/shared-types/dist/index.js'
 import { randomSessionCode } from '../../functions/_shared/handoff-code.ts'
+import { verifySharedSourceQuota } from './quota-fixture.ts'
 
 const base = 'http://127.0.0.1:55321'
 const publicKey = Deno.env.get('OCULYR_CONNECT_PUBLIC_KEY')!
@@ -153,12 +154,25 @@ Deno.test('real guest snapshots use independent proofs, no account persistence a
       const rpc = await fetch(base + '/rest/v1/rpc/guest_handoff', { method: 'POST',
         headers: { apikey: publicKey, 'content-type': 'application/json' }, body: JSON.stringify({ p_action: 'lookup' }) })
       check(rpc.status >= 400, 'Anonymous caller executed service-only SQL'); await rpc.body?.cancel()
-      let limited = false
-      for (let attempt = 0; attempt < 35; attempt++) {
-        const result = await post('/guest-handoffs/lookup', { code: 'ZZZ999ZZZ' }, false, { 'x-forwarded-for': `203.0.113.${attempt}` })
-        if (result.status === 429) { limited = true; check(Number(result.headers.get('retry-after')) > 0); break }
-      }
-      check(limited, 'Forwarded-IP spoofing bypassed guest source quota')
+      const signed = await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode('guest:source:unverified'))
+      const source = '\\x' + Array.from(new Uint8Array(signed), byte => byte.toString(16).padStart(2, '0')).join('')
+      await verifySharedSourceQuota({
+        async prime() {
+          // Use the real service-only, separately committed budget RPC, not a
+          // production limit override. This is fixture setup, never an API bypass.
+          const results = await Promise.all(Array.from({ length: 31 }, () =>
+            admin.rpc('guest_handoff_budget', { p_kind: 'lookup-source', p_subject: source })))
+          check(results.every(result => !result.error && typeof result.data === 'number'), 'Guest quota fixture failed')
+          const current = await admin.rpc('guest_handoff_budget', { p_kind: 'lookup-source', p_subject: source })
+          check(!current.error && typeof current.data === 'number', 'Guest quota fixture probe failed')
+          return current.data
+        },
+        async attempt(index) {
+          const result = await post('/guest-handoffs/lookup', { code: 'ZZZ999ZZZ' }, false,
+            { 'x-forwarded-for': `203.0.113.${index}` })
+          return { status: result.status, retryAfter: result.headers.get('retry-after') }
+        },
+      })
     })
   } finally {
     clients.forEach(client => client.close())
