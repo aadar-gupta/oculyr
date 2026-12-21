@@ -21,7 +21,7 @@ test.describe('nonblocking startup', () => {
       await expect(page.getByTestId('current-cue')).toHaveText('Pause')
       release()
       await expect.poll(() => page.evaluate(() => document.fonts.check('32px "Noto Sans"'))).toBe(true)
-      await expect(page.getByTestId('current-cue').locator('[data-fit-failed]')).toHaveAttribute('data-fit-failed', 'false')
+      await expect(page.getByTestId('current-cue').locator('[data-truncated]')).toHaveAttribute('data-truncated', 'false')
       await noOverflow(page)
     } finally { release() }
   })

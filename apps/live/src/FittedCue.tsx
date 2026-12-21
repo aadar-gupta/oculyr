@@ -1,11 +1,12 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 
-export const FittedCue = memo(function FittedCue({ text, maximum, primary = false, overflow }: {
-  text: string; maximum: TextStyle; primary?: boolean; overflow?: () => void
+export const FittedCue = memo(function FittedCue({ text, maximum, primary = false }: {
+  text: string; maximum: TextStyle; primary?: boolean
 }) {
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
+  const readout = useRef<HTMLElement | null>(null)
   const sizes = useMemo(() => {
     if (!primary) return maximum === TextStyle.META1 ? [TextStyle.META1] : [TextStyle.BODY2, TextStyle.META1]
     const all: TextStyle[] = [
@@ -16,10 +17,10 @@ export const FittedCue = memo(function FittedCue({ text, maximum, primary = fals
   }, [maximum, primary])
   const dimensions = useRef({ width: 0, height: 0 })
   const [fitRevision, setFitRevision] = useState(0)
-  const [fit, setFit] = useState({ text, maximum, fitRevision, level: 0, failed: false })
+  const [fit, setFit] = useState({ text, maximum, fitRevision, level: 0, truncated: false, lines: 1 })
   const current = fit.text === text && fit.maximum === maximum && fit.fitRevision === fitRevision
-    ? fit : { level: 0, failed: false }
-  const { level, failed } = current
+    ? fit : { level: 0, truncated: false, lines: 1 }
+  const { level, truncated, lines } = current
   useLayoutEffect(() => {
     const outer = viewport.current
     if (!outer) return
@@ -41,19 +42,20 @@ export const FittedCue = memo(function FittedCue({ text, maximum, primary = fals
     const width = outer.clientWidth
     const height = outer.clientHeight
     dimensions.current = { width, height }
-    if (!failed && width > 0 && height > 0
-      && (inner.scrollWidth > width || inner.getBoundingClientRect().height > height)) {
+    if (!truncated && width > 0 && height > 0
+      && (inner.scrollWidth > width || inner.scrollHeight > height || inner.getBoundingClientRect().height > height)) {
       const next = level + 1
-      const failed = next >= sizes.length
-      setFit({ text, maximum, fitRevision, level: failed ? level : next, failed })
-      if (failed) overflow?.()
+      const truncated = next >= sizes.length
+      const lineHeight = readout.current ? Number.parseFloat(getComputedStyle(readout.current).lineHeight) : NaN
+      const lines = Number.isFinite(lineHeight) && lineHeight > 0 ? Math.max(1, Math.floor(height / lineHeight)) : 1
+      setFit({ text, maximum, fitRevision, level: truncated ? level : next, truncated, lines })
     }
-  }, [text, maximum, fitRevision, level, failed, sizes, overflow])
-  return <div ref={viewport} className="fitted-cue" data-fit-failed={failed}>
+  }, [text, maximum, fitRevision, level, truncated, sizes])
+  return <div ref={viewport} className="fitted-cue" data-truncated={truncated}>
     <div ref={content} className="fitted-cue-content">
-      <TextView as={primary ? 'h1' : 'p'} textStyle={failed ? TextStyle.META1 : sizes[level]}
-        textColor={failed ? TextColor.SECONDARY : undefined} role={failed ? 'alert' : undefined}>
-        {failed ? primary ? 'Use Single cue layout.' : 'Cannot fit.' : primary ? <strong>{text}</strong> : text}
+      <TextView ref={readout} as={primary ? 'h1' : 'p'} textStyle={sizes[level]}
+        style={truncated ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' } : undefined}>
+        {primary ? <strong>{text}</strong> : text}
       </TextView>
     </div>
   </div>

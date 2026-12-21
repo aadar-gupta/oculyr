@@ -41,6 +41,7 @@ export function LibraryPage() {
   if (library.storageIssue) return <StorageNotice library={library} store={store} />
   const folders = folder === null ? library.folders : []
   const hasRows = folders.length + library.texts.length > 0
+  const hasMore = Boolean(folder === null && library.foldersCursor || library.textsCursor)
   if (library.issue || !hasRows) return <EmptyLibrary library={library} store={store} folder={folder} limited={limited} />
   async function open(id: string) {
     if (await store!.open(id)) navigate(`/scripts/${id}`, boundedNavigation())
@@ -65,8 +66,8 @@ export function LibraryPage() {
           onClick={() => { void open(item.id) }} />)}
       </VerticalList>
       <div className="live-action-dock"><ButtonRail>
-        <Button ref={moreAction} title="More items" disabled={library.busy || limited || !(folder === null && library.foldersCursor || library.textsCursor)}
-          onClick={() => { void more() }} />
+        {hasMore && <Button ref={moreAction} title="More items" disabled={library.busy || limited}
+          onClick={() => { void more() }} />}
         <Button ref={refreshAction} title="Refresh library" disabled={library.busy || limited} onClick={() => { void store.browse(folder) }} />
         <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} />
       </ButtonRail></div>

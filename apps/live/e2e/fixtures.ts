@@ -5,17 +5,25 @@ import { installSyntheticGlasses } from './glasses-fixtures.js'
 
 export { FIRST_ID, SPEECH_ID, LONG_ID, receiveSample, sampleScript } from './receive-fixtures.js'
 
-export const test = base.extend<{ runtimeErrors: string[]; expectedSessionRateLimit: boolean }>({
+export const test = base.extend<{ runtimeErrors: string[]; expectedSessionRateLimit: boolean; expectedGlassesRestoreFailure: boolean }>({
   expectedSessionRateLimit: [false, { option: true }],
-  runtimeErrors: [async ({ page, expectedSessionRateLimit }, use) => {
+  expectedGlassesRestoreFailure: [false, { option: true }],
+  runtimeErrors: [async ({ page, expectedSessionRateLimit, expectedGlassesRestoreFailure }, use) => {
     await installSyntheticSessions(page)
     await installSyntheticGlasses(page)
     const errors: string[] = []
     let rateLimitErrors = 0
+    let restoreFailures = 0
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
       if (message.type() !== 'error') return
       const text = message.text()
+      if (expectedGlassesRestoreFailure
+        && text === 'Failed to load resource: the server responded with a status of 503 (Service Unavailable)'
+        && message.location().url === 'http://127.0.0.1:55321/functions/v1/connect/glasses/device') {
+        restoreFailures++
+        return
+      }
       if (expectedSessionRateLimit
         && text === 'Failed to load resource: the server responded with a status of 429 (Too Many Requests)'
         && message.location().url === 'http://127.0.0.1:55321/functions/v1/connect/handoffs') {
@@ -29,6 +37,7 @@ export const test = base.extend<{ runtimeErrors: string[]; expectedSessionRateLi
     })
     await use(errors)
     if (expectedSessionRateLimit) expect(rateLimitErrors, 'Only the deliberate session 429 is expected').toBe(1)
+    if (expectedGlassesRestoreFailure) expect(restoreFailures, 'Only the deliberate remembered-device 503 is expected').toBe(1)
     expect(errors, 'No browser runtime or console errors').toEqual([])
   }, { auto: true }],
 })

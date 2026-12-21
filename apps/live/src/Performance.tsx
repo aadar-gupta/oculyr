@@ -65,23 +65,13 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const live = useLive()
   const navigate = useNavigate()
   const reader = useRef<HTMLDivElement>(null)
-  const cueOverflow = useCallback(() => { engine.pause() }, [engine])
-  const selectPressed = useRef(false)
+  const openingControls = useRef(false)
   const pointer = useRef<{ x: number; y: number; width: number; moved: boolean } | null>(null)
   const active = live.activePath === `/scripts/${script.id}/perform`
   useEffect(() => {
-    selectPressed.current = false
+    openingControls.current = false
     if (!active) return
     reader.current?.focus()
-    function cancelSelect() { selectPressed.current = false }
-    function visibilityChanged() { if (document.hidden) cancelSelect() }
-    document.addEventListener('visibilitychange', visibilityChanged)
-    window.addEventListener('pagehide', cancelSelect)
-    return () => {
-      document.removeEventListener('visibilitychange', visibilityChanged)
-      window.removeEventListener('pagehide', cancelSelect)
-      cancelSelect()
-    }
   }, [active])
   const state = useReaderSnapshot(engine)
   const display = live.display
@@ -101,6 +91,8 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   [manual, state.mode, state.presets.bpm.bpm, state.presets.time.durationMs])
 
   function openControls() {
+    if (!active || document.hidden || openingControls.current) return
+    openingControls.current = true
     engine.pause()
     const options = boundedNavigation()
     navigate(`/scripts/${script.id}/controls`, { ...options, state: { controlsPushed: !options.replace } })
@@ -137,12 +129,6 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
     pointer.current = null
     if (!active || document.hidden || event.target !== reader.current
       || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      event.stopPropagation()
-      if (!event.repeat) selectPressed.current = true
-      return
-    }
     if (!manual || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
     event.preventDefault()
     event.stopPropagation()
@@ -150,20 +136,10 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
     moveManual(event.key === 'ArrowLeft' ? -1 : 1)
   }
 
-  function selectControls(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    const accepted = selectPressed.current
-    selectPressed.current = false
-    if (!accepted) return
-    event.preventDefault()
-    event.stopPropagation()
-    if (active && !document.hidden && event.target === reader.current) openControls()
-  }
-
   return (
     <Page showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
       <div className="live-action-shell">
-        <div className="performance-text-input" onKeyDownCapture={navigateCue} onKeyUpCapture={selectControls}
+        <div className="performance-text-input" onKeyDownCapture={navigateCue}
           onPointerDownCapture={event => {
             if (event.isPrimary && event.button === 0) pointer.current = {
               x: event.clientX, y: event.clientY, width: event.currentTarget.clientWidth, moved: false,
@@ -175,10 +151,10 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
           }}
           onPointerCancelCapture={() => { pointer.current = null }}
           onClickCapture={event => {
-            if (pointer.current?.moved) { event.preventDefault(); event.stopPropagation() }
+            if (event.detail > 0 && pointer.current?.moved) { event.preventDefault(); event.stopPropagation() }
             pointer.current = null
           }}
-          onBlurCapture={() => { selectPressed.current = false }} data-testid="performance-surface">
+          data-testid="performance-surface">
           <InteractableBase ref={reader} as="div" tabIndex={0} role="region" data-oculyr-primary=""
             aria-label="Performance cues" className="reading-surface" onClick={openControls}
             aria-description={manual ? 'Left: previous cue. Right: next cue. Select: controls.' : 'Select: performance controls.'}>
@@ -206,7 +182,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                 )}
                 <div className="cue-block current-cue-block" style={cueTheme} data-testid="current-cue">
                   <FittedCue text={state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
-                    maximum={currentStyle} primary overflow={cueOverflow} />
+                    maximum={currentStyle} primary />
                 </div>
                 {display.layout !== 'current' && state.nextCue && (
                   <div className="cue-block next-cue-block" style={mintTheme} data-testid="upcoming-cue">

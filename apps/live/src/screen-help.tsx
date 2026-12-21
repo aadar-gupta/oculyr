@@ -22,7 +22,7 @@ export function useScreenHelp() {
     : 'Start a session here. On the text’s Studio page, enter this code and choose Save and send. Share the code only with your intended sender. Codes expire in ten minutes. Exit ends the session; interrupted delivery needs a fresh session.'
   if (path === '/' || path.startsWith('/folders/')) {
     title = 'Account library'
-    body = 'Connect these glasses to your verified Studio account, then browse saved folders and texts. Only saved versions are available. The read-only credential is remembered in this browser; file contents stay in memory. Disconnect here or revoke from Studio. Ending playback clears the downloaded text without disconnecting.'
+    body = 'Choose Connect glasses, then enter its code in Studio and approve read-only access to all saved files and folders. This browser remembers the connection, so later visits need no new code. Unsaved drafts stay in Studio. Home or End session clears the performance, not the account connection. Disconnect here or revoke in Studio to stop future reads; downloaded offline text cannot be recalled.'
   }
   if (path === '/settings') {
     title = 'Display settings'
@@ -61,6 +61,7 @@ export function useScreenHelp() {
     title = 'Unavailable text'
     body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to start a fresh session.'
   }
+  body += ' Neural Band: swipe thumb along index finger to navigate, tap index to thumb to select, and tap middle to thumb for system Back.'
 
   function close() {
     restore.current = open

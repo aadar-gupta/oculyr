@@ -102,3 +102,17 @@ test('directional navigation reaches Help and Escape dismisses only the popup', 
   await expect(help).toBeFocused()
   await expect(page).toHaveURL('/receive')
 })
+
+test('account help distinguishes remembered access from ending a performance', async ({ page }) => {
+  await page.goto('/')
+  const help = page.getByRole('button', { name: 'Help', exact: true })
+  await help.press('Enter')
+  const body = await helpContent(page)
+  expect(body).toContain('approve read-only access to all saved files and folders')
+  expect(body).toContain('later visits need no new code')
+  expect(body).toContain('Home or End session clears the performance, not the account connection')
+  expect(body).toContain('downloaded offline text cannot be recalled')
+  await page.getByRole('button', { name: 'Close help', exact: true }).press('Enter')
+  await expect(help).toBeFocused()
+  await expect(page.getByTestId('glasses-code')).toHaveCount(0)
+})

@@ -1,19 +1,35 @@
 # Oculyr Live
 
-Start a temporary session, read its nine-character letters-and-numbers code, receive one complete Studio text and perform from memory. Studio Save and send is committed as `c99be03`; production handoff availability still requires the approved Supabase migration/function cutover. This launcher-icon revision has not been deployed by this work.
+Connect to a verified Studio account, browse saved files and folders, and download one complete text for independent playback. Live remembers revocable read-only access; it does not sign in to the account or save changes to writing.
 
-## Session flow
+## Account connection and playback
 
 - Live is optimized for Meta's 600 × 600 display and also works in ordinary laptop/desktop browsers. A centered square is capped at 600 × 600 and bounded by the available viewport; controls are not transform-scaled. The glasses viewport is filled edge to edge. Browser resizing preserves the pending code or received session. Smaller windows have less reading space; 600 × 600 remains the primary layout/readability target.
-- Start session creates one ten-minute request and displays a code such as `ABC 234 XYZ`, plus its expiry time. No camera, pasted payload or Live account login is needed.
-- The intended sender enters that code on the text's Studio page and chooses Save and send. Studio saves only that selected text, verifies the acknowledged version and sends it without saving unrelated drafts or automatically replaying uncertain delivery.
-- The code routes an attachment, not a download. Live keeps a separate 256-bit proof in memory and consumes exactly one complete saved-version snapshot. Waiting polls only while active/visible; receipt stops polling and needs no continuing connection.
+- Choose **Connect glasses** to display a nine-character code such as `ABC 234 XYZ`. In Studio, choose **Connect glasses**, enter that code, review access and explicitly approve. Keep Live open during approval. The code expires after ten minutes and does not authorize access without account approval and Live's independent proof.
+- Approval grants read-only access to all saved files and folders in that account, not unsaved Studio drafts. Pairing and library reads never save writing. There is no account login, camera or QR scanner in Live's current connection flow.
+- Live remembers only its revocable glasses credential and minimal device/owner binding. It validates the credential with the server before displaying a restored library; normal reloads need no new pairing code. Ordinary browser storage is accessible to same-origin JavaScript/XSS and is not hardware-protected. Failure to remember is disclosed before continuing for the open app only.
+- Browse folders or unfoldered texts and load one complete saved snapshot before playback. Lists, writing and playback state stay in memory, never browser storage or private API caches. Refresh reads saved changes; it does not upload adjustments.
 - Song offers BPM/Manual; Speech offers Manual/Time. Independent timing presets and current cue survive session adjustments. Display controls belong to Live and ignore legacy Studio display values.
-- Home/Exit/End session and Back to the start screen end a loaded session. Settings/help pause without discarding text; closing them never silently resumes playback.
-- End session stops playback, cancels pending work and clears received text and timing/display adjustments. Reload/closing loses the session. No Save default, cloud write-back or private-content storage/cache exists.
+- Home/End stops playback and clears the loaded text and timing/display adjustments without disconnecting the account. Settings/help pause without discarding text; closing them never silently resumes playback.
+- **Disconnect glasses**, or revocation from Studio, stops future authorized library reads and clears local connection/content state. Revocation cannot erase a text already downloaded for offline playback. If offline revocation or storage removal cannot be confirmed, Live reports that limitation.
+- Reload/closing loses the performance, not necessarily the remembered connection. No Save default, cloud write-back or private-content persistence exists beyond the explicitly remembered credential.
 - Offline playback works after receiving the whole snapshot. The service worker caches only the public shell/assets; cold offline reload cannot restore private content.
 
-Share the routing code only with your intended sender: someone knowing it could attempt to send their own text first, but cannot download without the receiver proof. Lost creation/attachment/consume responses are never automatically replayed. Interrupted consumption requires a fresh session. Local End clears its proof/text immediately and attempts cancellation once; unreachable requests expire server-side. It cannot recall copies already held elsewhere.
+See [remembered glasses connection](../../docs/GLASSES-CONNECTION.md) for the authority, storage and endpoint contracts.
+
+## Text fitting and controls
+
+Live first fits cue text within its current layout using the supported readable text styles. If it still overflows, the actual text is visually ellipsized; it is never replaced with a “cannot fit” message, and fitting does not pause playback. Full writing remains in the downloaded snapshot and accessible text. Resize/font changes retry fitting. Existing titles and Toolkit list labels retain their own ellipsis behavior; no saved text is shortened and transport cue limits are unchanged.
+
+Use Meta's native Neural Band mappings: swipe the thumb along the index finger for directional navigation, tap index to thumb for Select, and tap middle to thumb for system Back. The web app consumes the standard browser/Toolkit actions rather than recognizing fingers or defining proprietary pinch events. The cue reader has one Select activation path; left/right changes manual cues, while Back follows browser history. Optional timing drag remains separate from Select.
+
+Source: [Meta Neural Band gestures](https://www.meta.com/help/ai-glasses/764536076119235/). Browser tests validate standard inputs and focus/history behavior, not the band's physical gesture sensing or calibration.
+
+## Compatibility receiver
+
+The explicit `/receive` route retains the older temporary one-text receiver. Its session code is not an account-glasses pairing code and cannot be used in Studio's current **Connect glasses** dialog. The normal Studio UI no longer starts new one-text sends; unresolved legacy delivery management and backend/shared contracts remain for compatibility.
+
+The compatibility receiver keeps its independent proof and complete downloaded snapshot in memory. End/Home clears that session; reload/closing loses it. It never creates or replaces a remembered account credential. Lost creation/attachment/consume responses are not automatically replayed. This is not the pending guest QR editor/scanner feature; hosted guest retention and guest QR rollout remain separate approvals.
 
 ## Launcher icons
 
@@ -60,9 +76,9 @@ Noto Sans Latin is self-hosted with its SIL license at `public/OFL-NotoSans.txt`
 
 ## Evidence and limitations
 
-The launcher integration's focused checks pass: 15 icon/offline tests and 14 deployment safeguards, strict test types, both production builds and the unchanged Meta structure validator. Accumulated CI is **not green**: current functional runs failed Studio Auth and private Live scenarios. Those failures are recorded in `docs/IMPLEMENTATION.md`; no private diagnostics/captures were exposed and no assertion, quota or guard was relaxed. Resolve them in a separate functional checkpoint before release.
+The glasses backend was activated on 2026-12-21 with only migration `20261219000100_glasses_library.sql` and Connect function version 5. The signed-in hosted browser test verified code lookup, explicit approval, proof exchange, saved-library listings and remembered reload without another pairing, then confirmed revocation of its test connection. It did not download or play a full text, test browser-process restart persistence, exercise service workers, or use physical glasses.
 
-The reload repair obtained a full `npm run ci` pass: 354 unit tests, 168 synthetic Live checks, 15 real private Live-session checks, both Studio suites, database/concurrency/HTTP gates, strict checks, lint and both builds. The unchanged official Meta structure validator passed. A subsequent browser run after strengthening worker-activation assertions passed the new regressions but reproduced the previously recorded timing-input flake (167/168); do not call that follow-up run all-green. No real production text transfer was tested.
+Command-specific local results, historical failures and checkpoint limits are recorded in `../../docs/IMPLEMENTATION.md`. Local browser, simulator and physical-device evidence are distinct; no earlier failure is silently relabeled as passing.
 
 ### Stable-host reload repair
 
@@ -76,6 +92,6 @@ An already-open tab can keep the old worker alive. Close all Live tabs/windows a
 
 The separate official performance probe exited nonzero because it treats the blocked external font request as incomplete HTTP. Partial cold measurements exceeded reference targets; startup performance is not certified.
 
-Meta's current guide still lists camera access as unsupported; this implementation removes that dependency. Its 600 × 600 browser validation is not official-simulator or physical-glasses evidence. Those runtime checks, certified startup performance and the final production text transfer remain unverified.
+Meta's [camera guide](https://wearables.developer.meta.com/docs/develop/webapps/build/camera-and-mic/) now documents permission-gated capture for eligible devices/apps, but this code-based flow does not depend on it and does not implement scanning. Guest QR generation/scanning remains separate work. Browser validation is not official-simulator or physical-glasses evidence; those runtime checks, certified startup performance and a full production text/playback test remain unverified.
 
 See `../../docs/IMPLEMENTATION.md` for the checkpoint evidence and `../../AGENTS.md` for engineering/security rules.

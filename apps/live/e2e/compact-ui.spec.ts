@@ -23,6 +23,35 @@ test('the Meta display fills its 600 square viewport without scrolling or scalin
   await capture(page, info.outputPath('session-meta-600.png'))
 })
 
+test('overflow keeps the actual Unicode cue with ellipsis and recovers when more space is available', async ({ page }, info) => {
+  const text = 'W'.repeat(50) + '界'.repeat(20) + '🙂'.repeat(10)
+  const source = sampleScript(LONG_ID)
+  await receiveSample(page, LONG_ID, { cues: source.cues.map(cue => ({ ...cue, text })) })
+  await selectSyncMode(page, 'Manual')
+  const stress = await page.addStyleTag({ content: '.fitted-cue { inline-size: 25%; block-size: 3lh; max-block-size: 100%; }' })
+  const current = page.getByTestId('current-cue')
+  await expect(current.locator('[data-truncated]')).toHaveAttribute('data-truncated', 'true')
+  await expect(current).toHaveText(text)
+  await expect(page.getByText(/Cannot fit|Use Single cue layout/)).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('Playing')
+  await expect.poll(() => current.getByRole('heading').evaluate(element => {
+    const style = getComputedStyle(element)
+    return style.display === 'flow-root' || style.display === '-webkit-box'
+      ? Number(style.webkitLineClamp) >= 1 && style.overflow === 'hidden' : false
+  })).toBe(true)
+  await capture(page, info.outputPath('unicode-cue-ellipsis.png'))
+  await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')))
+  await expect(current.locator('[data-truncated]')).toHaveAttribute('data-truncated', 'true')
+  await expect(current).toHaveText(text)
+  await stress.evaluate(element => (element as HTMLStyleElement).remove())
+  await expect(current.locator('[data-truncated]')).toHaveAttribute('data-truncated', 'false')
+  await expect(current).toHaveText(text)
+  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await expect(current).toHaveText(text)
+  await expect(page.getByRole('status')).toHaveText('Playing')
+  await noInternalScrolling(page)
+})
+
 for (const mode of ['bpm', 'time'] as const) {
   test(`${mode} tap feedback and duplicate-input errors fit without scrolling`, async ({ page }, info) => {
     await page.clock.install()
@@ -59,7 +88,7 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
     for (let cue = 0; cue < 3; cue++) {
       if (cue > 0) await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
       await expect(page.getByTestId('current-cue')).toHaveText(text[cue]!)
-      await expect(page.getByTestId('current-cue').locator('[data-fit-failed]')).toHaveAttribute('data-fit-failed', 'false')
+      await expect(page.getByTestId('current-cue').locator('[data-truncated]')).toHaveAttribute('data-truncated', 'false')
       await expect.poll(() => page.getByTestId('current-cue').getByRole('heading').evaluate(element =>
         Number.parseFloat(getComputedStyle(element).fontSize),
       )).toBeGreaterThanOrEqual(24)

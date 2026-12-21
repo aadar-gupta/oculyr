@@ -213,7 +213,7 @@
 .next-cue-block { grid-row: -2; }
 .reading-surface, .fitted-cue { block-size: 100%; min-block-size: 0; min-inline-size: 0; }
 .fitted-cue { display: grid; align-items: center; }
-.fitted-cue-content { min-inline-size: 0; overflow-wrap: anywhere; }
+.fitted-cue-content { min-inline-size: 0; max-block-size: 100%; overflow: hidden; overflow-wrap: anywhere; }
 .reading-surface:focus-visible { outline: thin solid var(--uit-color-text-accent); outline-offset: calc(-1 * var(--uit-spacing-2xs)); }
 .step-navigation { display: grid; justify-items: center; gap: var(--uit-spacing-2xs); }
 .settings-status { text-align: center; padding-block: var(--uit-spacing-2xs); }

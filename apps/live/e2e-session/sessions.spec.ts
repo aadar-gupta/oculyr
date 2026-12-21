@@ -8,6 +8,8 @@ test('account-linked glasses remember only authority, reload saved library and c
   const script = await owner.save('speech', 1201)
   await page.goto('/')
   await page.getByRole('button', { name: 'Connect glasses', exact: true }).click()
+  await expect(page.getByText('In Studio, choose Connect glasses, enter this code and approve account access.', { exact: true })).toBeVisible()
+  await expect(page.getByText(/coming|Phase 2/)).toHaveCount(0)
   const code = await page.getByTestId('glasses-code').innerText()
   const connection = await owner.connectGlasses(code)
   const library = page.getByRole('region', { name: 'Saved library', exact: true })

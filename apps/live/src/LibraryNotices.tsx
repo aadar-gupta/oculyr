@@ -28,15 +28,19 @@ export function ConnectionState({ library, store, limited }: { library: LibraryS
     {library.ticket ? <>
       <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>CONNECTION CODE</TextView>
       <TextView as="p" textStyle={TextStyle.BODY2_EMPHASIZED} data-testid="glasses-code">{formatSessionCode(library.ticket.code)}</TextView>
-      <TextView as="p" textStyle={TextStyle.BODY2}>Enter this code in Studio’s Connect glasses flow. It expires in ten minutes.</TextView>
-      <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>Studio’s approval screen is coming in Phase 2.</TextView>
+      <TextView as="p" textStyle={TextStyle.BODY2}>In Studio, choose Connect glasses, enter this code and approve account access.</TextView>
+      <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+        Expires at {new Date(library.ticket.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}. Keep Live open while approving.
+      </TextView>
     </> : <TextView as="p" textStyle={TextStyle.BODY2}>
       {library.phase === 'restoring' ? 'Checking your remembered connection…'
         : library.phase === 'exchanging' ? 'Completing account connection…'
-        : library.busy ? 'Creating a connection code…' : 'Browse your saved files and folders from these glasses.'}
+        : library.busy ? 'Creating a connection code…'
+          : library.phase === 'error' ? 'Retry your remembered connection, or disconnect to start over.'
+            : 'Connect once to browse your saved files and folders.'}
     </TextView>}
     {!pending && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-      This browser remembers a read-only account credential until disconnected or revoked. It is accessible to this site’s JavaScript, not hardware-protected. Files stay in memory only.
+      Read-only access is remembered until you disconnect or revoke it in Studio. This site’s JavaScript can access the credential; it is not hardware-protected. Files and playback stay in memory.
     </TextView>}
     <Notices library={library} />
   </LibraryState>
@@ -52,6 +56,10 @@ export function EmptyLibrary({ library, store, folder, limited }: {
       {library.busy ? 'Loading saved library…' : library.issue ? 'Library needs attention.'
         : folder ? 'This folder has no saved texts.' : 'Your saved library is empty.'}
     </TextView>
+    {!library.busy && !library.issue && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
+      {folder ? 'Save a text in this folder in Studio, then refresh here.'
+        : 'Save a text in Studio, then refresh here. Unsaved drafts won’t appear.'}
+    </TextView>}
     <Notices library={library} />
   </LibraryState>
 }
