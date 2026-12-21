@@ -92,6 +92,7 @@
 .glasses-content { display: grid; gap: 16px; min-width: 0; }
 .glasses-content p, .glasses-device { overflow-wrap: anywhere; }
 .glasses-approval { display: grid; gap: 10px; margin-top: 18px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.glasses-content > .glasses-approval { margin-top: 0; }
 .glasses-devices { display: grid; gap: 16px; list-style: none; padding: 0; margin: 20px 0 0; }
 .glasses-device { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .glasses-device .form-actions { margin-top: 0; }

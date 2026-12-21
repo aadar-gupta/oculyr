@@ -46,7 +46,8 @@ export function GlassesDialog({ onClose, returnFocus }: {
   const [revokeFor, setRevokeFor] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const approvalHeading = useRef<HTMLHeadingElement>(null)
-  const wasApproval = useRef(Boolean(state.approval))
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const step = state.approval ? 'approval' : state.candidate ? 'review' : 'code'
   const selection = useRef<number | null>(null)
   const codeId = useId()
   let valid = false
@@ -67,13 +68,10 @@ export function GlassesDialog({ onClose, returnFocus }: {
     }
   }, [code])
   useLayoutEffect(() => {
-    const pending = Boolean(state.approval)
-    if (pending !== wasApproval.current) {
-      if (pending) approvalHeading.current?.focus()
-      else input.current?.focus()
-    }
-    wasApproval.current = pending
-  }, [state.approval])
+    if (step === 'approval') approvalHeading.current?.focus()
+    else if (step === 'review') reviewHeading.current?.focus()
+    else input.current?.focus()
+  }, [step])
   function edit(value: string, caret: number) {
     const entry = sessionCodeEntry(value, caret)
     selection.current = entry.caret
@@ -81,7 +79,6 @@ export function GlassesDialog({ onClose, returnFocus }: {
   }
   return <Dialog title="Connect glasses" wide onClose={onClose} returnFocus={returnFocus}>
     <div className="glasses-content" aria-busy={state.busy !== null}>
-      <p>Choose Connect glasses in Live, then enter the code shown by your intended glasses. Looking up a code does not approve access or save any texts.</p>
       <Feedback />
       {state.approval ? <section aria-label="Current glasses approval" className="glasses-approval">
         <h3 ref={approvalHeading} tabIndex={-1}>{state.approval.device ? 'Account access approved' : 'Approval outcome unknown'}</h3>
@@ -102,7 +99,18 @@ export function GlassesDialog({ onClose, returnFocus }: {
             }}>Confirm revoke</button>
           </div>
         </section>}
+      </section> : state.candidate ? <section className="glasses-approval" aria-label="Review glasses access">
+        <h3 ref={reviewHeading} tabIndex={-1}>Review account access</h3>
+        <p><strong>{state.candidate.name}</strong> requested a connection. A device name is not proof of identity.</p>
+        <p>Allow read-only access to <strong>all saved files and folders in this account</strong>. Unsaved drafts are not included, and approval does not save them.</p>
+        <p>Live remembers this connection until disconnected or revoked. Revoke lost or shared glasses in Settings. Revocation stops future reads, not text already downloaded for offline playback.</p>
+        <p className="muted">Request expires <time dateTime={state.candidate.expiresAt}>{new Date(state.candidate.expiresAt).toLocaleTimeString()}</time>.</p>
+        <div className="form-actions">
+          <button type="button" className="secondary" disabled={disabled} onClick={() => store.clearReview()}>Change code</button>
+          <button type="button" className="primary" disabled={disabled} onClick={() => { void store.approve(); setCode('') }}>Approve account access</button>
+        </div>
       </section> : <>
+        <p>In Live, choose <strong>Connect glasses</strong> and enter its code here. You’ll review access before approving; lookup never saves texts or grants access.</p>
         <form onSubmit={event => {
           event.preventDefault()
           if (valid && !disabled) void store.lookup(code)
@@ -122,20 +130,9 @@ export function GlassesDialog({ onClose, returnFocus }: {
                 }
               }} />
           </label>
-          <p id={`${codeId}-help`} className="muted">Nine letters and numbers. Codes expire in ten minutes. Do not enter codes from strangers.</p>
+          <p id={`${codeId}-help`} className="muted">Nine letters and numbers, valid for ten minutes. Only use a code from your own Live screen.</p>
           <div className="form-actions"><button type="submit" className="secondary" disabled={!valid || disabled}>Look up glasses</button></div>
         </form>
-        {state.candidate && <section className="glasses-approval" aria-label="Review glasses access">
-          <h3>Review account access</h3>
-          <p><strong>{state.candidate.name}</strong> requested a connection. A device name is not proof of identity.</p>
-          <p>Approving gives these glasses read-only access to <strong>all saved files and folders in this account</strong>, not just the open text. Unsaved drafts are not included.</p>
-          <p>The glasses browser remembers a revocable account credential. Revoke lost or shared glasses here. Revocation stops future reads but cannot erase text already downloaded for offline playback.</p>
-          <p className="muted">Request expires <time dateTime={state.candidate.expiresAt}>{new Date(state.candidate.expiresAt).toLocaleTimeString()}</time>.</p>
-          <div className="form-actions">
-            <button type="button" className="secondary" disabled={disabled} onClick={() => { store.clearReview(); input.current?.focus() }}>Change code</button>
-            <button type="button" className="primary" disabled={disabled} onClick={() => { void store.approve(); setCode('') }}>Approve account access</button>
-          </div>
-        </section>}
       </>}
     </div>
   </Dialog>
@@ -183,11 +180,16 @@ export function ConnectedGlasses({ connect }: { connect(element: HTMLElement): v
   const refresh = useRef<HTMLButtonElement>(null)
   return <section className="surface glasses-settings" aria-labelledby="connected-glasses-heading">
     <h2 id="connected-glasses-heading">Connected glasses</h2>
-    <p className="muted">Connections belong to your account, not to an individual text. Status reflects the last successful check; connected means authorized, not confirmed online. Opening a saved text on the glasses does not save Studio drafts.</p>
+    <p className="muted">Manage read-only access to your saved library. Connected means authorized at the last check, not necessarily online. Studio drafts stay unsaved until you choose Save text.</p>
     <div className="form-actions">
       <button className="primary" onClick={event => connect(event.currentTarget)}>Connect glasses to account</button>
       <button ref={refresh} className="secondary" disabled={disabled} onClick={() => { void store.refresh() }}>Refresh connected glasses</button>
-      <button className="secondary" disabled={disabled || !state.nextCursor} onClick={() => { void store.refresh(true) }}>Load more glasses</button>
+      {state.nextCursor && <button className="secondary" disabled={disabled} onClick={event => {
+        const restoreFocus = document.activeElement === event.currentTarget
+        void store.refresh(true).then(() => {
+          if (restoreFocus && !store.getSnapshot().nextCursor) refresh.current?.focus()
+        })
+      }}>Load more glasses</button>}
     </div>
     <Feedback />
     {state.approval && <section className="glasses-approval" aria-label="Unresolved glasses approval">
@@ -198,7 +200,6 @@ export function ConnectedGlasses({ connect }: { connect(element: HTMLElement): v
     </section>}
     {!state.loaded && <p className="muted">Refresh to load your saved connections.</p>}
     {state.loaded && !state.devices.length && <p>No glasses are connected to this account.</p>}
-    <ul className="glasses-devices">{state.devices.map(device => <GlassesRow key={device.id} device={device} refreshFocus={refresh} />)}</ul>
-    {state.nextCursor && <p className="muted">More connections are available. Load the next page to see them.</p>}
+    {state.devices.length > 0 && <ul className="glasses-devices">{state.devices.map(device => <GlassesRow key={device.id} device={device} refreshFocus={refresh} />)}</ul>}
   </section>
 }

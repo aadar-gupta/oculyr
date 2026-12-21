@@ -26,6 +26,6 @@ export function AccountSettings() {
       <div className="form-actions"><button className="primary" disabled={pending}>Save account settings</button></div>
       {message && <p role="status">{message}</p>}
     </form>
-    <p className="muted">To change your password, request a recovery link from the sign-in screen. Signing out removes this browser's private workspace; previously issued access tokens expire on the server's schedule.</p>
+    <p className="muted">Use Forgot password on the sign-in screen to reset your password. Signing out clears the in-memory workspace; issued access tokens remain valid until server expiry.</p>
   </section>
 }

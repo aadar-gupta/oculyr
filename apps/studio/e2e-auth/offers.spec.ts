@@ -33,6 +33,9 @@ async function lookup(page: Page, code: string) {
   await dialog(page).getByRole('textbox', { name: 'Glasses connection code', exact: true }).fill(code)
   await dialog(page).getByRole('button', { name: 'Look up glasses', exact: true }).click()
   await expect(dialog(page).getByRole('region', { name: 'Review glasses access', exact: true })).toBeVisible()
+  await expect(dialog(page).getByRole('heading', { name: 'Review account access', exact: true })).toBeFocused()
+  await expect(dialog(page).getByRole('textbox', { name: 'Glasses connection code', exact: true })).toHaveCount(0)
+  await expect(dialog(page).getByRole('button', { name: 'Look up glasses', exact: true })).toHaveCount(0)
 }
 async function approve(page: Page) {
   await dialog(page).getByRole('button', { name: 'Approve account access', exact: true }).click()
@@ -99,6 +102,11 @@ test('explicit approval exposes saved complete writing only and leaves newer dra
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/rpc/save_script')) saves++ })
   await popup(page); await lookup(page, pairing.ticket.code)
   await expect(dialog(page)).toContainText('all saved files and folders in this account')
+  await expect(dialog(page)).toContainText('read-only')
+  await expect(dialog(page)).toContainText('Unsaved drafts are not included')
+  await expect(dialog(page)).toContainText('A device name is not proof of identity')
+  await expect(dialog(page)).toContainText('until disconnected or revoked')
+  await expect(dialog(page)).toContainText('not text already downloaded')
   await approve(page)
   const connection = await pairing.exchange()
   try {
@@ -206,6 +214,8 @@ test('settings rename and confirmed revoke operate only on the selected account 
 
 test('settings load errors preserve the workspace and recover only through explicit refresh', async ({ page }) => {
   await signup(page); const section = await settings(page); let reads = 0
+  await expect(section.getByRole('button', { name: 'Load more glasses', exact: true })).toHaveCount(0)
+  await expect(section.getByRole('list')).toHaveCount(0)
   await page.route(endpoint, async route => {
     if (route.request().postDataJSON()?.action !== 'devices') { await route.fallback(); return }
     reads++; await route.fulfill({ status: 503, headers, json: { error: 'unavailable' } })
@@ -216,6 +226,7 @@ test('settings load errors preserve the workspace and recover only through expli
   await page.unrouteAll({ behavior: 'wait' })
   await section.getByRole('button', { name: 'Refresh connected glasses', exact: true }).click()
   await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toBeVisible()
+  await expect(section.getByRole('list')).toHaveCount(0)
   await expect(page.locator('[data-workspace="cloud"]')).toBeVisible()
 })
 
@@ -231,7 +242,8 @@ test('device pagination appends complete metadata without reloading or saving wr
   await expect(section.getByRole('listitem')).toHaveCount(1)
   await section.getByRole('button', { name: 'Load more glasses', exact: true }).click()
   await expect(section.getByRole('listitem')).toHaveCount(2)
-  await expect(section.getByRole('button', { name: 'Load more glasses', exact: true })).toBeDisabled()
+  await expect(section.getByRole('button', { name: 'Load more glasses', exact: true })).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Refresh connected glasses', exact: true })).toBeFocused()
   expect((await new AxeBuilder({ page }).analyze()).violations.length).toBe(0)
 })
 
@@ -258,10 +270,15 @@ test('expired review cannot approve and changing code invalidates the captured r
     await route.fulfill({ headers, json: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', name: 'Synthetic request', expiresAt: new Date(Date.now() + 60_000).toISOString() } })
   })
   await popup(page); await lookup(page, 'ABC234XYZ')
+  await dialog(page).getByRole('button', { name: 'Change code', exact: true }).click()
+  await expect(dialog(page).getByLabel('Glasses connection code', { exact: true })).toBeFocused()
+  await expect(dialog(page).getByLabel('Glasses connection code', { exact: true })).toHaveValue('ABC 234 XYZ')
+  await expect(dialog(page).getByRole('region', { name: 'Review glasses access', exact: true })).toHaveCount(0)
   await dialog(page).getByLabel('Glasses connection code', { exact: true }).fill('234ABCXYZ')
   await expect(dialog(page).getByRole('button', { name: 'Approve account access', exact: true })).toHaveCount(0)
   await lookup(page, 'ABC234XYZ'); await page.clock.fastForward(60_001)
   await expect(dialog(page).getByRole('button', { name: 'Approve account access', exact: true })).toHaveCount(0)
+  await expect(dialog(page).getByLabel('Glasses connection code', { exact: true })).toBeFocused()
   expect(approvals).toBe(0)
 })
 

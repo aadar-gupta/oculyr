@@ -95,12 +95,12 @@ export function SettingsPage({ connectGlasses }: { connectGlasses(element: HTMLE
   const { workspace } = useStudio()
   return (
     <>
-      <div className="page-heading"><div><span className="eyebrow">YOUR OCULYR ACCOUNT</span><h1>Account and workspace settings</h1></div></div>
+      <div className="page-heading"><div><span className="eyebrow">YOUR OCULYR ACCOUNT</span><h1>Settings</h1></div></div>
       <div className="settings-grid">
-        <section className="surface"><h2>Cloud workspace</h2>
-          <p className="muted">Save each text from its editor to update your Supabase library. Saving one text never saves drafts in other texts. Folder actions synchronize independently. Keep a backup before leaving with unsaved changes.</p>
-          <div className="form-actions"><button className="primary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button></div></section>
         <AccountSettings />
+        <section className="surface"><h2>Library and backups</h2>
+          <p className="muted">Save text updates only the text you’re editing; other drafts stay unsaved. Folder changes sync separately. Export a backup before leaving with unsaved writing.</p>
+          <div className="form-actions"><button className="secondary" onClick={() => downloadBackup(workspace)}>Export workspace backup</button></div></section>
         <ConnectedGlasses connect={connectGlasses} />
       </div>
     </>
