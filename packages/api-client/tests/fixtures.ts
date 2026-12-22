@@ -29,6 +29,13 @@ export class MemoryTransport implements UserTransport {
   })
   rpc = vi.fn(async (name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> => {
     signal.throwIfAborted()
+    if (name === 'move_folder') {
+      const current = this.tables.folders!.find(row => row.id === args.p_id)
+      if (!current || current.updated_at !== args.p_expected_updated_at) throw new RepositoryError('conflict', 'Stale folder')
+      const saved = { ...current, parent_id: args.p_parent_id, updated_at: '2026-12-22T00:00:00Z' }
+      this.tables.folders = this.tables.folders!.map(row => row === current ? saved : row)
+      return saved
+    }
     const current = this.tables.scripts!.find(row => row.id === args.p_id)
     if (name === 'delete_script') {
       if (!current) throw new RepositoryError('backend', 'Unavailable')

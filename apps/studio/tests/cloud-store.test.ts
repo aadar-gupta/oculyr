@@ -18,6 +18,85 @@ async function fixture() {
   return { store, transport, repository, expired }
 }
 describe('cloud workspace queue', () => {
+  it('saves nested folders independently and never saves unrelated dirty writing', async () => {
+    const { store, repository, transport } = await fixture()
+    const now = nowIso()
+    const folder = (n: number, parentId: string | null) => ({
+      id: id(n), ownerId: owner, parentId, name: `Folder ${n}`, createdAt: now, updatedAt: now,
+    })
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Keep unsaved' })))
+    store.mutate(state => ({ ...state, folders: [folder(20, null)] }))
+    await store.saveFolder(id(20))
+    store.mutate(state => ({ ...state, folders: [...state.folders, folder(21, id(20))] }))
+    await store.saveFolder(id(21))
+    expect(transport.tables.folders![1]!.parent_id).toBe(id(20))
+    expect(store.getSnapshot().workspace.folders[1]!.parentId).toBe(id(20))
+    expect(store.textStatus(id(10))).toBe('dirty')
+    expect(transport.rpc).not.toHaveBeenCalled()
+    const before = store.getSnapshot().workspace
+    expect(store.mutate(state => ({ ...state, folders: state.folders.map(folder => ({ ...folder, parentId: null })) }))).toBe(false)
+    expect(store.getSnapshot().workspace).toBe(before)
+    const remove = vi.spyOn(repository, 'deleteFolder')
+    await store.removeFolder(id(20))
+    expect(remove).not.toHaveBeenCalled()
+    expect(store.getSnapshot().error).toContain('Remove subfolders')
+    expect(store.getSnapshot().workspace.folders).toHaveLength(2)
+    await store.removeFolder(id(21))
+    await store.removeFolder(id(20))
+    expect(store.getSnapshot().workspace.folders).toHaveLength(0)
+    expect(store.textStatus(id(10))).toBe('dirty')
+    expect(transport.rpc).not.toHaveBeenCalled()
+  })
+  it('blocks a malformed hierarchy from loading instead of flattening or substituting samples', async () => {
+    const transport = new MemoryTransport()
+    transport.tables.folders = [{ id: id(20), owner_id: owner, parent_id: id(21), name: 'Dangling',
+      created_at: nowIso(), updated_at: nowIso() }]
+    const store = new CloudStore(new UserRepository(transport, owner)); stores.push(store)
+    store.reload()
+    await vi.waitFor(() => expect(store.getSnapshot().status).toBe('error'))
+    expect(store.getSnapshot().blocked).toBe(true)
+    expect(store.getSnapshot().workspace.scripts).toHaveLength(0)
+  })
+  it('moves an acknowledged folder tree without saving pending writing or pending folder names', async () => {
+    const { store, repository, transport } = await fixture()
+    const now = nowIso()
+    const folders = [20, 21, 22].map(n => ({ id: id(n), name: `Folder ${n}`, ownerId: owner,
+      parentId: n === 22 ? id(20) : null, createdAt: now, updatedAt: now }))
+    store.mutate(state => ({ ...state, folders }))
+    for (const folder of folders) await store.saveFolder(folder.id)
+    store.mutate(state => editText(state, id(10), () => ({ folderId: id(22) })))
+    await store.saveText(id(10))
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Still pending' })))
+    store.mutate(state => ({ ...state, folders: state.folders.map(folder => folder.id === id(20) ? { ...folder, name: 'Pending rename' } : folder) }))
+    const save = vi.spyOn(repository, 'saveScript')
+    const move = vi.spyOn(repository, 'moveFolder')
+    await store.moveFolder(id(20), id(21))
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().workspace.folders[0]).toMatchObject({ parentId: id(21), name: 'Pending rename' })
+    expect(store.getSnapshot().workspace.folders[2]!.parentId).toBe(id(20))
+    expect(transport.tables.folders![0]!.name).toBe('Folder 20')
+    expect(store.getSnapshot().workspace.scripts[0]).toMatchObject({ title: 'Still pending', folderId: id(22) })
+    expect(save).not.toHaveBeenCalled()
+    expect(store.hasUnsavedChanges()).toBe(true)
+    await store.moveFolder(id(21), id(22))
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().status).toBe('error')
+  })
+  it('retains location on a lost folder-move response and ignores late results after disposal', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    const folders = [20, 21].map(n => ({ id: id(n), name: `Folder ${n}`, ownerId: owner, createdAt: now, updatedAt: now }))
+    store.mutate(state => ({ ...state, folders }))
+    await store.saveFolder(id(20)); await store.saveFolder(id(21))
+    vi.spyOn(repository, 'moveFolder').mockRejectedValueOnce(new RepositoryError('network', 'Move could not be confirmed; reload to check the location.'))
+    await store.moveFolder(id(20), id(21))
+    expect(store.getSnapshot().workspace.folders[0]!.parentId).toBeNull()
+    let release: (folder: typeof folders[number]) => void = () => {}
+    vi.spyOn(repository, 'moveFolder').mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    const moving = store.moveFolder(id(20), id(21)); await Promise.resolve()
+    store.dispose(); release(folders[0]!); await moving
+    expect(store.getSnapshot().workspace.folders).toHaveLength(0)
+  })
   it('exposes only acknowledged saved text whose current draft still matches', async () => {
     const { store } = await fixture()
     const saved = store.savedScript(id(10))!

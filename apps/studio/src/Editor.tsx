@@ -6,7 +6,7 @@ import type { Cue } from '@oculyr/shared-types'
 import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
 import { Dialog, EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
-import { cuesFromText, editText, TEXT_TYPE_LABELS } from './model'
+import { cuesFromText, editText, folderLabel, libraryPath, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
 import { LegacyDelivery } from './LegacyDelivery'
@@ -36,7 +36,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
   }
   return (
     <>
-      <nav className="editor-breadcrumb" aria-label="Editor breadcrumb"><Link to="/library"><ArrowLeft size={16} />Text library</Link><span aria-hidden="true">/</span><span aria-current="page">Editor</span></nav>
+      <nav className="editor-breadcrumb" aria-label="Editor breadcrumb"><Link to={libraryPath(script.folderId)}><ArrowLeft size={16} />{folder ? folderLabel(workspace.folders, folder.id) : 'Text library'}</Link><span aria-hidden="true">/</span><span aria-current="page">Editor</span></nav>
       <div className="editor-heading">
         <div className="editor-identity"><h1 className="sr-only">{script.title}</h1>
           <label className="sr-only" htmlFor="text-title">Text title</label>
@@ -61,7 +61,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
               </select>
             </label>
             <span className="muted type-label">{script.cues.length} cues</span>
-            {folder && <span className="muted editor-folder-name">{folder.name}</span>}
+            {folder && <span className="muted editor-folder-name">{folderLabel(workspace.folders, folder.id)}</span>}
             <button ref={moveButton} className="text-action" aria-label="Move to folder" onClick={() => setMoving(true)}>
               <FolderInput size={16} />Move
             </button>
@@ -143,7 +143,7 @@ function EditorScreen({ script }: { script: StudioScript }) {
   )
 }
 
-function MoveTextDialog({ script, onClose, returnFocus }: {
+export function MoveTextDialog({ script, onClose, returnFocus }: {
   script: StudioScript; onClose(): void; returnFocus: RefObject<HTMLElement | null>
 }) {
   const { workspace, store } = useStudio()
@@ -164,7 +164,7 @@ function MoveTextDialog({ script, onClose, returnFocus }: {
     }}>
       <label className="field">Destination folder<select ref={destination} aria-label="Destination folder" value={folderId} onChange={event => { setFolderId(event.target.value); setIssue('') }}>
         <option value="">No folder</option>
-        {workspace.folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+        {workspace.folders.map(folder => <option key={folder.id} value={folder.id}>{folderLabel(workspace.folders, folder.id)}</option>)}
       </select></label>
       {workspace.folders.length === 0 && <p className="muted">Create a folder from the library to organize this text.</p>}
       <p className="muted">Select Move, then Save text to update this text's folder in Supabase.</p>

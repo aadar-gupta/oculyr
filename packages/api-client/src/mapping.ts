@@ -77,6 +77,7 @@ export function readScript(value: unknown, lines: readonly unknown[], owner: str
 export function readFolder(value: unknown, owner: string): Folder {
   const row = owned(value, owner)
   return Object.freeze({ id: uuid(row.id), ownerId: owner, name: parseString(row.name, 'folder.name'),
+    parentId: row.parent_id === undefined || row.parent_id === null ? null : uuid(row.parent_id),
     createdAt: timestamp(row.created_at), updatedAt: timestamp(row.updated_at) })
 }
 export function readProfile(value: unknown, owner: string): Profile {

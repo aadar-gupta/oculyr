@@ -21,6 +21,7 @@ export interface StudioStorePort {
   mutate(change: (workspace: Workspace) => Workspace): boolean
   saveText(id: string): Promise<void>
   saveFolder(id: string): Promise<void>
+  moveFolder(id: string, parentId: string | null): Promise<void>
   removeText(id: string): Promise<void>
   removeFolder(id: string): Promise<void>
   reload(): void

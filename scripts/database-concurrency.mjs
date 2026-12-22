@@ -62,6 +62,38 @@ try {
       new RegExp(`\\b${version + 1}\\b`))
     console.log(`PASS: concurrent sports ${version === 0 ? 'first saves' : 'updates'} commit one winner and reject stale writes.`)
   }
+  for (const deletingFirst of [true, false]) {
+    const parent = `81000000-0000-4000-8000-00000000000${deletingFirst ? '1' : '2'}`
+    const child = `82000000-0000-4000-8000-00000000000${deletingFirst ? '1' : '2'}`
+    await succeeds(`insert into public.folders(id,owner_id,name) values ('${parent}','${actor}','Parent ${parent}');`)
+    const remove = `delete from public.folders where id='${parent}'`
+    const create = `insert into public.folders(id,owner_id,name,parent_id) values ('${child}','${actor}','Child ${child}','${parent}')`
+    const first = sql(`begin; ${auth} ${deletingFirst ? remove : create}; select 'LOCKED'; select pg_sleep(1); commit;`)
+    await Promise.race([first.locked, first.done.then(() => { throw new Error('Folder writer exited before lock marker') })])
+    const second = sql(`begin; ${auth} ${deletingFirst ? create : remove}; commit;`)
+    const [winner, loser] = await Promise.all([first.done, second.done])
+    assert.equal(winner.code, 0, 'First folder operation must commit')
+    assert.notEqual(loser.code, 0, 'Conflicting folder operation must fail')
+    assert.match(loser.errors, /23503/, 'Folder contention must specifically preserve the parent foreign key')
+    assert.match(await succeeds(`select count(*) from public.folders where owner_id='${actor}' and id in ('${parent}','${child}');`),
+      new RegExp(`\\b${deletingFirst ? 0 : 2}\\b`))
+    console.log(`PASS: ${deletingFirst ? 'parent deletion' : 'child creation'} wins contention without orphaning or recursive deletion.`)
+  }
+  {
+    const a = '83000000-0000-4000-8000-000000000001'
+    const b = '83000000-0000-4000-8000-000000000002'
+    await succeeds(`insert into public.folders(id,owner_id,name) values
+      ('${a}','${actor}','Move A'),('${b}','${actor}','Move B');`)
+    const move = (id, parent) => `public.move_folder('${id}',(select updated_at from public.folders where id='${id}'),'${parent}')`
+    const first = sql(`begin; ${auth} select ${move(a, b)}; select 'LOCKED'; select pg_sleep(1); commit;`)
+    await Promise.race([first.locked, first.done.then(() => { throw new Error('Folder move exited before lock marker') })])
+    const second = sql(`begin; ${auth} select ${move(b, a)}; commit;`)
+    const [winner, loser] = await Promise.all([first.done, second.done])
+    assert.equal(winner.code, 0, 'First folder move must commit')
+    assert.notEqual(loser.code, 0, 'Queued cross-move must fail')
+    assert.match(loser.errors, /23514/, 'Queued move must see the committed ancestry and reject a cycle')
+    console.log('PASS: concurrent cross-moves recheck committed ancestry and cannot create a cycle.')
+  }
 } finally {
   await succeeds(`delete from auth.users where id='${actor}';`)
 }

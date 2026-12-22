@@ -1,11 +1,59 @@
 import { describe, expect, it } from 'vitest'
 import {
   cuesFromText, deleteFolder, deleteText, editText, emptyWorkspace,
-  linesFromText, modeForText, modesForText, moveCue, pasteIntoCue, reorder,
+  folderLabel, folderTrail, libraryPath, linesFromText, modeForText, modesForText, moveCue, pasteIntoCue, reorder,
 } from '../src/model.js'
 import { createText, FIXTURE_OWNER, parseWorkspace, sampleWorkspace } from './workspace-fixtures.js'
 
 describe('Studio workspace model', () => {
+  const folder = (id: string, parentId: string | null = null) => ({
+    id, parentId, ownerId: FIXTURE_OWNER, name: id, createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z',
+  })
+  it('permits the same folder name in separate locations but rejects duplicate sibling names', () => {
+    const folders = [folder('a'), folder('b'), { ...folder('c', 'a'), name: 'Notes' },
+      { ...folder('d', 'b'), name: 'Notes' }]
+    expect(parseWorkspace({ ...emptyWorkspace(), folders }).folders).toHaveLength(4)
+    expect(() => parseWorkspace({ ...emptyWorkspace(), folders: [...folders,
+      { ...folder('e', 'a'), name: ' notes ' }] })).toThrow('this location')
+    expect(() => parseWorkspace({ ...emptyWorkspace(), folders: [folder('a'), { ...folder('b'), name: 'A' }] })).toThrow()
+  })
+  it('round-trips nested folders, legacy roots and their texts without flattening', () => {
+    const root = folder('root')
+    const legacy: Partial<typeof root> = { ...root }; delete legacy.parentId
+    const state = parseWorkspace({ ...emptyWorkspace(), folders: [folder('child', 'root'), legacy],
+      scripts: [{ ...createText('Nested'), folderId: 'child' }] })
+    expect(state.folders[1]!.parentId).toBeNull()
+    expect(state.scripts[0]!.folderId).toBe('child')
+    expect(parseWorkspace(JSON.parse(JSON.stringify(state)))).toEqual(state)
+    expect(folderLabel(state.folders, 'child')).toBe('root / child')
+    expect(folderTrail(state.folders, 'child').map(item => item.id)).toEqual(['root', 'child'])
+    expect(folderTrail(state.folders, null)).toEqual([])
+    expect(libraryPath('child')).toBe('/library/folders/child')
+    expect(libraryPath(null)).toBe('/library')
+    expect(libraryPath()).toBe('/library')
+  })
+  it('rejects dangling parents, self-parenting, cycles and foreign folder owners', () => {
+    for (const folders of [
+      [folder('child', 'missing')], [folder('self', 'self')],
+      [folder('a', 'b'), folder('b', 'a')], [{ ...folder('foreign'), ownerId: 'other' }],
+    ]) expect(() => parseWorkspace({ ...emptyWorkspace(), folders })).toThrow()
+    expect(() => folderTrail([folder('a', 'b'), folder('b', 'a')], 'a')).toThrow('Cyclic')
+    expect(() => folderTrail([], 'missing')).toThrow('Unknown')
+  })
+  it('walks deeply nested folders without recursion or an arbitrary depth limit', () => {
+    const folders = Array.from({ length: 2000 }, (_, index) => folder(`folder-${index}`, index ? `folder-${index - 1}` : null))
+    const state = parseWorkspace({ ...emptyWorkspace(), folders: folders.toReversed() })
+    expect(folderTrail(state.folders, 'folder-1999')).toHaveLength(2000)
+  })
+  it('refuses parent deletion and preserves descendants when deleting only a leaf', () => {
+    const state = parseWorkspace({ ...emptyWorkspace(), folders: [folder('parent'), folder('child', 'parent')],
+      scripts: [{ ...createText('Leaf text'), folderId: 'child' }] })
+    expect(() => deleteFolder(state, 'parent')).toThrow('Remove subfolders')
+    const next = parseWorkspace(deleteFolder(state, 'child'))
+    expect(next.folders).toEqual([state.folders[0]])
+    expect(next.scripts[0]!.folderId).toBeNull()
+    expect(next.scripts[0]!.cues).toEqual(state.scripts[0]!.cues)
+  })
   it('persists types and preserves cues and independent timing when changing a text', () => {
     const initial = createText('Draft', 'draft')
     expect(initial.textType).toBe('speech')

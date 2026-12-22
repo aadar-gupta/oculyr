@@ -69,6 +69,8 @@ export interface Script {
 export interface Folder {
   readonly id: string
   readonly ownerId: string
+  /** Absent on legacy flat-folder records; equivalent to a root folder. */
+  readonly parentId?: string | null
   readonly name: string
   readonly createdAt: string
   readonly updatedAt: string

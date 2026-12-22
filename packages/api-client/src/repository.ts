@@ -85,24 +85,46 @@ export class UserRepository {
   }
   async saveFolder(folder: Folder, before: Folder | undefined, signal: AbortSignal): Promise<Folder> {
     if (folder.ownerId !== this.owner) throw new Error('Unexpected folder write owner')
+    const parentId = folder.parentId == null ? null : uuid(folder.parentId)
+    if (parentId === folder.id || (before && (before.parentId ?? null) !== parentId)) {
+      throw new Error('Folder parents cannot be changed')
+    }
+    const matches = (saved: Folder) => saved.id === folder.id && saved.name === folder.name
+      && (saved.parentId ?? null) === parentId
     const filters = before ? { id: folder.id, owner_id: this.owner, updated_at: before.updatedAt } : {}
     try {
       const result = await this.transport.write('folders', before ? 'update' : 'insert', filters,
-        before ? { name: folder.name } : { id: uuid(folder.id), owner_id: this.owner, name: folder.name }, signal)
-      if (result.length === 1) return readFolder(result[0], this.owner)
+        before ? { name: folder.name } : { id: uuid(folder.id), owner_id: this.owner, name: folder.name,
+          ...(parentId === null ? {} : { parent_id: parentId }) }, signal)
+      if (result.length === 1) {
+        const saved = readFolder(result[0], this.owner)
+        if (!matches(saved)) throw conflict()
+        return saved
+      }
     } catch (error) {
       if (signal.aborted || !(error instanceof RepositoryError) || error.kind !== 'backend') throw error
     }
     const rows = await this.#all('folders', { id: folder.id, owner_id: this.owner }, signal)
     if (rows.length === 1) {
       const current = readFolder(rows[0], this.owner)
-      if (current.name === folder.name) return current
+      if (matches(current)) return current
     }
     throw conflict()
   }
   async deleteFolder(folder: Folder, signal: AbortSignal): Promise<void> {
     const result = await this.transport.write('folders', 'delete', { id: uuid(folder.id), owner_id: this.owner, updated_at: folder.updatedAt }, {}, signal)
     if (!result.length && (await this.#all('folders', { id: folder.id, owner_id: this.owner }, signal)).length) throw conflict()
+  }
+  async moveFolder(folder: Folder, parentId: string | null, signal: AbortSignal): Promise<Folder> {
+    if (folder.ownerId !== this.owner) throw new Error('Unexpected folder write owner')
+    if (parentId === folder.id) throw new Error('A folder cannot contain itself')
+    const result = await this.transport.rpc('move_folder', { p_id: uuid(folder.id),
+      p_expected_updated_at: folder.updatedAt, p_parent_id: parentId === null ? null : uuid(parentId) }, signal)
+    signal.throwIfAborted()
+    const saved = readFolder(Array.isArray(result) && result.length === 1 ? result[0] : result, this.owner)
+    if (saved.id !== folder.id || saved.name !== folder.name || (saved.parentId ?? null) !== parentId
+      || saved.createdAt !== folder.createdAt) throw conflict()
+    return saved
   }
   async profile(name: string, signal: AbortSignal): Promise<Profile> {
     const rows = await this.transport.write('profiles', 'update', { id: this.owner }, { display_name: name }, signal)

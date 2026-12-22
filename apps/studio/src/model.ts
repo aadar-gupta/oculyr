@@ -13,6 +13,29 @@ export function modesForText(script: Pick<Script, 'textType'>): readonly SyncMod
   return script.textType === 'song' ? SONG_MODES : SPEECH_MODES
 }
 
+export function libraryPath(folderId?: string | null): string {
+  return folderId ? `/library/folders/${encodeURIComponent(folderId)}` : '/library'
+}
+
+export function folderTrail(folders: readonly Folder[], id: string | null): readonly Folder[] {
+  const byId = new Map(folders.map(folder => [folder.id, folder]))
+  const trail: Folder[] = []
+  const seen = new Set<string>()
+  while (id !== null) {
+    if (seen.has(id)) throw new Error('Cyclic folder relationship')
+    seen.add(id)
+    const folder = byId.get(id)
+    if (!folder) throw new Error('Unknown parent folder')
+    trail.push(folder)
+    id = folder.parentId ?? null
+  }
+  return trail.reverse()
+}
+
+export function folderLabel(folders: readonly Folder[], id: string): string {
+  return folderTrail(folders, id).map(folder => folder.name).join(' / ')
+}
+
 /** Keep unchanged outer lines and reuse edited lines' metadata instead of resetting every cue. */
 export function cuesFromText(cues: readonly Cue[], text: string, id: () => string = newId): readonly Cue[] {
   if (text === '') return []
@@ -75,15 +98,30 @@ export function parseWorkspace(value: unknown, owner: string): Workspace {
     if (item.ownerId !== owner) throw new Error('Unexpected folder owner')
     return Object.freeze({
       id: parseString(item.id, 'folder.id'), ownerId: owner,
+      parentId: item.parentId === undefined || item.parentId === null ? null : parseString(item.parentId, 'folder.parentId'),
       name: parseString(item.name, 'folder.name').trim(),
       createdAt: timestamp(item.createdAt), updatedAt: timestamp(item.updatedAt),
     })
   })
   unique(folders, 'folder')
-  if (new Set(folders.map(folder => folder.name.toLocaleLowerCase())).size !== folders.length) {
-    throw new Error('A folder with that name already exists')
+  if (new Set(folders.map(folder => JSON.stringify([folder.parentId, folder.name.toLocaleLowerCase()]))).size !== folders.length) {
+    throw new Error('A folder with that name already exists in this location')
   }
   const folderIds = new Set(folders.map(folder => folder.id))
+  const byId = new Map(folders.map(folder => [folder.id, folder]))
+  const checked = new Set<string>()
+  for (const folder of folders) {
+    const path = new Set<string>()
+    let current: string | null = folder.id
+    while (current !== null && !checked.has(current)) {
+      if (path.has(current)) throw new Error('Cyclic folder relationship')
+      path.add(current)
+      const parent = byId.get(current)
+      if (!parent) throw new Error('Unknown parent folder')
+      current = parent.parentId
+    }
+    for (const id of path) checked.add(id)
+  }
   const scripts = Array.from(data.scripts, value => {
     const script = parseStudioScript(value)
     if (script.ownerId !== owner) throw new Error('Unexpected text owner')
@@ -142,6 +180,7 @@ export function deleteText(state: Workspace, id: string): Workspace {
 }
 
 export function deleteFolder(state: Workspace, id: string): Workspace {
+  if (state.folders.some(folder => folder.parentId === id)) throw new Error('Remove subfolders before deleting this folder')
   return {
     ...state, folders: state.folders.filter(folder => folder.id !== id),
     scripts: state.scripts.map(script => script.folderId === id

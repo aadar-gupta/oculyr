@@ -6,11 +6,12 @@ import type { Workspace } from './model.js'
 import type { StudioSnapshot, StudioStorePort } from './store-types.js'
 
 const signature = (script: Script) => JSON.stringify([scriptPatch(script), cueRows(script.cues)])
+const folderSignature = (folder: Folder) => JSON.stringify([folder.name, folder.parentId ?? null])
 const message = (error: unknown) => error instanceof RepositoryError ? error.message
   : 'Cloud content could not be validated or saved. Your pending edits remain in memory; export them before leaving.'
 
 export class CloudStore implements StudioStorePort {
-  readonly repository: Pick<UserRepository, 'owner' | 'load' | 'saveScript' | 'deleteScript' | 'saveFolder' | 'deleteFolder' | 'profile' | 'preferences'>
+  readonly repository: Pick<UserRepository, 'owner' | 'load' | 'saveScript' | 'deleteScript' | 'saveFolder' | 'moveFolder' | 'deleteFolder' | 'profile' | 'preferences'>
   readonly authRequired: () => void
   readonly kind = 'cloud' as const
   readonly owner: string
@@ -59,7 +60,7 @@ export class CloudStore implements StudioStorePort {
     if (this.#operations.size) return true
     return scripts.length !== this.#scripts.size || folders.length !== this.#folders.size
       || scripts.some(script => !this.#scripts.has(script.id) || signature(script) !== signature(this.#scripts.get(script.id)!))
-      || folders.some(folder => this.#folders.get(folder.id)?.name !== folder.name)
+      || folders.some(folder => !this.#folders.has(folder.id) || folderSignature(this.#folders.get(folder.id)!) !== folderSignature(folder))
   }
   reload() {
     this.#disposed = false
@@ -84,10 +85,30 @@ export class CloudStore implements StudioStorePort {
       if (error instanceof RepositoryError && error.kind === 'auth') this.authRequired()
     })
   }
+  moveFolder(id: string, parentId: string | null): Promise<void> {
+    return this.#run(`folder:${id}`, async (active, signal) => {
+      const before = this.#folders.get(id)
+      if (!before) throw new RepositoryError('backend', 'Save this folder before moving it.')
+      // Validate against the current account tree, without optimistically moving
+      // anything or adopting an unrelated server folder/name.
+      parseWorkspace({ ...this.#snapshot.workspace, folders: this.#snapshot.workspace.folders.map(folder =>
+        folder.id === id ? { ...folder, parentId } : folder) }, this.owner)
+      const saved = await this.repository.moveFolder(before, parentId, signal)
+      if (!active()) return
+      this.#folders.set(id, saved)
+      this.#publish({ workspace: { ...this.#snapshot.workspace,
+        folders: this.#snapshot.workspace.folders.map(current => current.id === id
+          ? { ...saved, name: current.name } : current) } })
+    })
+  }
   mutate(change: (workspace: Workspace) => Workspace): boolean {
     if (this.#disposed || this.#snapshot.blocked) return false
     try {
       const workspace = parseWorkspace({ ...change(this.#snapshot.workspace), revision: this.#snapshot.workspace.revision + 1 }, this.owner)
+      if (workspace.folders.some(folder => {
+        const previous = this.#snapshot.workspace.folders.find(item => item.id === folder.id)
+        return previous && (previous.parentId ?? null) !== (folder.parentId ?? null)
+      })) throw new Error('Folder parents cannot be changed')
       this.#publish({ workspace, status: this.#operations.size ? 'saving' : this.#errors.size ? 'error' : 'dirty' })
       return true
     } catch {
@@ -140,13 +161,13 @@ export class CloudStore implements StudioStorePort {
   saveFolder(id: string): Promise<void> {
     const target = this.#snapshot.workspace.folders.find(folder => folder.id === id)
     const before = this.#folders.get(id)
-    if (!target || target.name === before?.name) return Promise.resolve()
+    if (!target || (before && folderSignature(target) === folderSignature(before))) return Promise.resolve()
     return this.#run(`folder:${id}`, async (active, signal) => {
       const saved = await this.repository.saveFolder(target, before, signal)
       if (!active()) return
       this.#folders.set(id, saved)
       this.#publish({ workspace: { ...this.#snapshot.workspace, folders: this.#snapshot.workspace.folders.map(current =>
-        current.id === id && current.name === target.name ? saved : current) } })
+        current.id === id && folderSignature(current) === folderSignature(target) ? saved : current) } })
     })
   }
   removeText(id: string): Promise<void> {
@@ -161,6 +182,9 @@ export class CloudStore implements StudioStorePort {
   removeFolder(id: string): Promise<void> {
     const before = this.#folders.get(id)
     return this.#run(`folder:${id}`, async (active, signal) => {
+      if (this.#snapshot.workspace.folders.some(folder => folder.parentId === id)) {
+        throw new RepositoryError('backend', 'Remove subfolders before deleting this folder. No texts have been deleted.')
+      }
       const affected = [...this.#scripts.values()].filter(script => script.folderId === id)
       if (before) await this.repository.deleteFolder(before, signal)
       // The database unfiles saved scripts and owns their new versions.

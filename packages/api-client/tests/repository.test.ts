@@ -2,10 +2,67 @@ import { describe, expect, it } from 'vitest'
 import { createDefaultDisplay } from '@oculyr/shared-types'
 import { UserRepository } from '../src/repository.js'
 import { RepositoryError } from '../src/transport.js'
+import { readFolder } from '../src/mapping.js'
 import { document, id, lines, MemoryTransport, now, owner, row } from './fixtures.js'
 
 const signal = () => new AbortController().signal
 describe('user repository', () => {
+  it('reads legacy root folders and strictly validates new parent identities', () => {
+    const row = { id: id(20), owner_id: owner, name: 'Folder', created_at: now, updated_at: now }
+    expect(readFolder(row, owner).parentId).toBeNull()
+    expect(readFolder({ ...row, parent_id: null }, owner).parentId).toBeNull()
+    expect(readFolder({ ...row, parent_id: id(21) }, owner).parentId).toBe(id(21))
+    for (const parent_id of ['', false, 23, {}, 'not-an-id']) {
+      expect(() => readFolder({ ...row, parent_id }, owner)).toThrow()
+    }
+  })
+  it('creates nested folders, preserves parents on rename and rejects folder moves', async () => {
+    const transport = new MemoryTransport(); const repo = new UserRepository(transport, owner)
+    const folder = { id: id(20), ownerId: owner, parentId: id(21), name: 'Nested', createdAt: now, updatedAt: now }
+    const saved = await repo.saveFolder(folder, undefined, signal())
+    expect(saved.parentId).toBe(id(21))
+    expect(transport.write.mock.calls[0]![3]).toMatchObject({ parent_id: id(21) })
+    expect((await repo.saveFolder({ ...saved, name: 'Renamed' }, saved, signal())).parentId).toBe(id(21))
+    expect(transport.write.mock.calls[1]![3]).toEqual({ name: 'Renamed' })
+    await expect(repo.saveFolder({ ...saved, parentId: null }, saved, signal())).rejects.toThrow('parents')
+    await expect(repo.saveFolder({ ...folder, parentId: folder.id }, undefined, signal())).rejects.toThrow('parents')
+    expect(transport.write).toHaveBeenCalledTimes(2)
+  })
+  it('never acknowledges a folder saved under the wrong parent or identity', async () => {
+    const transport = new MemoryTransport(); const repo = new UserRepository(transport, owner)
+    const folder = { id: id(20), ownerId: owner, parentId: id(21), name: 'Nested', createdAt: now, updatedAt: now }
+    const row = { id: folder.id, owner_id: owner, parent_id: null, name: folder.name, created_at: now, updated_at: now }
+    transport.write.mockResolvedValueOnce([row])
+    await expect(repo.saveFolder(folder, undefined, signal())).rejects.toMatchObject({ kind: 'conflict' })
+    transport.write.mockResolvedValueOnce([{ ...row, id: id(22), parent_id: id(21) }])
+    await expect(repo.saveFolder(folder, undefined, signal())).rejects.toMatchObject({ kind: 'conflict' })
+    transport.tables.folders = [row]
+    transport.write.mockRejectedValueOnce(new RepositoryError('backend', 'Lost response'))
+    await expect(repo.saveFolder(folder, undefined, signal())).rejects.toMatchObject({ kind: 'conflict' })
+    transport.tables.folders![0]!.parent_id = id(21)
+    transport.write.mockRejectedValueOnce(new RepositoryError('backend', 'Lost response'))
+    expect((await repo.saveFolder(folder, undefined, signal())).parentId).toBe(id(21))
+  })
+  it('moves only the owned acknowledged folder and checks the returned identity, name and location', async () => {
+    const transport = new MemoryTransport(); const repo = new UserRepository(transport, owner)
+    const folder = await repo.saveFolder({ id: id(20), ownerId: owner, name: 'Folder', createdAt: now, updatedAt: now }, undefined, signal())
+    const saved = await repo.moveFolder(folder, id(21), signal())
+    expect(saved.parentId).toBe(id(21))
+    expect(transport.rpc.mock.calls[0]!.slice(0, 2)).toEqual(['move_folder', {
+      p_id: folder.id, p_expected_updated_at: folder.updatedAt, p_parent_id: id(21),
+    }])
+    expect((await repo.moveFolder(saved, null, signal())).parentId).toBeNull()
+    await expect(repo.moveFolder({ ...folder, ownerId: id(2) }, null, signal())).rejects.toThrow('owner')
+    await expect(repo.moveFolder(folder, folder.id, signal())).rejects.toThrow('itself')
+    for (const patch of [{ id: id(99) }, { name: 'Unrelated' }, { parent_id: id(22) }, { created_at: '2026-12-21T00:00:00Z' }]) {
+      transport.rpc.mockResolvedValueOnce({ id: folder.id, owner_id: owner, name: folder.name,
+        parent_id: id(21), created_at: now, updated_at: now, ...patch })
+      await expect(repo.moveFolder(folder, id(21), signal())).rejects.toMatchObject({ kind: 'conflict' })
+    }
+    transport.rpc.mockResolvedValueOnce([{ id: folder.id, owner_id: owner, name: folder.name,
+      parent_id: null, created_at: now, updated_at: now }])
+    expect((await repo.moveFolder(folder, null, signal())).parentId).toBeNull()
+  })
   it('loads only current account collections, without fetching removed setlist tables', async () => {
     const transport = new MemoryTransport()
     const loaded = await new UserRepository(transport, owner).load(signal())

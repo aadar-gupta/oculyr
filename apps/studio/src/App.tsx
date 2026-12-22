@@ -46,7 +46,11 @@ function Shell() {
   }
   function create() {
     const draft = createText(undefined, undefined, undefined, studio.store.owner)
-    const script = studio.preferences ? { ...draft, display: studio.preferences.display } : draft
+    const folderId = location.pathname.startsWith('/library/folders/')
+      ? location.pathname.slice('/library/folders/'.length) : null
+    // A stale folder URL must not silently create writing somewhere else.
+    if (folderId && !studio.workspace.folders.some(folder => folder.id === folderId)) return
+    const script = { ...draft, folderId, ...(studio.preferences ? { display: studio.preferences.display } : {}) }
     if (studio.store.mutate(state => ({ ...state, scripts: [script, ...state.scripts] }))) {
       navigate(`/scripts/${script.id}`)
     }
@@ -101,6 +105,7 @@ function Shell() {
             : <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={<LibraryPage />} />
+              <Route path="/library/folders/:folderId" element={<LibraryPage />} />
               <Route path="/settings" element={<SettingsPage connectGlasses={connectGlasses} />} />
               <Route path="/scripts/:id" element={<Editor />} />
               <Route path="*" element={<div className="empty-state"><h1>Page not found</h1><Link to="/library">Return to your library</Link></div>} />
