@@ -1,4 +1,5 @@
-import { Button, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { LiveButton as Button } from './live-theme'
 import { formatSessionCode } from '@oculyr/shared-types'
 import type { LibrarySnapshot, LibraryStore } from './library-store'
 import { LibraryState } from './LibraryState'

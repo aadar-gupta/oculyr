@@ -1,6 +1,5 @@
 import { App } from '@wearables-ui-toolkit/mrbd'
 import type { CSSProperties, ReactNode } from 'react'
-import { BRAND } from '@oculyr/shared-types'
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   ReactRouterNavigationProvider, ReactRouterPageTransition,
@@ -14,6 +13,9 @@ import { BrandMark } from './BrandMark'
 import { HelpProvider } from './HelpProvider'
 import { ScreenBoundary, ScreenLoading } from './ScreenBoundary'
 import { useLive } from './context'
+import { surroundingsStyle } from './live-palette'
+import type { Surroundings } from './live-palette'
+import { SurroundingsContext } from './surroundings-context'
 import type { ReceiveRuntime } from './receive-runtime'
 import {
   loadBpm, loadPerformance, loadPerformanceControls, loadSettings, loadSetup, loadTiming,
@@ -34,7 +36,7 @@ function SessionScreen({ children }: { children: ReactNode }) {
 }
 
 function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: () => void }) {
-  const [dimForeground, setDimForeground] = useState(false)
+  const [surroundings, setSurroundings] = useState<Surroundings>('light')
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
   useLayoutEffect(() => {
     const update = () => {
@@ -54,16 +56,17 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
   return (
     <BrowserRouter>
       <ReactRouterNavigationProvider>
-        <div className="live-display" style={{
-          '--live-brand-accent': BRAND.palette.neuralMint,
+        <div className="live-display" data-surroundings={surroundings} style={{
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
-          <App style={{ inlineSize: '100%', blockSize: '100%' }}
-            className={dimForeground ? 'live-app live-dim-foreground' : 'live-app'}>
+          <SurroundingsContext value={surroundings}>
+          <App style={{ ...surroundingsStyle(surroundings), inlineSize: '100%', blockSize: '100%' }}
+            className="live-app">
             <LiveProvider runtime={runtime} onMounted={onMounted}>
               <HelpProvider>
                 <div className="live-frame">
-                  <BrandMark dimForeground={dimForeground} toggleVisibility={() => setDimForeground(previous => !previous)} />
+                  <BrandMark surroundings={surroundings}
+                    toggleVisibility={() => setSurroundings(previous => previous === 'light' ? 'dark' : 'light')} />
                   <div className="live-route">
                     <ScreenBoundary>
                       <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
@@ -91,6 +94,7 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
               </HelpProvider>
             </LiveProvider>
           </App>
+          </SurroundingsContext>
         </div>
       </ReactRouterNavigationProvider>
     </BrowserRouter>

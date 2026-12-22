@@ -27,7 +27,7 @@ async function consumeFollowupClick(page: Page) {
     }
   }, true))
 }
-async function library(page: Page) {
+async function library(page: Page, surroundings: 'light' | 'dark') {
   const headers = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4174' }
   const bundle = (index: number) => claimEnvelope(sampleScript(undefined, {
     id: textId(index), title: textName(index), textType: 'speech', defaultMode: 'manual', folderId: null,
@@ -49,6 +49,7 @@ async function library(page: Page) {
     await route.fallback()
   })
   await page.goto('/')
+  if (surroundings === 'dark') await page.getByRole('button', { name: 'Dark surroundings', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Connect glasses', exact: true }).press('Enter')
   approveSyntheticGlasses(page)
   const region = page.getByRole('region', { name: 'Saved library', exact: true })
@@ -59,10 +60,11 @@ async function library(page: Page) {
 }
 
 export function libraryActivationCases() {
-  test.describe('row and action activation', () => {
+  for (const surroundings of ['light', 'dark'] as const) {
+  test.describe(`${surroundings} row and action activation`, () => {
     for (const index of [0, 5, 11]) {
       test(`Select opens precisely text ${index + 1}, not its neighbor`, async ({ page }) => {
-        const list = await library(page)
+        const list = await library(page, surroundings)
         const rows = list.getByRole('button')
         for (let position = 1; position <= index; position++) await directionalFocus(page, rows.nth(position), 'ArrowDown')
         const requested: string[] = []
@@ -78,7 +80,7 @@ export function libraryActivationCases() {
       })
     }
     test('directional input reaches and selects top Settings and the final settings row', async ({ page }) => {
-      await library(page)
+      await library(page, surroundings)
       const banner = page.getByRole('banner')
       await expect.poll(async () => {
         if (await banner.evaluate(element => element.contains(document.activeElement))) return true
@@ -120,7 +122,7 @@ export function libraryActivationCases() {
       await expect(page.getByRole('region', { name: 'Saved library', exact: true })).toBeVisible()
     })
     test('directional input reaches bottom Refresh and Disconnect without opening a neighboring text', async ({ page }) => {
-      const list = await library(page)
+      const list = await library(page, surroundings)
       for (let index = 1; index < 12; index++) await directionalFocus(page, list.getByRole('button').nth(index), 'ArrowDown')
       await expect(list.getByRole('button').last()).toBeFocused()
       const refresh = page.getByRole('button', { name: 'Refresh library', exact: true })
@@ -145,4 +147,5 @@ export function libraryActivationCases() {
       await expect(page.getByRole('button', { name: 'Connect glasses', exact: true })).toBeVisible()
     })
   })
+  }
 }

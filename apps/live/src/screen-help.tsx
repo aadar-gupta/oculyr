@@ -61,6 +61,7 @@ export function useScreenHelp() {
     title = 'Unavailable text'
     body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to start a fresh session.'
   }
+  body += ' Sun/moon: choose Light surroundings for brighter text, or Dark surroundings for softer text. This changes app contrast, not glasses brightness. Black stays optically clear; a bright real-world scene can still wash out text.'
   body += ' Neural Band: swipe thumb along index finger to navigate, tap index to thumb to select, and tap middle to thumb for system Back.'
 
   function close() {

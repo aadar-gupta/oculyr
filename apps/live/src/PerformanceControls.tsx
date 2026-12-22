@@ -1,7 +1,7 @@
 import { usePageHeaderMeasurement } from './page-layout'
-import { useCallback, useMemo } from 'react'
-import { createLiveMaterial, useLiveShape } from './live-material'
+import { useCallback } from 'react'
 import { ListItem, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { useLiveMaterials, useLiveShape } from './live-material'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSyncExternalStore } from 'react'
 import type { Script } from '@oculyr/shared-types'
@@ -26,7 +26,7 @@ export function PerformanceControls() {
 
 function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }) {
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 4 }, () => createLiveMaterial()), [])
+  const materials = useLiveMaterials(4)
   const shape = useLiveShape()
   const navigate = useNavigate()
   const location = useLocation()

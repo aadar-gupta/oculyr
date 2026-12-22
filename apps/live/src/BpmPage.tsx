@@ -1,9 +1,8 @@
 import { usePageHeaderMeasurement } from './page-layout'
-import { useCallback, useMemo } from 'react'
-import { createLiveMaterial, useLiveShape } from './live-material'
+import { useCallback } from 'react'
 import { LivePage as Page } from './live-theme'
-import { ListItem } from '@wearables-ui-toolkit/mrbd'
-import { VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { ListItem, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { useLiveMaterials, useLiveShape } from './live-material'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
 import { boundedNavigation } from './live-navigation'
@@ -15,7 +14,7 @@ export function BpmPage() {
     element?.focus({ preventScroll: true })
   }, [])
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 2 }, () => createLiveMaterial()), [])
+  const materials = useLiveMaterials(2)
   const shape = useLiveShape()
   const { id } = useParams()
   const live = useLive()

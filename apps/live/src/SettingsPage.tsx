@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
-import { createLiveMaterial, useLiveShape } from './live-material'
+import { useCallback } from 'react'
 import { LivePage as Page } from './live-theme'
 import { ListItem, TextColor, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { useLiveMaterials, useLiveShape } from './live-material'
 import type { DisplayPreferences } from '@oculyr/shared-types'
 import { useLive } from './context'
 import { usePageHeaderMeasurement } from './page-layout'
@@ -11,7 +11,7 @@ export function SettingsPage() {
     element?.focus({ preventScroll: true })
   }, [])
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 8 }, () => createLiveMaterial()), [])
+  const materials = useLiveMaterials(8)
   const shape = useLiveShape()
   const live = useLive()
   const display = live.display

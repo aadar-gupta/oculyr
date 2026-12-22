@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import { ListItem, VerticalList } from '@wearables-ui-toolkit/mrbd'
 import { LivePage } from './live-theme'
-import { createLiveMaterial, useLiveShape } from './live-material'
+import { useLiveMaterials, useLiveShape } from './live-material'
 import { usePageHeaderMeasurement } from './page-layout'
 
 export function TimingOptions({ title, confirm, tap, advanced, done }: {
@@ -12,7 +12,7 @@ export function TimingOptions({ title, confirm, tap, advanced, done }: {
   done: () => void
 }) {
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useMemo(() => Array.from({ length: 4 }, () => createLiveMaterial()), [])
+  const materials = useLiveMaterials(4)
   const shape = useLiveShape()
   const focusPrimary = useCallback((control: HTMLDivElement | null) => {
     control?.focus({ preventScroll: true })

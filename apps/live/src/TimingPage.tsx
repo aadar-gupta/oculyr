@@ -174,10 +174,6 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             {stage === 'dial' && (
               <>
                 <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
-                <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
-                  {mode === 'bpm' ? `${MIN_BPM}–${MAX_BPM} BPM`
-                    : `${MIN_DURATION_MS / 1000} sec–${MAX_DURATION_MS / 60_000} min`}
-                </TextView>
                 {(value === minimum || value === maximum) && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
                   {value === minimum ? 'Minimum reached' : 'Maximum reached'}
                 </TextView>}
