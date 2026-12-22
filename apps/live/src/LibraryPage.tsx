@@ -10,6 +10,7 @@ import { boundedNavigation } from './live-navigation'
 import { LibraryState } from './LibraryState'
 import { ConnectionState, EmptyLibrary, StorageNotice } from './LibraryNotices'
 import folderIcon from '@wearables-ui-toolkit/icons/svg/folder__filled.svg'
+import { LiveLoading } from './LiveLoading'
 export function LibraryPage() {
   const live = useLive()
   const { folderId } = useParams()
@@ -74,6 +75,7 @@ export function LibraryPage() {
           onActivate={() => { void open(item.id) }} />)}
       </VerticalList>
       <div className="live-action-dock">
+        {library.busy && <LiveLoading label="Loading saved library…" />}
         <ButtonRail>
         {hasMore && <Button ref={moreAction} title="More items" disabled={library.busy || limited}
           onActivate={() => { void more() }} />}
