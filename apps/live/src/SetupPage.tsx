@@ -90,7 +90,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   return (
     <Container ref={focusSelected} width="100%" material={material} shapeProvider={shape}
       data-sync-mode={title}
-      data-oculyr-primary={active ? '' : undefined} onClick={confirm}>
+      data-oculyr-primary={active ? '' : undefined} onActivate={confirm}>
       <div className="sync-mode">
         <span className="sync-direction" aria-hidden="true">
           {index > 0 && <IconImage source={previousIcon} />}

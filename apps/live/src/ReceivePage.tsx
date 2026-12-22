@@ -66,7 +66,7 @@ export function ReceivePage() {
       </div>
       <div className="live-action-dock receive-dock">
         <Container material={material} shapeProvider={shape} data-oculyr-primary=""
-          onClick={toggleSession} disabled={unavailable}>
+          onActivate={toggleSession} disabled={unavailable}>
           <div className="live-copy">
             <TextView textStyle={TextStyle.BODY2_EMPHASIZED}>{pending ? 'End session' : 'Start session'}</TextView>
           </div>
@@ -84,7 +84,7 @@ function SessionCode({ code }: { code: string }) {
   }
   return <div className="receive-code" ref={viewport}>
     <InteractableBase as="button" type="button" className="receive-code-action" aria-label={`Copy session code ${code}`}
-      onClick={() => { void copyCode() }}>
+      onActivate={() => { void copyCode() }}>
       <TextView as="span" ref={readoutRef} textStyle={style} data-testid="session-code">
         {code}
       </TextView>

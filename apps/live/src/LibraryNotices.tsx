@@ -11,8 +11,8 @@ function Notices({ library }: { library: LibrarySnapshot }) {
 }
 export function StorageNotice({ library, store }: { library: LibrarySnapshot; store: LibraryStore }) {
   return <LibraryState title="Connection notice" actions={<>
-    <Button title="Open library" data-oculyr-primary="" onClick={() => store.dismissStorageNotice()} />
-    <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} />
+    <Button title="Open library" data-oculyr-primary="" onActivate={() => store.dismissStorageNotice()} />
+    <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
     <TextView as="p" textStyle={TextStyle.BODY2} role="alert">{library.storageIssue}</TextView>
   </LibraryState>
@@ -20,11 +20,11 @@ export function StorageNotice({ library, store }: { library: LibrarySnapshot; st
 export function ConnectionState({ library, store, limited }: { library: LibrarySnapshot; store: LibraryStore; limited: boolean }) {
   const pending = library.phase === 'pairing' || library.phase === 'exchanging'
   return <LibraryState title={pending ? 'Connect code' : 'Connect glasses'} actions={pending
-    ? <Button title="Cancel connection" data-oculyr-primary="" onClick={() => { void store.cancelPairing() }} />
+    ? <Button title="Cancel connection" data-oculyr-primary="" onActivate={() => { void store.cancelPairing() }} />
     : library.phase === 'error'
-      ? <><Button title="Retry connection" disabled={library.busy || limited} data-oculyr-primary="" onClick={() => { void store.restore() }} />
-        <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} /></>
-      : <Button title="Connect glasses" disabled={library.busy || limited} data-oculyr-primary="" onClick={() => { void store.connect() }} />}>
+      ? <><Button title="Retry connection" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.restore() }} />
+        <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} /></>
+      : <Button title="Connect glasses" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.connect() }} />}>
     {library.ticket ? <>
       <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>CONNECTION CODE</TextView>
       <TextView as="p" textStyle={TextStyle.BODY2_EMPHASIZED} data-testid="glasses-code">{formatSessionCode(library.ticket.code)}</TextView>
@@ -49,8 +49,8 @@ export function EmptyLibrary({ library, store, folder, limited }: {
   library: LibrarySnapshot; store: LibraryStore; folder: string | null; limited: boolean
 }) {
   return <LibraryState title="Library" actions={<>
-    <Button title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onClick={() => { void store.browse(folder) }} />
-    <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} />
+    <Button title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
+    <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
     <TextView as="p" textStyle={TextStyle.BODY2}>
       {library.busy ? 'Loading saved library…' : library.issue ? 'Library needs attention.'

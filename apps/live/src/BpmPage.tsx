@@ -27,9 +27,9 @@ export function BpmPage() {
   return (
     <Page ref={pageRef} showHeader={false} headerText="BPM setup" headerMetadata={script.title} enableSystemBarInset={false}>
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Choose BPM setup">
-        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} title="Set BPM" data-oculyr-primary="" onClick={() =>
+        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} title="Set BPM" data-oculyr-primary="" onActivate={() =>
           navigate(`/scripts/${script.id}/timing`, { ...boundedNavigation(Boolean(live.session)), state: location.state })} />
-        <ListItem material={materials[1]} shapeProvider={shape} title="Tap sync " onClick={() =>
+        <ListItem material={materials[1]} shapeProvider={shape} title="Tap sync " onActivate={() =>
           navigate(`/scripts/${script.id}/timing?input=tap`, { ...boundedNavigation(Boolean(live.session)), state: location.state })} />
       </VerticalList>
     </Page>

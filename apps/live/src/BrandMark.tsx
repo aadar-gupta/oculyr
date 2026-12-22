@@ -48,9 +48,11 @@ export function BrandMark({ dimForeground, toggleVisibility }: { dimForeground: 
         <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
           aria-description={live.receive.script ? 'End performance and return to your library' : 'Open Live home'}
           replace
-          initialFocusEligible={false} onClick={event => {
+          initialFocusEligible={false} onActivate={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             event.preventDefault(); live.goHome()
+          }} onClick={event => {
+            if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault()
           }}>
           <div className={compact ? 'live-identity-content' : 'live-identity-content live-identity-inline'}>
           <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
@@ -64,18 +66,18 @@ export function BrandMark({ dimForeground, toggleVisibility }: { dimForeground: 
       <div className="live-brand-actions">
         <HeaderActions library={libraryHeader}>
           <LiveButton icon={dimForeground ? moonIcon : sunIcon} aria-label="Dim foreground for bright surroundings"
-            aria-pressed={dimForeground} initialFocusEligible={false} onClick={toggleVisibility} />
+            aria-pressed={dimForeground} initialFocusEligible={false} onActivate={toggleVisibility} />
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
-            aria-expanded={helpOpen} initialFocusEligible={false} onClick={toggleHelp} />
+            aria-expanded={helpOpen} initialFocusEligible={false} onActivate={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon={settingsIcon} initialFocusEligible={false}
-            disabled={location.pathname === '/settings'} onClick={() => {
+            disabled={location.pathname === '/settings'} onActivate={() => {
               live.session?.engine.pause()
               live.interruptReceive()
               navigate('/settings', boundedNavigation())
             }} />
           {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
             aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
-            onClick={() => {
+            onActivate={() => {
               live.session?.engine.pause()
               if (location.pathname.endsWith('/controls')) {
                 if (location.state?.controlsPushed) navigate(-1)

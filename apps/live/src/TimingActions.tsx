@@ -8,16 +8,16 @@ export function DialActions({ options, confirm, mode }: {
   options: () => void; confirm: () => void; mode: 'bpm' | 'time'
 }) {
   return <ButtonGroup>
-    <Button icon={confirmIcon} aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onClick={confirm} />
-    <Button aria-label="Options" icon={settingsIcon} onClick={options} />
+    <Button icon={confirmIcon} aria-label={mode === 'bpm' ? 'Confirm BPM' : 'Confirm duration'} onActivate={confirm} />
+    <Button aria-label="Options" icon={settingsIcon} onActivate={options} />
   </ButtonGroup>
 }
 
 export function AdvancedActions(props: { done: () => void; cancel: () => void }) {
   return (
     <ButtonGroup>
-      <Button title="Apply options" onClick={props.done} />
-      <Button title="Cancel" onClick={props.cancel} />
+      <Button title="Apply options" onActivate={props.done} />
+      <Button title="Cancel" onActivate={props.cancel} />
     </ButtonGroup>
   )
 }
@@ -32,12 +32,12 @@ export function TapActions(props: {
   return (
     <div className="tap-action-groups">
       <ButtonGroup>
-        <Button ref={focusTap} data-oculyr-primary="" title="Tap" onClick={props.tap} />
-        <Button title="Reset" onClick={props.reset} />
+        <Button ref={focusTap} data-oculyr-primary="" title="Tap" onActivate={props.tap} />
+        <Button title="Reset" onActivate={props.reset} />
       </ButtonGroup>
       <ButtonGroup>
-        <Button icon={confirmIcon} aria-label="Confirm" disabled={!props.canConfirm} onClick={props.confirm} />
-        <Button title="Adjust manually" onClick={props.adjust} />
+        <Button icon={confirmIcon} aria-label="Confirm" disabled={!props.canConfirm} onActivate={props.confirm} />
+        <Button title="Adjust manually" onActivate={props.adjust} />
       </ButtonGroup>
     </div>
   )

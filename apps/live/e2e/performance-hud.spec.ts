@@ -253,16 +253,23 @@ test('HUD metadata is optional while status remains available to assistive techn
   await capture(page, info.outputPath('hud-no-metadata.png'))
 })
 
-test('optional countdown presents Get ready and seconds before showing cues', async ({ page }, info) => {
+test('optional BPM countdown presents Get ready and beats before showing cues', async ({ page }, info) => {
   await page.clock.install()
   await openTiming(page)
   await openAdvanced(page)
   await (await advancedField(page, 'Count in amount')).fill('6')
   await pressButton(page, 'Apply options')
-  await launch(page)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.getByRole('button', { name: 'Confirm BPM', exact: true }).press('Enter')
+  await expect.poll(async () => {
+    await page.clock.runFor(100)
+    return page.locator('[aria-label$="remaining"]').evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')))
+  })
+    .toEqual(['6 beats remaining'])
   await expect(page.getByText('GET READY', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('3 seconds remaining', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('6 beats remaining', { exact: true })).toBeVisible()
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await page.clock.runFor(1000)
   await capture(page, info.outputPath('hud-countdown.png'))
   await page.clock.fastForward(3100)
   await expect(page.getByText('GET READY', { exact: true })).toHaveCount(0)

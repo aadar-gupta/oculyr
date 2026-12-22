@@ -23,9 +23,9 @@ export function StepNavigation({ index, count, label, change, children }: {
       aria-label={`${label}, page ${index + 1} of ${count}`}>{index + 1} / {count}</TextView>
     <ButtonGroup>
       <LiveButton ref={previous} icon={previousIcon} aria-label={`Previous ${label.toLowerCase()} page`}
-        disabled={index === 0} onClick={() => { moved.current = -1; change(index - 1) }} />
+        disabled={index === 0} onActivate={() => { moved.current = -1; change(index - 1) }} />
       <LiveButton ref={next} icon={nextIcon} aria-label={`Next ${label.toLowerCase()} page`}
-        disabled={index === count - 1} onClick={() => { moved.current = 1; change(index + 1) }} />
+        disabled={index === count - 1} onActivate={() => { moved.current = 1; change(index + 1) }} />
       {children}
     </ButtonGroup>
   </div>

@@ -120,7 +120,7 @@ export function TimingDial({ mode, value, active, change, confirm }: {
       <InteractableBase as="div" ref={focusControl} data-oculyr-primary="" className="timing-dial" tabIndex={0}
         role="slider" aria-valuemin={0} aria-valuemax={choices.length - 1} aria-valuenow={position}
         aria-label={mode === 'bpm' ? 'BPM dial' : 'Duration dial'} aria-valuetext={timingText(value, mode)}
-        onClick={() => { if (active && !document.hidden) confirm() }}>
+        onActivate={() => { if (active && !document.hidden) confirm() }}>
         <TimingScale mode={mode} value={value} />
       </InteractableBase>
     </div>

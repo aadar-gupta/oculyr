@@ -107,10 +107,13 @@ export function LiveProvider({ children, runtime, onMounted }: {
   useLayoutEffect(() => {
     if (!session) return
     const engine = session.engine
-    if (location.pathname !== `/scripts/${session.scriptId}/perform`) { engine.pause(); return }
-    if (pendingStarts.current.delete(engine)) {
+    if (location.pathname !== `/scripts/${session.scriptId}/perform`) {
       if (engine.getSnapshot().status === 'idle') engine.start()
-      else engine.resume()
+      engine.pause()
+      return
+    }
+    if (pendingStarts.current.delete(engine)) {
+      if (engine.getSnapshot().status !== 'idle') engine.resume()
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     function cancel() { if (timer !== undefined) clearTimeout(timer); timer = undefined }
@@ -121,7 +124,11 @@ export function LiveProvider({ children, runtime, onMounted }: {
         timer = undefined; engine.tick(); schedule()
       }, RENDER_INTERVAL_MS)
     }
-    function pageHidden() { cancel(); engine.pause() }
+    function pageHidden() {
+      cancel()
+      if (engine.getSnapshot().status === 'idle') engine.start()
+      engine.pause()
+    }
     function visibilityChanged() { if (document.hidden) pageHidden(); else schedule() }
     const unsubscribe = engine.subscribe(schedule)
     document.addEventListener('visibilitychange', visibilityChanged); window.addEventListener('pagehide', pageHidden)

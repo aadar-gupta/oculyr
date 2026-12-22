@@ -40,7 +40,7 @@ export function HelpPopup({ open, title, body, close }: {
           <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED}>{title}</TextView>
           <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{pages[page] ?? pages[0]}</TextView>
           <StepNavigation index={page} count={pages.length} label="Help" change={setPage}>
-            <LiveButton ref={closeButton} title="Close" aria-label="Close help" onClick={close} />
+            <LiveButton ref={closeButton} title="Close" aria-label="Close help" onActivate={close} />
           </StepNavigation>
         </div>
       </Panel>

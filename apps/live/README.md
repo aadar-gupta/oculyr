@@ -23,6 +23,10 @@ Live first fits cue text within its current layout using the supported readable 
 
 Use Meta's native Neural Band mappings: swipe the thumb along the index finger for directional navigation, tap index to thumb for Select, and tap middle to thumb for system Back. The web app consumes the standard browser/Toolkit actions rather than recognizing fingers or defining proprietary pinch events. The cue reader has one Select activation path; left/right changes manual cues, while Back follows browser history. Optional timing drag remains separate from Select.
 
+Live actions run directly from the Toolkit's single activation callback, rather than depending on its later DOM click. The Home link performs its command once and separately suppresses ordinary router-link navigation; modified clicks retain normal link behavior. No custom finger recognizer or global focus manager is added.
+
+BPM reading shows four compact beat dots derived from the engine's absolute playhead, independent of cue lengths and fractional beats per cue. Pausing freezes the current beat; seeking to the beginning resets it. There is no second metronome timer or external-music synchronization. BPM count-in displays beats (for example 4–3–2–1), not seconds: four beats at 120 BPM still last two seconds. Custom count-in amounts and Time mode's seconds remain unchanged. Initial playback waits until the reader mounts, and leaving before mount preserves a paused performance on return.
+
 Source: [Meta Neural Band gestures](https://www.meta.com/help/ai-glasses/764536076119235/). Browser tests validate standard inputs and focus/history behavior, not the band's physical gesture sensing or calibration.
 
 ## Compatibility receiver

@@ -59,17 +59,17 @@ export function LibraryPage() {
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel={folder ? 'Folder texts' : 'Saved library'}>
         {folders.map((item, index) => <ListItem key={item.id} title={item.name} icon={folderIcon} titleContentDescription={`${item.name} Folder`}
           data-oculyr-primary={index === 0 ? '' : undefined} disabled={library.busy}
-          onClick={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
+          onActivate={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
         {library.texts.map((item, index) => <ListItem key={item.id} title={item.title} titleContentDescription={`${item.title} ${item.textType === 'song' ? 'Song' : 'Speech'}`}
           data-oculyr-primary={!folders.length && index === 0 ? '' : undefined}
           disabled={library.busy}
-          onClick={() => { void open(item.id) }} />)}
+          onActivate={() => { void open(item.id) }} />)}
       </VerticalList>
       <div className="live-action-dock"><ButtonRail>
         {hasMore && <Button ref={moreAction} title="More items" disabled={library.busy || limited}
-          onClick={() => { void more() }} />}
-        <Button ref={refreshAction} title="Refresh library" disabled={library.busy || limited} onClick={() => { void store.browse(folder) }} />
-        <Button title="Disconnect glasses" onClick={() => { void store.disconnect() }} />
+          onActivate={() => { void more() }} />}
+        <Button ref={refreshAction} title="Refresh library" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
+        <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
       </ButtonRail></div>
     </div>
   </LivePage>

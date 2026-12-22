@@ -1,5 +1,5 @@
 import { timingText } from './timing-values'
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
   ButtonGroup, InteractableBase, ProgressIndicator, TextColor, TextStyle, TextView,
@@ -13,6 +13,7 @@ import { SetupPage } from './SetupPage'
 import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
+import { BpmBeatIndicator } from './BpmBeatIndicator'
 
 const mintTheme = { '--uit-color-text-primary': 'var(--uit-color-text-accent)' } as CSSProperties
 
@@ -68,15 +69,18 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   const openingControls = useRef(false)
   const pointer = useRef<{ x: number; y: number; width: number; moved: boolean } | null>(null)
   const active = live.activePath === `/scripts/${script.id}/perform`
-  useEffect(() => {
+  useLayoutEffect(() => {
     openingControls.current = false
     if (!active) return
-    reader.current?.focus()
-  }, [active])
+    if (engine.getSnapshot().status === 'idle') engine.start()
+    if (document.hidden) engine.pause()
+    else reader.current?.focus()
+  }, [active, engine])
   const state = useReaderSnapshot(engine)
   const display = live.display
   const ended = state.status === 'ended'
   const countingIn = state.countdownRemainingMs > 0
+  const countInValue = state.mode === 'bpm' ? state.countdownBeatsRemaining ?? countdownSeconds(state) : countdownSeconds(state)
   const manual = state.mode === 'manual'
   const paused = state.status === 'paused'
   const status = ended ? 'Finished' : state.status === 'countdown'
@@ -156,7 +160,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
           }}
           data-testid="performance-surface">
           <InteractableBase ref={reader} as="div" tabIndex={0} role="region" data-oculyr-primary=""
-            aria-label="Performance cues" className="reading-surface" onClick={openControls}
+            aria-label="Performance cues" className="reading-surface" onActivate={openControls}
             aria-description={manual ? 'Left: previous cue. Right: next cue. Select: controls.' : 'Select: performance controls.'}>
             <div className="cue-stack" style={{ textAlign: display.alignment }}>
               <div className="performance-counter">
@@ -164,14 +168,15 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                   aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
                   {Math.min(state.cueIndex + 1, state.cueCount)} / {state.cueCount}
                 </TextView>}
+                {!countingIn && <BpmBeatIndicator engine={engine} />}
               </div>
               {countingIn ? <div className="performance-countdown">
                 <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
                   {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
                 </TextView>
                 <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
-                  aria-label={`${countdownSeconds(state)} seconds remaining`}>
-                  {countdownSeconds(state)}
+                  aria-label={`${countInValue} ${state.mode === 'bpm' ? 'beats' : 'seconds'} remaining`}>
+                  {countInValue}
                 </TextView>
                 <TextView as="p" className="sync-track-title" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
               </div> : <div className={`reading-cues reading-cues-${display.layout}`}>
@@ -208,13 +213,13 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
           </div>
           <ButtonGroup>
             {ended ? (
-              <LiveButton title="Restart" initialFocusEligible={false} onClick={restart} />
+              <LiveButton title="Restart" initialFocusEligible={false} onActivate={restart} />
             ) : (
-              <LiveButton title="<<" aria-label="Go to beginning" initialFocusEligible={false} onClick={goToBeginning} />
+              <LiveButton title="<<" aria-label="Go to beginning" initialFocusEligible={false} onActivate={goToBeginning} />
             )}
             {!ended && !manual && (
               <LiveButton title={paused ? '▶' : '||'} aria-label={paused ? 'Resume playback' : 'Pause playback'}
-                initialFocusEligible={false} onClick={toggleAutomaticPlayback} />
+                initialFocusEligible={false} onActivate={toggleAutomaticPlayback} />
             )}
           </ButtonGroup>
         </div>

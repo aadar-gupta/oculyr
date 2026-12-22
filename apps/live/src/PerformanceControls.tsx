@@ -53,18 +53,18 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
       <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Performance controls">
         <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" title={ended ? 'Restart ' : 'Resume '}
-          subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onClick={() => {
+          subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onActivate={() => {
           if (ended) restart()
           else { engine.resume(); closeControls() }
         }} />
-        <ListItem material={materials[3]} shapeProvider={shape} title="End session" onClick={live.endSession} />
+        <ListItem material={materials[3]} shapeProvider={shape} title="End session" onActivate={live.endSession} />
         {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
           subtitle={state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : `${state.presets.time.durationMs / 1000} seconds`}
-          onClick={() => adjust(`/scripts/${script.id}/timing`)} />}
+          onActivate={() => adjust(`/scripts/${script.id}/timing`)} />}
         {modesForContent(script).filter(mode => mode !== state.mode).map(mode =>
           <ListItem key={mode} material={materials[2]} shapeProvider={shape}
             title={`Use ${mode === 'bpm' ? 'BPM' : mode === 'time' ? 'Time' : 'Manual'}`}
-            onClick={() => {
+            onActivate={() => {
               live.setMode(script.id, mode)
               adjust(`/scripts/${script.id}`)
             }} />)}

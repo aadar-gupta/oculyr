@@ -22,21 +22,21 @@ export function SettingsPage() {
     <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Display preferences">
         <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} title="Layout " subtitle={layoutName}
-          onClick={() => update({ layout: display.layout === 'current' ? 'current-next' : display.layout === 'current-next' ? 'previous-current-next' : 'current' })} />
+          onActivate={() => update({ layout: display.layout === 'current' ? 'current-next' : display.layout === 'current-next' ? 'previous-current-next' : 'current' })} />
         <ListItem material={materials[1]} shapeProvider={shape} title="Text size " subtitle={display.textSize}
-          onClick={() => update({ textSize: display.textSize === 'small' ? 'medium' : display.textSize === 'medium' ? 'large' : 'small' })} />
+          onActivate={() => update({ textSize: display.textSize === 'small' ? 'medium' : display.textSize === 'medium' ? 'large' : 'small' })} />
         <ListItem material={materials[2]} shapeProvider={shape} title="Alignment " subtitle={display.alignment}
-          onClick={() => update({ alignment: display.alignment === 'left' ? 'center' : display.alignment === 'center' ? 'right' : 'left' })} />
+          onActivate={() => update({ alignment: display.alignment === 'left' ? 'center' : display.alignment === 'center' ? 'right' : 'left' })} />
         <ListItem material={materials[3]} shapeProvider={shape} title="Text colour " subtitle={display.textColour === 'pure-light' ? 'Pure Light' : 'Neural Mint'}
-          onClick={() => update({ textColour: display.textColour === 'pure-light' ? 'neural-mint' : 'pure-light' })} />
+          onActivate={() => update({ textColour: display.textColour === 'pure-light' ? 'neural-mint' : 'pure-light' })} />
         <ListItem material={materials[4]} shapeProvider={shape} title="Progress" showSwitch checked={display.showProgress}
-          onCheckedChange={checked => update({ showProgress: checked })} />
+          onActivate={() => update({ showProgress: !display.showProgress })} />
         <ListItem material={materials[5]} shapeProvider={shape} title="Cue counter" showSwitch checked={display.showCueCounter}
-          onCheckedChange={checked => update({ showCueCounter: checked })} />
+          onActivate={() => update({ showCueCounter: !display.showCueCounter })} />
         <ListItem material={materials[6]} shapeProvider={shape} title="Timing indicator" showSwitch checked={display.showTiming}
-          onCheckedChange={checked => update({ showTiming: checked })} />
+          onActivate={() => update({ showTiming: !display.showTiming })} />
         <ListItem material={materials[7]} shapeProvider={shape} title="Playback status" showSwitch checked={live.showPlaybackStatus}
-          onCheckedChange={live.setShowPlaybackStatus} />
+          onActivate={() => live.setShowPlaybackStatus(!live.showPlaybackStatus)} />
       </VerticalList>
       <div className="live-action-dock">
         <div className="settings-status" role="status">
