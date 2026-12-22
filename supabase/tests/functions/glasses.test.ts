@@ -53,6 +53,48 @@ Deno.test('real glasses linking grants only saved owner library reads and revoke
     const script = await connection.text(text)
     check(script.ownerId === a.owner && script.cues.length === 1201 && script.cues[1]?.text === ''
       && script.cues[0]?.text === '😀'.repeat(80) && script.presets.bpm.beatsPerCue === 0.5, 'Glasses download changed complete saved text')
+    await t.step('saved-title search is bounded, literal, folder-aware and never returns writing', async () => {
+      const foreignFolder = crypto.randomUUID()
+      check(!(await b.data.from('folders').insert({ id: foreignFolder, owner_id: b.owner, name: 'Foreign search folder' })).error)
+      const title = 'Search sample %_\\ 😀'
+      const make = async (data: typeof a.data, folderId: string | null, textType: string) => {
+        const created = await data.rpc('save_script', { p_id: crypto.randomUUID(), p_expected_version: null,
+          p_patch: { title, description: 'SearchHiddenDescription', folder_id: folderId, text_type: textType, default_mode: 'manual' },
+          p_cues: [{ id: crypto.randomUUID(), position: 0, text: 'SearchHiddenCue', beat_override: null, duration_override_ms: null }] })
+        check(!created.error, 'Local search fixture save failed')
+      }
+      for (let index = 0; index < 8; index++) await make(a.data, index % 2 ? folder : null, index % 2 ? 'song' : 'speech')
+      await make(b.data, foreignFolder, 'speech')
+      const first = await connection.search({ query: 'SEARCH SAMPLE' })
+      check(first.items.length === 5 && first.nextCursor !== null, 'Search first page was not bounded')
+      const second = await connection.search({ query: 'SEARCH SAMPLE', cursor: first.nextCursor })
+      check(second.items.length === 3 && second.nextCursor === null, 'Search continuation lost owner matches')
+      const results = [...first.items, ...second.items]
+      check(new Set(results.map(item => item.id)).size === 8, 'Search duplicated or mixed owner results')
+      check(results.every(item => item.title === title && Object.keys(item).sort().join(',') === 'folderId,folderName,id,textType,title'),
+        'Search exposed more than candidate metadata')
+      check(results.filter(item => item.folderId === folder && item.folderName === 'Synthetic folder').length === 4,
+        'Search folder context changed')
+      check((await connection.search({ query: '%_\\ 😀', textType: 'song', folderId: folder })).items.length === 4)
+      check((await connection.search({ query: 'Search sample', unfoldered: true })).items.length === 4)
+      check((await connection.search({ query: 'SearchHiddenDescription' })).items.length === 0, 'Search inspected descriptions')
+      check((await connection.search({ query: 'SearchHiddenCue' })).items.length === 0, 'Search inspected cues')
+      check(await connection.search({ query: 'Search', folderId: foreignFolder }).then(() => false,
+        (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'unavailable'),
+        'Foreign folder was accepted')
+      let token = ''
+      connection.remember((value: { credential: string }) => { token = value.credential })
+      for (const patch of [{ query: '\t' }, { query: '\ud800' }, { query: '😀'.repeat(201) },
+        { ownerId: b.owner }, { limit: 100 }, { unfoldered: true, folderId: folder }]) {
+        const response = await localFetch(base + '/functions/v1/connect/glasses/search', { method: 'POST',
+          headers: { apikey: publicKey, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          body: JSON.stringify({ query: 'Search', textType: null, folderId: null, unfoldered: false, cursor: null, ...patch }) })
+        check(response.status === 400, 'Malformed raw search accepted'); await response.body?.cancel()
+      }
+      const anonymous = await localFetch(base + '/rest/v1/rpc/glasses_search', { method: 'POST',
+        headers: { apikey: publicKey, 'content-type': 'application/json' }, body: JSON.stringify({ p_hash: null, p_query: 'Search' }) })
+      check(anonymous.status >= 400, 'Anonymous caller executed service-only search'); await anonymous.body?.cancel()
+    })
     await t.step('remembered connection revalidates identity and account management is isolated', async () => {
       const restored = client.restore(remembered)
       check((await restored.me()).ownerId === a.owner)
@@ -65,6 +107,7 @@ Deno.test('real glasses linking grants only saved owner library reads and revoke
       check((await a.account.request(target.id)).id === selected.id)
       check((await a.account.revoke(selected.id)).state === 'revoked')
       check(await restored.me().then(() => false, () => true), 'Revoked remembered credential restored')
+      check(await connection.search({ query: 'Search' }).then(() => false, () => true), 'Revoked connection searched saved titles')
       check(await connection.text(text).then(() => false, () => true), 'Revoked connection read saved writing')
       check(script.cues.length === 1201, 'Revocation falsely recalled an independent downloaded snapshot')
       restored.close()

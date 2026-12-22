@@ -207,7 +207,13 @@ test('settings rename and confirmed revoke operate only on the selected account 
   expect((await connection.me()).state).toBe('connected')
   await renamed.getByRole('button', { name: 'Revoke glasses', exact: true }).click()
   await revoke.getByRole('button', { name: 'Confirm revoke', exact: true }).click()
-  await expect(revoke).toHaveCount(0); await expect(renamed).toContainText('Revoked')
+  await expect(revoke).toHaveCount(0); await expect(renamed).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Refresh connected glasses', exact: true })).toBeFocused()
+  await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toBeVisible()
+  await expect(section.getByRole('list')).toHaveCount(0)
+  await section.getByRole('button', { name: 'Refresh connected glasses', exact: true }).click()
+  await expect(renamed).toHaveCount(0)
+  await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toBeVisible()
   expect(await connection.me().then(() => false, () => true)).toBe(true)
   connection.close()
 })
@@ -231,20 +237,45 @@ test('settings load errors preserve the workspace and recover only through expli
 })
 
 test('device pagination appends complete metadata without reloading or saving writing', async ({ page }) => {
-  await signup(page); const first = await metadata(page, 1); const second = await metadata(page, 2)
+  await signup(page); const first = await metadata(page, 1); const second = await metadata(page, 3)
+  const revoked = { ...await metadata(page, 2), state: 'revoked', revokedAt: new Date().toISOString() }
   const section = await settings(page)
   await page.route(endpoint, async route => {
     const body = route.request().postDataJSON() as { action?: string; cursor?: string | null }
     if (body.action !== 'devices') { await route.fallback(); return }
-    await route.fulfill({ headers, json: { items: [body.cursor ? second : first], nextCursor: body.cursor ? null : first.id } })
+    await route.fulfill({ headers, json: { items: body.cursor ? [second] : [first, revoked], nextCursor: body.cursor ? null : revoked.id } })
   })
   await section.getByRole('button', { name: 'Refresh connected glasses', exact: true }).click()
   await expect(section.getByRole('listitem')).toHaveCount(1)
   await section.getByRole('button', { name: 'Load more glasses', exact: true }).click()
   await expect(section.getByRole('listitem')).toHaveCount(2)
+  await expect(section.getByRole('listitem', { name: revoked.name, exact: true })).toHaveCount(0)
   await expect(section.getByRole('button', { name: 'Load more glasses', exact: true })).toHaveCount(0)
   await expect(section.getByRole('button', { name: 'Refresh connected glasses', exact: true })).toBeFocused()
   expect((await new AxeBuilder({ page }).analyze()).violations.length).toBe(0)
+})
+
+test('revoked-only pages hide rows without concealing later connections or loading automatically', async ({ page }) => {
+  await signup(page); const first = await metadata(page, 1); const second = await metadata(page, 2)
+  const revoked = { ...first, state: 'revoked', revokedAt: new Date().toISOString() }
+  const section = await settings(page); let reads = 0
+  await page.route(endpoint, async route => {
+    const body = route.request().postDataJSON() as { action?: string; cursor?: string | null }
+    if (body.action !== 'devices') { await route.fallback(); return }
+    reads++
+    await route.fulfill({ headers, json: { items: [body.cursor ? second : revoked], nextCursor: body.cursor ? null : first.id } })
+  })
+  await section.getByRole('button', { name: 'Refresh connected glasses', exact: true }).click()
+  await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toBeVisible()
+  await expect(section.getByRole('list')).toHaveCount(0)
+  const more = section.getByRole('button', { name: 'Load more glasses', exact: true })
+  await expect(more).toBeEnabled(); expect(reads).toBe(1)
+  await more.click()
+  await expect(section.getByRole('listitem', { name: second.name, exact: true })).toBeVisible()
+  await expect(section.getByRole('listitem')).toHaveCount(1)
+  await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toHaveCount(0)
+  await expect(more).toHaveCount(0); expect(reads).toBe(2)
+  await expect(section.getByRole('button', { name: 'Refresh connected glasses', exact: true })).toBeFocused()
 })
 
 test('code lookup cooldown is respected without automatic retry', async ({ page }) => {
@@ -317,6 +348,9 @@ test('renaming or revoking with a lost response never claims an unacknowledged r
   const revoke = page.getByRole('dialog', { name: 'Revoke glasses access', exact: true })
   await revoke.getByRole('button', { name: 'Confirm revoke', exact: true }).click()
   await expect(revoke.getByRole('alert')).toContainText('could not be confirmed')
+  await expect(row).toBeVisible()
+  await expect(row).toContainText('Connected — authorized')
+  await expect(section.getByText('No glasses are connected to this account.', { exact: true })).toHaveCount(0)
   await expect(row.getByText('Revoked', { exact: true })).toHaveCount(0)
 })
 

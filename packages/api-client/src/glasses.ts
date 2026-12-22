@@ -1,5 +1,5 @@
-import { GLASSES_PROOF_PREFIX, normalizeSessionCode, parseRecord } from '@oculyr/shared-types'
-import type { GlassesDevice, GlassesTextSummary, PairingCandidate, PairingTicket } from '@oculyr/shared-types'
+import { GLASSES_PROOF_PREFIX, normalizeSessionCode, parseGlassesSearchPage, parseGlassesSearchQuery, parseRecord } from '@oculyr/shared-types'
+import type { GlassesDevice, GlassesSearchQuery, GlassesTextSummary, PairingCandidate, PairingTicket } from '@oculyr/shared-types'
 import { AccountHttp, ConnectError, ConnectHttp, decoded } from './connect-http.js'
 import type { ConnectOptions } from './connect-http.js'
 import { randomProof } from './connect-secrets.js'
@@ -178,6 +178,13 @@ export class GlassesConnection {
       if (script.id !== expected) throw new Error()
       return script
     })
+  }
+  async search(query: GlassesSearchQuery, signal?: AbortSignal) {
+    this.#check()
+    const captured = input(() => parseGlassesSearchQuery(query))
+    const result = await this.#call('search', captured, signal)
+    if (signal?.aborted) throw new ConnectError('cancelled')
+    return decoded(() => parseGlassesSearchPage(result, this.#binding.ownerId, captured))
   }
   async disconnect() {
     try {

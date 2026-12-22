@@ -72,6 +72,21 @@ export async function glassesRequest(account: boolean, request: Request, path: s
   const subject = uuid(await deps.rpc('glasses_subject', { p_hash: hash }))
   await budget('device', await hmac(deps.key, 'glasses:device:' + subject))
   const data = await readJson(request)
+  if (path === '/glasses/search') {
+    const row = record(data, ['query', 'textType', 'folderId', 'unfoldered', 'cursor'])
+    if (typeof row.query !== 'string' || !row.query.trim() || Array.from(row.query).length > 200 ||
+      /[\uD800-\uDFFF]/u.test(row.query) || Array.from(row.query).some(character => {
+        const point = character.codePointAt(0)!
+        return point < 32 || point >= 127 && point <= 159
+      }) ||
+      row.textType !== null && row.textType !== 'song' && row.textType !== 'speech' ||
+      typeof row.unfoldered !== 'boolean' || row.unfoldered && row.folderId !== null) {
+      throw new HttpError(400, 'invalid_request')
+    }
+    return deps.rpc('glasses_search', { p_hash: hash, p_query: row.query, p_type: row.textType,
+      p_folder: row.folderId === null ? null : uuid(row.folderId), p_unfoldered: row.unfoldered,
+      p_cursor: row.cursor === null ? null : uuid(row.cursor) })
+  }
   const args: Record<string, unknown> = { p_hash: hash }
   if (path === '/glasses/device' || path === '/glasses/disconnect') {
     record(data, []); args.p_action = path.endsWith('/device') ? 'me' : 'disconnect'

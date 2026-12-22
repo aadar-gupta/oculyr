@@ -16,6 +16,58 @@ const owner = '11111111-1111-4111-8111-111111111111'
 const origin = 'http://127.0.0.1:4174'
 const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
 
+Deno.test('glasses title search binds credential authority, strict filters and existing read budgets', async () => {
+  const calls: { name: string; args: Record<string, unknown> }[] = []
+  let rate = 0
+  const deps = {
+    key: cryptoKey, origins: new Set([origin]),
+    user: () => { throw new Error('Glasses search must not use account JWT authority') },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      if (name === 'glasses_budget') return Promise.resolve(rate)
+      if (name === 'glasses_subject') return Promise.resolve(owner)
+      return Promise.resolve({ ownerId: owner, items: [], nextCursor: null })
+    },
+  }
+  const handler = createConnectHandler(false, deps)
+  const bearer = 'Bearer oculyr_glasses_v1_' + 'A'.repeat(43)
+  const headers = { authorization: bearer }
+  const body = { query: '😀 %_\\ Literal ', textType: null, folderId: null, unfoldered: false, cursor: null }
+  const response = await handler(request('/glasses/search', body, headers))
+  check(response.status === 200 && response.headers.get('cache-control') === 'no-store')
+  await response.body?.cancel()
+  const search = calls.filter(call => call.name === 'glasses_search').at(-1)!
+  check(search.args.p_query === body.query && search.args.p_type === null && search.args.p_folder === null &&
+    search.args.p_unfoldered === false && search.args.p_cursor === null && Object.keys(search.args).length === 6)
+  check(search.args.p_hash === await digest('glasses:credential:v1:' + bearer.slice(7)))
+  check(calls.filter(call => call.name === 'glasses_budget').map(call => call.args.p_kind).join(',') === 'read-global,read-source,device')
+  check(calls.find(call => call.args.p_kind === 'device')?.args.p_subject === await hmac(cryptoKey, 'glasses:device:' + owner))
+  for (const patch of [{ query: '' }, { query: '\u00a0' }, { query: '\ud800' }, { query: 'A\nB' },
+    { query: '😀'.repeat(201) }, { textType: 'timer' }, { folderId: 'bad' }, { cursor: 'bad' },
+    { unfoldered: null }, { unfoldered: true, folderId: owner }, { ownerId: owner }, { limit: 100 }, { text: {} }]) {
+    const denied = await handler(request('/glasses/search', { ...body, ...patch }, headers))
+    check(denied.status === 400, 'Invalid glasses search body accepted'); await denied.body?.cancel()
+  }
+  check((await handler(request('/glasses/search', { query: 'Title' }, headers))).status === 400)
+  check((await handler(request('/glasses/search?cursor=' + owner, body, headers))).status === 400)
+  check((await handler(request('/glasses/search', body, headers, 'GET'))).status === 400)
+  check((await handler(request('/glasses/search', body))).status === 401)
+  for (const prefix of ['oculyr_device_v1_', 'oculyr_glasses_proof_v1_', 'oculyr_guest_v1_', 'oculyr_claim_v1_']) {
+    check((await handler(request('/glasses/search', body, { authorization: 'Bearer ' + prefix + 'A'.repeat(43) }))).status === 401)
+  }
+  const account = createConnectHandler(true, deps)
+  const accountRequest = new Request('http://127.0.0.1/functions/v1/connect-account/glasses/search', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json', authorization: 'Bearer unrelated' }, body: JSON.stringify(body),
+  })
+  check((await account(accountRequest)).status === 404)
+  check((await handler(request('/glasses/search', body, { ...headers, origin: 'https://hostile.invalid' }))).status === 403)
+  rate = 7
+  const limited = await handler(request('/glasses/search', body, headers))
+  check(limited.status === 429 && limited.headers.get('retry-after') === '7')
+  check(limited.headers.get('access-control-expose-headers') === 'Retry-After')
+  await limited.body?.cancel()
+})
+
 Deno.test('guest quota fixture handles minute rollover without accepting bypasses or unexpected errors', async () => {
   const denied = { status: 429, retryAfter: '30' }
   let moment = 0; let primes = 0; const attempts: number[] = []

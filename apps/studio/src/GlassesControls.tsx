@@ -140,7 +140,9 @@ export function GlassesDialog({ onClose, returnFocus }: {
 
 const states = { pending: 'Approved — waiting for glasses', connected: 'Connected — authorized',
   expired: 'Connection window expired', revoked: 'Revoked' }
-function GlassesRow({ device, refreshFocus }: { device: GlassesDevice; refreshFocus: RefObject<HTMLButtonElement | null> }) {
+function GlassesRow({ device, refreshFocus, onRevoked }: {
+  device: GlassesDevice; refreshFocus: RefObject<HTMLButtonElement | null>; onRevoked(id: string): void
+}) {
   const { store, state, disabled } = useGlassesTime()
   const [action, setAction] = useState<'rename' | 'revoke' | null>(null)
   const [name, setName] = useState(device.name)
@@ -170,7 +172,7 @@ function GlassesRow({ device, refreshFocus }: { device: GlassesDevice; refreshFo
       {state.error && <p role="alert" className="error-copy">{state.error}</p>}
       <div className="form-actions"><button className="secondary" onClick={() => setAction(null)}>Cancel</button>
         <button className="primary" disabled={disabled} onClick={() => {
-          void store.revoke(device.id).then(success => { if (success) setAction(null) })
+          void store.revoke(device.id).then(success => { if (success) onRevoked(device.id) })
         }}>Confirm revoke</button></div>
     </Dialog>}
   </li>
@@ -178,6 +180,9 @@ function GlassesRow({ device, refreshFocus }: { device: GlassesDevice; refreshFo
 export function ConnectedGlasses({ connect }: { connect(element: HTMLElement): void }) {
   const { store, state, disabled } = useGlassesTime()
   const refresh = useRef<HTMLButtonElement>(null)
+  const [revokedId, setRevokedId] = useState<string | null>(null)
+  useEffect(() => { if (revokedId) refresh.current?.focus() }, [revokedId])
+  const visibleDevices = state.devices.filter(device => device.state !== 'revoked')
   return <section className="surface glasses-settings" aria-labelledby="connected-glasses-heading">
     <h2 id="connected-glasses-heading">Connected glasses</h2>
     <p className="muted">Manage read-only access to your saved library. Connected means authorized at the last check, not necessarily online. Studio drafts stay unsaved until you choose Save text.</p>
@@ -199,7 +204,7 @@ export function ConnectedGlasses({ connect }: { connect(element: HTMLElement): v
         <button className="secondary" onClick={event => connect(event.currentTarget)}>Review current approval</button></div>
     </section>}
     {!state.loaded && <p className="muted">Refresh to load your saved connections.</p>}
-    {state.loaded && !state.devices.length && <p>No glasses are connected to this account.</p>}
-    {state.devices.length > 0 && <ul className="glasses-devices">{state.devices.map(device => <GlassesRow key={device.id} device={device} refreshFocus={refresh} />)}</ul>}
+    {state.loaded && !visibleDevices.length && <p>No glasses are connected to this account.</p>}
+    {visibleDevices.length > 0 && <ul className="glasses-devices">{visibleDevices.map(device => <GlassesRow key={device.id} device={device} refreshFocus={refresh} onRevoked={setRevokedId} />)}</ul>}
   </section>
 }

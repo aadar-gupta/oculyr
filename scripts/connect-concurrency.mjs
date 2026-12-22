@@ -278,6 +278,21 @@ try {
   await contended(`select public.glasses_pair('cancel','${glassesCancel}',p_proof:=${hash('ee')})`,
     glassesExchange(glassesCancel,'ee','ef')+';','P0002')
   console.log('PASS: glasses cancellation winning exchange revokes its pending connection.')
+  const searchDevice=randomUUID()
+  await success(`insert into private.glasses_connections(id,owner_id,name,credential_hash)
+    values('${searchDevice}','${actor}','Synthetic search race',${hash('f1')});`)
+  await contended(`update private.glasses_connections set revoked_at=clock_timestamp(),credential_hash=null where id='${searchDevice}'`,
+    `select public.glasses_search(${hash('f1')},'Handoff');`,'28000')
+  console.log('PASS: title search waiting behind committed glasses revocation receives no metadata.')
+  const verifiedSearchDevice=randomUUID()
+  await success(`insert into private.glasses_connections(id,owner_id,name,credential_hash)
+    values('${verifiedSearchDevice}','${actor}','Synthetic verification race',${hash('f2')});`)
+  try {
+    await contended(`select id from private.glasses_connections where id='${verifiedSearchDevice}' for update;
+      update auth.users set email_confirmed_at=null where id='${actor}'`,
+      `select public.glasses_search(${hash('f2')},'Handoff');`,'42501')
+  } finally {await success(`update auth.users set email_confirmed_at=clock_timestamp() where id='${actor}';`)}
+  console.log('PASS: queued title search rechecks verified-account eligibility after its connection lock.')
   const qrSnapshot=randomUUID()
   await contended(issueOffer(qrSnapshot,'c1'),
     `begin;update public.scripts set title='QR after' where id='${script}';
