@@ -18,6 +18,12 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
+### Live saved-library type icons — 2026-12-22
+
+- Separate icon-only follow-up based on `d390a0f`: existing folder artwork remains; Song rows reuse Live's filled music-note asset and Speech rows use the public Toolkit filled speech bubble. Full titles and existing type-qualified accessible row names remain; no new focus target, interaction path, transport change or hierarchy claim. Strengthened the Song accessible-name assertion.
+- Isolated accumulated `npm run typecheck`, `npm run lint`, `npm run test:coverage`, `npm run build`, unchanged official Meta structure validator, `npm run test:browser:live` and `npm run test:browser:live:session` passed all observed stages: **630 units / 44 files**, **97.93% statement coverage**, both builds, **181 public browser checks**, **35 artifact safeguards and 16 protected session checks, zero failures/skips**. Independent protected-report/whitespace checks subsequently reported no errors. No full-CI/remote/hardware/simulator certification; existing large-chunk warnings remain.
+- Synthetic light/dark library images were inspected with distinct folder/music-note icons; private captures remain prohibited. Concurrent Studio/nested-folder work remains outside this branch. The user explicitly authorized the scoped commit/PR `feat(live): distinguish saved library item types`. This does not implement nested browsing or change legacy `/receive`, saved writing, remembered credentials, timing or playback.
+
 ### Live shell-first loading feedback — 2026-12-22
 
 - Separate loading-only follow-up to the surroundings theme, based on `829c986`. Preserves the existing immediate HTML shell, deferred mount/screens/playback runtime, lazy-route preparation and offline lifecycle; no artificial splash delay, new network protocol or startup claim.
