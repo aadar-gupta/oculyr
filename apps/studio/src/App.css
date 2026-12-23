@@ -127,11 +127,14 @@
   color: inherit;
   padding: 4px 8px;
   background: transparent;
-  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  border-color: transparent;
   text-overflow: ellipsis;
   touch-action: manipulation;
 }
-.studio-app .card-title-input:not([readonly]) { background: var(--page); border-color: var(--border); padding-inline: 8px; }
+.studio-app .card-title-input:not([readonly]) { background: var(--page); padding-inline: 8px; }
+@media (hover: hover) {
+  .studio-app .card-title-input:hover { border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+}
 .studio-app .card-title-input[aria-invalid="true"] { border-color: var(--danger); }
 .card-title-issue { display: block; line-height: 1.5; }
 .folder-card > .folder-sync-warning { min-height: 0; font-size: 11px; margin-block: 10px 0 !important; }

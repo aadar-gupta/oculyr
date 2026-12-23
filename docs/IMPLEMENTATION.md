@@ -18,6 +18,12 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
+### Studio hover-only card-title borders — 2026-12-23
+
+- Follow-up from clean `main` at the user's committed `6eb141d`: text/folder title borders are transparent at rest and while editing without hover. Only the title input's own hover reveals the faint border on hover-capable devices; hovering the surrounding card does not. Border width/padding stay fixed, avoiding layout shifts. Existing visible focus outlines, validation-error borders, single-click/tap editing, card navigation and save semantics are unchanged.
+- Extended the protected desktop regression for both folder/text titles: hidden border, input hover, pointer leave, transparent editing border and visible focus outline. Existing mobile tap checks and full accessibility assertions remain. `npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run test:browser:studio && npm run test:browser:studio:auth && node scripts/secret-redaction.mjs --scan-auth-reports && git --no-pager diff --check` completed every reported stage without errors: **698 units / 45 files**, both builds, **22 public Studio / 90 protected Auth checks**, zero protected failures/skips and unchanged privacy safeguards. No numeric aggregate exit status was returned; no full-CI or remote/deployment result is claimed. Existing large-chunk/CLI notices remain.
+- Only Studio CSS, the existing protected test and this evidence changed. No Live/backend/dependency change, private capture, commit, push or deployment. Suggested commit: `fix(studio): reveal title borders only on hover`.
+
 ### Studio folder-browser moves and minimal clickable cards — 2026-12-23
 
 - Implemented the user's follow-up directly on `main` at base `abd0e07`, preserving the already-committed production activation evidence. Replaced both flat Move selectors with a shared folder browser: current location, immediate child rows, navigable ancestry breadcrumbs, chosen destination, empty/unavailable states and explicit **Move here**. Browsing never changes the page route or writes data. Unchanged locations are disabled; the moving folder is visibly disabled and its subtree cannot be entered or confirmed. Same-named folders remain distinguishable by their ancestry.

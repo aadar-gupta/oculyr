@@ -56,6 +56,23 @@ test('minimal cards open from their backgrounds without intercepting title input
   await expect(folder.getByText('Folder', { exact: true })).toHaveCount(0)
   await expect(folder.getByText('Saved', { exact: true })).toHaveCount(0)
   const title = folder.getByRole('textbox', { name: 'Folder title Clickable folder', exact: true })
+  if (!isMobile) {
+    for (const input of [title, cards.getByRole('textbox', { name: 'Text title Plain card', exact: true })]) {
+      await page.mouse.move(0, 0)
+      await expect(input).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+      await input.hover()
+      await expect(input).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+      await page.mouse.move(0, 0)
+      await expect(input).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+      await input.focus()
+      await expect(input).toHaveJSProperty('readOnly', false)
+      await expect(input).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+      await expect(input).toHaveCSS('outline-style', 'solid')
+      await expect(input).toHaveCSS('outline-width', '2px')
+      await input.press('Escape')
+      await input.press('Tab')
+    }
+  }
   if (isMobile) await title.tap()
   else await title.click()
   await expect(title).toHaveJSProperty('readOnly', false)
