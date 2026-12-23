@@ -14,6 +14,9 @@ import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
 import { BpmBeatIndicator } from './BpmBeatIndicator'
+import beginningIcon from '@wearables-ui-toolkit/icons/svg/mediaskipbackward__filled.svg'
+import pauseIcon from '@wearables-ui-toolkit/icons/svg/mediapause__filled.svg'
+import playIcon from '@wearables-ui-toolkit/icons/svg/circleplay__filled.svg'
 
 const mintTheme = { '--uit-color-text-primary': 'var(--uit-color-text-accent)' } as CSSProperties
 
@@ -72,9 +75,10 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   useLayoutEffect(() => {
     openingControls.current = false
     if (!active) return
-    if (engine.getSnapshot().status === 'idle') engine.start()
+    const starting = engine.getSnapshot().status === 'idle'
+    if (starting) engine.start()
     if (document.hidden) engine.pause()
-    else reader.current?.focus()
+    else if (starting) reader.current?.focus()
   }, [active, engine])
   const state = useReaderSnapshot(engine)
   const display = live.display
@@ -168,7 +172,6 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
                   aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
                   {Math.min(state.cueIndex + 1, state.cueCount)} / {state.cueCount}
                 </TextView>}
-                {!countingIn && <BpmBeatIndicator engine={engine} />}
               </div>
               {countingIn ? <div className="performance-countdown">
                 <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
@@ -200,6 +203,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
         </div>
         <div className="live-action-dock">
           <div className="performance-footer">
+            {!countingIn && <BpmBeatIndicator engine={engine} />}
             {display.showProgress && <ScriptProgress engine={engine} />}
             <div className="performance-meta">
               {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
@@ -215,10 +219,10 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
             {ended ? (
               <LiveButton title="Restart" initialFocusEligible={false} onActivate={restart} />
             ) : (
-              <LiveButton title="<<" aria-label="Go to beginning" initialFocusEligible={false} onActivate={goToBeginning} />
+              <LiveButton icon={beginningIcon} aria-label="Go to beginning" initialFocusEligible={false} onActivate={goToBeginning} />
             )}
             {!ended && !manual && (
-              <LiveButton title={paused ? '▶' : '||'} aria-label={paused ? 'Resume playback' : 'Pause playback'}
+              <LiveButton icon={paused ? playIcon : pauseIcon} aria-label={paused ? 'Resume playback' : 'Pause playback'}
                 initialFocusEligible={false} onActivate={toggleAutomaticPlayback} />
             )}
           </ButtonGroup>

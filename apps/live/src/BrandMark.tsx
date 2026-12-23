@@ -14,13 +14,14 @@ import { boundedNavigation } from './live-navigation'
 import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
+import type { Surroundings } from './live-palette'
 
 function HeaderActions({ library, children }: { library: boolean; children: ReactNode }) {
   return library ? <ButtonRail centerContentWhenSmallerThanWidth={false}>{children}</ButtonRail>
     : <ButtonGroup alignment="end">{children}</ButtonGroup>
 }
 
-export function BrandMark({ dimForeground, toggleVisibility }: { dimForeground: boolean; toggleVisibility: () => void }) {
+export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Surroundings; toggleVisibility: () => void }) {
   const live = useLive()
   const location = useLocation()
   const compact = /\/(perform|controls)$/.test(location.pathname)
@@ -65,8 +66,11 @@ export function BrandMark({ dimForeground, toggleVisibility }: { dimForeground: 
       {location.pathname === '/' && <TextView as="h1" className="live-screen-title" textStyle={TextStyle.META1}>Saved library</TextView>}
       <div className="live-brand-actions">
         <HeaderActions library={libraryHeader}>
-          <LiveButton icon={dimForeground ? moonIcon : sunIcon} aria-label="Dim foreground for bright surroundings"
-            aria-pressed={dimForeground} initialFocusEligible={false} onActivate={toggleVisibility} />
+          <LiveButton icon={surroundings === 'dark' ? moonIcon : sunIcon} aria-label="Dark surroundings"
+            aria-description={surroundings === 'dark'
+              ? 'Dark surroundings selected. Activate for brighter text in light surroundings.'
+              : 'Light surroundings selected. Activate for softer text in dark surroundings.'}
+            aria-pressed={surroundings === 'dark'} initialFocusEligible={false} onActivate={toggleVisibility} />
           <LiveButton ref={helpTrigger} icon={helpIcon} aria-label="Help" aria-haspopup="dialog"
             aria-expanded={helpOpen} initialFocusEligible={false} onActivate={toggleHelp} />
           <LiveButton ref={settings} aria-label="Settings" icon={settingsIcon} initialFocusEligible={false}

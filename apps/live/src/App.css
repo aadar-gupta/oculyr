@@ -3,7 +3,7 @@
 }
 
 .live-brand.live-brand-library {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
 .live-display {
   inline-size: var(--live-display-width);
@@ -270,6 +270,7 @@
   min-inline-size: 0;
   block-size: auto;
   object-fit: contain;
+  opacity: var(--live-artwork-opacity);
 }
 
 .live-route {
@@ -301,6 +302,7 @@
   inline-size: 100%;
   block-size: auto;
   object-fit: contain;
+  opacity: var(--live-artwork-opacity);
 }
 
 .cue-stack {
@@ -367,10 +369,34 @@
   text-align: center;
 }
 
-.timing-dial { display: block; padding: var(--uit-spacing-small); }
+.timing-ruler {
+  display: grid;
+  gap: var(--uit-spacing-small);
+  min-inline-size: 0;
+}
+
+.timing-dial { padding: var(--uit-spacing-small); }
 .timing-dial:focus-visible {
   outline: thin solid var(--uit-color-text-accent);
   border-radius: var(--uit-corner-radius-small);
+}
+
+.live-loading {
+  display: grid;
+  justify-items: center;
+  gap: var(--uit-spacing-small);
+  min-inline-size: 0;
+}
+
+.timing-endpoints {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--uit-spacing-small);
+}
+
+.performance-beats {
+  display: flex;
+  justify-content: center;
 }
 
 .timing-scale {
@@ -497,20 +523,3 @@
 
 .tap-action-groups { display: grid; gap: var(--uit-spacing-xsmall); }
 .timing-presentation-tap .timing-focus { gap: var(--uit-spacing-2xs); }
-
-.live-frame {
-  --live-bubble: color-mix(in srgb, var(--uit-color-icon-primary) 20%, var(--uit-color-background-window));
-}
-
-.live-app {
-  --uit-color-control-active: var(--live-brand-accent);
-  --uit-color-text-accent: var(--live-brand-accent);
-  --uit-color-icon-accent: var(--live-brand-accent);
-}
-
-/* The black window remains optically clear on the additive display. */
-.live-app.live-dim-foreground {
-  --uit-color-text-primary: #a3a3a3;
-  --uit-color-text-secondary: #8f8f8f;
-  --uit-color-text-accent: #79a894;
-}

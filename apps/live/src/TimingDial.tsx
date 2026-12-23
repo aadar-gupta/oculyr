@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { InteractableBase } from '@wearables-ui-toolkit/mrbd'
+import { InteractableBase, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import type { TapMode } from '@oculyr/sync'
-import { STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
+import { MAX_BPM, MAX_DURATION_MS, MIN_BPM, MIN_DURATION_MS, STANDARD_BPM_VALUES, STANDARD_DURATION_VALUES_MS } from '@oculyr/shared-types'
 import { TimingScale } from './TimingScale'
 import { TimingDrag } from './timing-drag'
 import { adjustTiming, dialPosition, timingText } from './timing-values'
@@ -117,11 +117,21 @@ export function TimingDial({ mode, value, active, change, confirm }: {
           event.stopPropagation()
         }
       }}>
-      <InteractableBase as="div" ref={focusControl} data-oculyr-primary="" className="timing-dial" tabIndex={0}
+      <InteractableBase as="div" ref={focusControl} className="timing-dial" data-oculyr-primary="" tabIndex={0}
         role="slider" aria-valuemin={0} aria-valuemax={choices.length - 1} aria-valuenow={position}
         aria-label={mode === 'bpm' ? 'BPM dial' : 'Duration dial'} aria-valuetext={timingText(value, mode)}
         onActivate={() => { if (active && !document.hidden) confirm() }}>
-        <TimingScale mode={mode} value={value} />
+        <div className="timing-ruler">
+          <TimingScale mode={mode} value={value} />
+          <div className="timing-endpoints" aria-hidden="true">
+            <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
+              {mode === 'bpm' ? `${MIN_BPM} BPM` : `${MIN_DURATION_MS / 1000} SEC`}
+            </TextView>
+            <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
+              {mode === 'bpm' ? `${MAX_BPM} BPM` : `${MAX_DURATION_MS / 60_000} MIN`}
+            </TextView>
+          </div>
+        </div>
       </InteractableBase>
     </div>
   )

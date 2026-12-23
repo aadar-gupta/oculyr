@@ -1,62 +1,38 @@
-import { useMemo } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import {
-  ContainerMaterial, ContainerMaterialLayer, CornerRadius, LayerPlacement,
-  RoundedRectangleShapeProvider, VisualState, AnimationDurations, createLayer, createTransition,
+  CornerRadius, MaterialLibrary, RoundedRectangleShapeProvider,
 } from '@wearables-ui-toolkit/mrbd'
-import type { CanvasLayerDrawParams } from '@wearables-ui-toolkit/mrbd'
-import { BRAND } from '@oculyr/shared-types'
-
-class MintFocusStroke extends ContainerMaterialLayer {
-  #width: number | null = null
-
-  constructor() {
-    super('oculyr-focus-stroke', LayerPlacement.FOREGROUND, {
-      sortOrder: 100,
-      supportsDiscretePartialFocus: false,
-      alphaForState: state => state === VisualState.FOCUSED || state === VisualState.PRESSED ? 1 : 0,
-    })
-  }
-
-  protected paint(ctx: CanvasRenderingContext2D, params: CanvasLayerDrawParams, alpha: number): void {
-    if (this.#width === null) {
-      const hairline = Number.parseFloat(getComputedStyle(ctx.canvas).getPropertyValue('--uit-spacing-2xs'))
-      if (!Number.isFinite(hairline) || hairline <= 0) return
-      this.#width = hairline / 2
-    }
-    ctx.save()
-    ctx.globalAlpha *= alpha
-    ctx.lineWidth = this.#width
-    ctx.strokeStyle = getComputedStyle(ctx.canvas).getPropertyValue('--uit-color-text-accent').trim() || BRAND.palette.neuralMint
-    ctx.stroke(params.getInsetStrokePath(this.#width))
-    ctx.restore()
-  }
-
-  clone(): this { return new MintFocusStroke() as this }
-}
-
-export function createLiveMaterial() {
-  return new ContainerMaterial({
-    layers: [
-      createLayer('oculyr-bubble', LayerPlacement.BACKGROUND,
-        () => ({ background: 'var(--live-bubble)' }), { sortOrder: 0 }),
-      createLayer('oculyr-press', LayerPlacement.BACKGROUND,
-        (state, animated) => ({
-          background: 'var(--uit-color-interactive-fill-pressed)',
-          opacity: state === VisualState.PRESSED ? 1 : 0,
-          transition: animated ? createTransition('opacity', AnimationDurations.CONTAINER_STATE_CHANGE) : 'none',
-        }), {
-          sortOrder: 50,
-        }),
-      new MintFocusStroke(),
-    ],
-  })
-}
+import { LIVE_PALETTES } from './live-palette'
+import type { ContainerMaterial } from '@wearables-ui-toolkit/mrbd'
+import { SurroundingsContext } from './surroundings-context'
 
 export function useLiveMaterial() {
-  return useMemo(() => createLiveMaterial(), [])
+  const surroundings = useContext(SurroundingsContext)
+  return useMemo(() => MaterialLibrary.themedPrimary(LIVE_PALETTES[surroundings].material), [surroundings])
 }
 
-export function useLiveShape(radius = CornerRadius.XSMALL) {
+export function useLiveMaterials(count: number) {
+  const surroundings = useContext(SurroundingsContext)
+  return useMemo(() => Array.from({ length: count },
+    () => MaterialLibrary.themedPrimary(LIVE_PALETTES[surroundings].material)), [surroundings, count])
+}
+
+export function useLiveRowMaterials(ids: readonly string[]) {
+  const surroundings = useContext(SurroundingsContext)
+  const key = ids.join(',')
+  const create = (previous?: ReadonlyMap<string, ContainerMaterial>) => new Map(ids.map(id => [
+    id, previous?.get(id) ?? MaterialLibrary.themedPrimary(LIVE_PALETTES[surroundings].material),
+  ]))
+  const [cache, setCache] = useState(() => ({ key, surroundings, rows: create() }))
+  if (cache.key !== key || cache.surroundings !== surroundings) {
+    const next = { key, surroundings, rows: create(cache.surroundings === surroundings ? cache.rows : undefined) }
+    setCache(next)
+    return next.rows
+  }
+  return cache.rows
+}
+
+export function useLiveShape(radius = CornerRadius.SMALL) {
   return useMemo(() => new RoundedRectangleShapeProvider(radius), [radius])
 }
 

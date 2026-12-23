@@ -8,7 +8,7 @@ export function BpmBeatIndicator({ engine }: { engine: PlaybackEngine }) {
   const getBeat = useCallback(() => bpmBeat(engine.getSnapshot()), [engine])
   const beat = useSyncExternalStore(subscribe, getBeat)
   if (beat === null) return null
-  return <div role="img" aria-label={`Beat ${beat} of ${BPM_BEAT_CYCLE}`} data-testid="bpm-beat-indicator">
+  return <div className="performance-beats" role="img" aria-label={`Beat ${beat} of ${BPM_BEAT_CYCLE}`} data-testid="bpm-beat-indicator">
     <div aria-hidden="true"><PaginationIndicator mode="dots" pageCount={BPM_BEAT_CYCLE} currentPage={beat - 1} /></div>
   </div>
 }

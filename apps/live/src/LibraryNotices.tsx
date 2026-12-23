@@ -1,7 +1,9 @@
-import { Button, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { LiveButton as Button } from './live-theme'
 import { formatSessionCode } from '@oculyr/shared-types'
 import type { LibrarySnapshot, LibraryStore } from './library-store'
 import { LibraryState } from './LibraryState'
+import { LiveLoading } from './LiveLoading'
 
 function Notices({ library }: { library: LibrarySnapshot }) {
   return <>
@@ -32,13 +34,12 @@ export function ConnectionState({ library, store, limited }: { library: LibraryS
       <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
         Expires at {new Date(library.ticket.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}. Keep Live open while approving.
       </TextView>
-    </> : <TextView as="p" textStyle={TextStyle.BODY2}>
-      {library.phase === 'restoring' ? 'Checking your remembered connection…'
-        : library.phase === 'exchanging' ? 'Completing account connection…'
-        : library.busy ? 'Creating a connection code…'
-          : library.phase === 'error' ? 'Retry your remembered connection, or disconnect to start over.'
-            : 'Connect once to browse your saved files and folders.'}
-    </TextView>}
+    </> : library.busy ? <LiveLoading label={library.phase === 'restoring' ? 'Checking your remembered connection…'
+      : library.phase === 'exchanging' ? 'Completing account connection…' : 'Creating a connection code…'} />
+      : <TextView as="p" textStyle={TextStyle.BODY2}>
+        {library.phase === 'error' ? 'Retry your remembered connection, or disconnect to start over.'
+          : 'Connect once to browse your saved files and folders.'}
+      </TextView>}
     {!pending && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
       Read-only access is remembered until you disconnect or revoke it in Studio. This site’s JavaScript can access the credential; it is not hardware-protected. Files and playback stay in memory.
     </TextView>}
@@ -52,10 +53,10 @@ export function EmptyLibrary({ library, store, folder, limited }: {
     <Button title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
     <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
-    <TextView as="p" textStyle={TextStyle.BODY2}>
-      {library.busy ? 'Loading saved library…' : library.issue ? 'Library needs attention.'
+    {library.busy ? <LiveLoading label="Loading saved library…" /> : <TextView as="p" textStyle={TextStyle.BODY2}>
+      {library.issue ? 'Library needs attention.'
         : folder ? 'This folder has no saved texts.' : 'Your saved library is empty.'}
-    </TextView>
+    </TextView>}
     {!library.busy && !library.issue && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
       {folder ? 'Save a text in this folder in Studio, then refresh here.'
         : 'Save a text in Studio, then refresh here. Unsaved drafts won’t appear.'}

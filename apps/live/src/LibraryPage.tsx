@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, ButtonRail, ListItem, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import { ButtonRail, ListItem, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLive } from './context'
-import { LivePage } from './live-theme'
+import { LiveButton as Button, LivePage } from './live-theme'
+import { useLiveRowMaterials, useLiveShape } from './live-material'
 import { usePageHeaderMeasurement } from './page-layout'
 import { boundedNavigation } from './live-navigation'
 import { LibraryState } from './LibraryState'
 import { ConnectionState, EmptyLibrary, StorageNotice } from './LibraryNotices'
 import folderIcon from '@wearables-ui-toolkit/icons/svg/folder__filled.svg'
+import speechIcon from '@wearables-ui-toolkit/icons/svg/speechbubble__filled.svg'
+import songIcon from './assets/song-note.svg'
+import { LiveLoading } from './LiveLoading'
 export function LibraryPage() {
   const live = useLive()
   const { folderId } = useParams()
@@ -19,6 +23,11 @@ export function LibraryPage() {
   const moreAction = useRef<ButtonHandle>(null)
   const refreshAction = useRef<ButtonHandle>(null)
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
+  const rowMaterials = useLiveRowMaterials([
+    ...(library?.folders.map(item => `folder:${item.id}`) ?? []),
+    ...(library?.texts.map(item => `text:${item.id}`) ?? []),
+  ])
+  const shape = useLiveShape()
   const folder = folderId ?? null
   useEffect(() => {
     store?.setPairingActive(true)
@@ -58,14 +67,19 @@ export function LibraryPage() {
     <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel={folder ? 'Folder texts' : 'Saved library'}>
         {folders.map((item, index) => <ListItem key={item.id} title={item.name} icon={folderIcon} titleContentDescription={`${item.name} Folder`}
+          material={rowMaterials.get(`folder:${item.id}`)} shapeProvider={shape}
           data-oculyr-primary={index === 0 ? '' : undefined} disabled={library.busy}
           onActivate={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
         {library.texts.map((item, index) => <ListItem key={item.id} title={item.title} titleContentDescription={`${item.title} ${item.textType === 'song' ? 'Song' : 'Speech'}`}
+          icon={item.textType === 'song' ? songIcon : speechIcon}
+          material={rowMaterials.get(`text:${item.id}`)} shapeProvider={shape}
           data-oculyr-primary={!folders.length && index === 0 ? '' : undefined}
           disabled={library.busy}
           onActivate={() => { void open(item.id) }} />)}
       </VerticalList>
-      <div className="live-action-dock"><ButtonRail>
+      <div className="live-action-dock">
+        {library.busy && <LiveLoading label="Loading saved library…" />}
+        <ButtonRail>
         {hasMore && <Button ref={moreAction} title="More items" disabled={library.busy || limited}
           onActivate={() => { void more() }} />}
         <Button ref={refreshAction} title="Refresh library" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
