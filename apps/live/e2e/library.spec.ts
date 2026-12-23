@@ -47,6 +47,7 @@ test('opening a saved text uses existing local playback and Home retains only th
   const region = page.getByRole('region', { name: 'Saved library', exact: true })
   await expect(region).toBeVisible()
   const text = region.getByRole('button', { name: /Song$/ })
+  await expect(text).toHaveAccessibleName('First Light Song')
   await text.click()
   await expect(page.getByRole('main').locator('[data-oculyr-primary]')).toHaveAttribute('data-sync-mode', /BPM|Manual/)
   await selectSyncMode(page, 'Manual')
