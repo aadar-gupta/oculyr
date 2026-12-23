@@ -10,6 +10,9 @@ import { boundedNavigation } from './live-navigation'
 import { LibraryState } from './LibraryState'
 import { ConnectionState, EmptyLibrary, StorageNotice } from './LibraryNotices'
 import folderIcon from '@wearables-ui-toolkit/icons/svg/folder__filled.svg'
+import speechIcon from '@wearables-ui-toolkit/icons/svg/speechbubble__filled.svg'
+import songIcon from './assets/song-note.svg'
+import { LiveLoading } from './LiveLoading'
 export function LibraryPage() {
   const live = useLive()
   const { folderId } = useParams()
@@ -68,12 +71,14 @@ export function LibraryPage() {
           data-oculyr-primary={index === 0 ? '' : undefined} disabled={library.busy}
           onActivate={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
         {library.texts.map((item, index) => <ListItem key={item.id} title={item.title} titleContentDescription={`${item.title} ${item.textType === 'song' ? 'Song' : 'Speech'}`}
+          icon={item.textType === 'song' ? songIcon : speechIcon}
           material={rowMaterials.get(`text:${item.id}`)} shapeProvider={shape}
           data-oculyr-primary={!folders.length && index === 0 ? '' : undefined}
           disabled={library.busy}
           onActivate={() => { void open(item.id) }} />)}
       </VerticalList>
       <div className="live-action-dock">
+        {library.busy && <LiveLoading label="Loading saved library…" />}
         <ButtonRail>
         {hasMore && <Button ref={moreAction} title="More items" disabled={library.busy || limited}
           onActivate={() => { void more() }} />}

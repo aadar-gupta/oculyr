@@ -18,6 +18,20 @@ Keep the existing npm toolchain. Shared packages use strict TypeScript, explicit
 
 ### Current progress
 
+### Live saved-library type icons — 2026-12-22
+
+- Separate icon-only follow-up based on `d390a0f`: existing folder artwork remains; Song rows reuse Live's filled music-note asset and Speech rows use the public Toolkit filled speech bubble. Full titles and existing type-qualified accessible row names remain; no new focus target, interaction path, transport change or hierarchy claim. Strengthened the Song accessible-name assertion.
+- Isolated accumulated `npm run typecheck`, `npm run lint`, `npm run test:coverage`, `npm run build`, unchanged official Meta structure validator, `npm run test:browser:live` and `npm run test:browser:live:session` passed all observed stages: **630 units / 44 files**, **97.93% statement coverage**, both builds, **181 public browser checks**, **35 artifact safeguards and 16 protected session checks, zero failures/skips**. Independent protected-report/whitespace checks subsequently reported no errors. No full-CI/remote/hardware/simulator certification; existing large-chunk warnings remain.
+- Synthetic light/dark library images were inspected with distinct folder/music-note icons; private captures remain prohibited. Concurrent Studio/nested-folder work remains outside this branch. The user explicitly authorized the scoped commit/PR `feat(live): distinguish saved library item types`. This does not implement nested browsing or change legacy `/receive`, saved writing, remembered credentials, timing or playback.
+
+### Live shell-first loading feedback — 2026-12-22
+
+- Separate loading-only follow-up to the surroundings theme, based on `829c986`. Preserves the existing immediate HTML shell, deferred mount/screens/playback runtime, lazy-route preparation and offline lifecycle; no artificial splash delay, new network protocol or startup claim.
+- Added public Toolkit indeterminate feedback for pending screen loads, connection creation/restoration and library reads. Loaded rows remain visible during refresh/download instead of being replaced by a skeleton. Waiting for account approval is not presented as an active download.
+- Spinner motion is absent under reduced-motion and while the document is hidden; concise status text remains. Media-query/visibility listeners are removed on unmount. Three synthetic browser cases cover held connection creation, reduced motion, deferred screen rendering, retained header, hide/show and replacement with ready content. These never replay uncertain pairing after hide; no capture/report guard was weakened.
+- Isolated `npm run typecheck && npm run lint && npm run test:coverage && npm run build && node …/validate-app-structure.mjs apps/live/src && npm run test:browser:live && npm run test:browser:live:session` completed all observed stages: **630 units / 44 files**, **97.93% statement coverage**, both builds, unchanged official validator, **181 public Live checks** and **16 protected local session checks, zero failures/skips**, under the existing artifact safeguards. Independent `node scripts/secret-redaction.mjs --scan-live-session-reports && git --no-pager diff --check` subsequently reported no errors. No full-CI/hosted/hardware/simulator pass is claimed; large-chunk warnings remain.
+- No Studio/shared/backend, nested-folder, dependency, lockfile, production or remembered-authority changes. The user explicitly authorized a separately reviewable commit/PR: `feat(live): show lifecycle-aware loading feedback`. Library type icons remain the next smaller PR.
+
 ### Live surroundings theme and consistent controls — 2026-12-22
 
 - Implemented the visual portion of plan `bd8deba8-26eb-49dc-bc54-c9246945d3b6`: shared smoky mint materials on library rows, settings, sync/menu surfaces and buttons; semantic playback icons; clearer ruler endpoint labels; four absolute-timeline beat dots near progress; a wider library action rail so Settings is not faded at the 600 × 600 profile. Preserved Toolkit component geometry, independent display settings, complete text, timing, count-in, transport and remembered connections.

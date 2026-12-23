@@ -381,6 +381,13 @@
   border-radius: var(--uit-corner-radius-small);
 }
 
+.live-loading {
+  display: grid;
+  justify-items: center;
+  gap: var(--uit-spacing-small);
+  min-inline-size: 0;
+}
+
 .timing-endpoints {
   display: flex;
   justify-content: space-between;
