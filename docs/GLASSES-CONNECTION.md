@@ -56,10 +56,48 @@ Query parameters and unknown request fields are rejected.
   and all cues under the existing parent lock.
 - `connect/glasses/disconnect`: `{}` revokes the current credential.
 
-Only the final five read/manage operations use the new bearer header.
+Device metadata, folder/text listings, complete downloads and disconnect use
+the glasses bearer header.
 No text/folder mutation or saved-default write exists. Every operation rechecks
 credential/revocation/account eligibility. Folder and text pages contain at most
 100 records with validated increasing-ID cursors; the UI can request all pages.
+
+## Versioned hierarchy reads
+Checkpoint 1 of plan `5d8ab974-0e95-4f5d-a7e3-8261c6e24e45` adds
+`connect/glasses/library` without changing the old flat `folders` endpoint.
+It requires the Studio-owned nested-folder migration `20261222000200` followed
+by `20261222000300_glasses_hierarchy_read.sql` and the updated Connect handler.
+Hosted activation is separately gated; this checkpoint does not change Live UI.
+
+The strict request body is
+`{version:1,folderId:UUID|null,foldersCursor:UUID|null,textsCursor:UUID|null}`.
+At root, `folderId:null` selects only root folders and unfiled texts. A folder
+selects only its immediate child folders and directly assigned texts.
+Each collection has its own increasing UUID cursor and at most 100 records.
+
+The response contains exactly `version`, `ownerId`, `folderId`, `folder`,
+`parent`, `folders` and `texts`. Each collection is `{items,nextCursor}`.
+`folder` and `parent` are null at root; a root-level folder has null `parent`.
+Folder wire records include `id,owner_id,parent_id,name,created_at,updated_at`;
+text wire records retain the existing summary fields, never cue writing.
+The SDK exposes camel-case `GlassesFolder` metadata with required `parentId`
+through `GlassesConnection.library(query,signal)`, after `me()` verification.
+It snapshots the query, binds owner/location/relationships, rejects malformed
+pages and returns immutable metadata without adding persistence.
+
+Missing, deleted or foreign locations return unavailable, not an empty success.
+Cursors must still identify a row in the same owner/location collection;
+a deleted or moved cursor returns invalid request and requires an explicit
+refresh from null cursors. No fallback to account-wide listing is performed.
+These failures do not themselves revoke a valid connection.
+
+`glasses_browse` is service-only and shares existing credential, verified-owner
+and committed quota checks. It locks the connection, then the same account
+hierarchy advisory key used by Studio moves, rechecks account eligibility and
+reads current/parent context, ancestry validity, cursors and both pages from one
+MVCC snapshot. Recursive ancestry uses distinct-row UNION termination so a
+malformed cycle cannot cause an endless traversal. It grants no folder/text
+write or move authority and does not change the saved snapshot download API.
 
 ## Quotas and races
 Separate committed minute budgets: start 5/shared-source and 60/global; account

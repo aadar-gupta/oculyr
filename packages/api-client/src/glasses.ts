@@ -1,5 +1,6 @@
 import { GLASSES_PROOF_PREFIX, normalizeSessionCode, parseGlassesSearchPage, parseGlassesSearchQuery, parseRecord } from '@oculyr/shared-types'
-import type { GlassesDevice, GlassesSearchQuery, GlassesTextSummary, PairingCandidate, PairingTicket } from '@oculyr/shared-types'
+import type { GlassesDevice, GlassesLibraryPage, GlassesLibraryQuery, GlassesSearchQuery, GlassesTextSummary, PairingCandidate, PairingTicket } from '@oculyr/shared-types'
+import { libraryPage, libraryQuery } from './glasses-library.js'
 import { AccountHttp, ConnectError, ConnectHttp, decoded } from './connect-http.js'
 import type { ConnectOptions } from './connect-http.js'
 import { randomProof } from './connect-secrets.js'
@@ -155,6 +156,13 @@ export class GlassesConnection {
     this.#check()
     const result = await this.#call('folders', { cursor: cursor === null ? null : input(() => uuid(cursor)) }, signal)
     return decoded(() => page(result, row => readFolder(row, this.#binding.ownerId), cursor))
+  }
+  async library(query: GlassesLibraryQuery = { folderId: null, foldersCursor: null, textsCursor: null }, signal?: AbortSignal): Promise<GlassesLibraryPage> {
+    this.#check()
+    const captured = input(() => libraryQuery(query))
+    const result = await this.#call('library', { version: 1, ...captured }, signal)
+    if (signal?.aborted) throw new ConnectError('cancelled')
+    return decoded(() => libraryPage(result, this.#binding.ownerId, captured))
   }
   async texts(folderId: string | null, cursor: string | null = null, signal?: AbortSignal) {
     this.#check()

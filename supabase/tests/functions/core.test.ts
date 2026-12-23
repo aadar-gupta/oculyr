@@ -16,6 +16,51 @@ const owner = '11111111-1111-4111-8111-111111111111'
 const origin = 'http://127.0.0.1:4174'
 const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
 
+Deno.test('hierarchy reads bind versioned location arguments to existing glasses authority and quotas', async () => {
+  const calls: { name: string; args: Record<string, unknown> }[] = []
+  let rate = 0
+  const deps = {
+    key: cryptoKey, origins: new Set([origin]),
+    user: () => { throw new Error('Hierarchy reads must not authenticate an account JWT') },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      if (name === 'glasses_budget') return Promise.resolve(rate)
+      if (name === 'glasses_subject') return Promise.resolve(owner)
+      return Promise.resolve({ version: 1 })
+    },
+  }
+  const handler = createConnectHandler(false, deps)
+  const body = { version: 1, folderId: owner, foldersCursor: null, textsCursor: null }
+  const token = 'oculyr_glasses_v1_' + 'A'.repeat(43)
+  const headers = { authorization: 'Bearer ' + token }
+  const response = await handler(request('/glasses/library', body, headers))
+  check(response.status === 200 && response.headers.get('cache-control') === 'no-store')
+  await response.body?.cancel()
+  const browse = calls.find(call => call.name === 'glasses_browse')!
+  check(browse.args.p_folder === owner && browse.args.p_folders_cursor === null && browse.args.p_texts_cursor === null
+    && browse.args.p_hash === await digest('glasses:credential:v1:' + token) && Object.keys(browse.args).length === 4)
+  check(calls.filter(call => call.name === 'glasses_budget').map(call => call.args.p_kind).join(',') === 'read-global,read-source,device')
+  for (const patch of [{ version: 2 }, { version: '1' }, { folderId: 'bad' }, { foldersCursor: '' },
+    { textsCursor: 1 }, { ownerId: owner }, { limit: 1000 }]) {
+    const denied = await handler(request('/glasses/library', { ...body, ...patch }, headers))
+    check(denied.status === 400, 'Malformed hierarchy query accepted'); await denied.body?.cancel()
+  }
+  check((await handler(request('/glasses/library', { folderId: null }, headers))).status === 400)
+  check((await handler(request('/glasses/library?cursor=' + owner, body, headers))).status === 400)
+  check((await handler(request('/glasses/library', body, headers, 'GET'))).status === 400)
+  check((await handler(request('/glasses/library', body))).status === 401)
+  check((await handler(request('/glasses/library', body, { authorization: 'Bearer oculyr_device_v1_' + 'A'.repeat(43) }))).status === 401)
+  check((await handler(request('/glasses/library', body, { ...headers, origin: 'https://hostile.invalid' }))).status === 403)
+  const account = createConnectHandler(true, deps)
+  check((await account(new Request('http://127.0.0.1/functions/v1/connect-account/glasses/library', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  }))).status === 404)
+  rate = 7
+  const limited = await handler(request('/glasses/library', body, headers))
+  check(limited.status === 429 && limited.headers.get('retry-after') === '7')
+  await limited.body?.cancel()
+})
+
 Deno.test('glasses title search binds credential authority, strict filters and existing read budgets', async () => {
   const calls: { name: string; args: Record<string, unknown> }[] = []
   let rate = 0

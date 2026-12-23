@@ -57,6 +57,11 @@ async function contended(first,second,expected,expiryWait=0){
       if(finished) break
       await new Promise(resolve=>setTimeout(resolve,20))
     }
+    if(!waiting && finished){
+      const result=await loser.done
+      const state=/ERROR:\s+([A-Z0-9]{5}):/.exec(result.errors)?.[1] ?? 'none'
+      assert.fail(`Contender exited before the protected lock (SQLSTATE ${state}); SQL output withheld`)
+    }
     assert.ok(waiting,'Contender must demonstrably wait on the protected database lock')
     if(expiryWait) await new Promise(resolve=>setTimeout(resolve,expiryWait))
   } finally {winner.commit()}
@@ -293,6 +298,39 @@ try {
       `select public.glasses_search(${hash('f2')},'Handoff');`,'42501')
   } finally {await success(`update auth.users set email_confirmed_at=clock_timestamp() where id='${actor}';`)}
   console.log('PASS: queued title search rechecks verified-account eligibility after its connection lock.')
+  const hierarchyDevice=randomUUID()
+  const rootA=randomUUID();const rootB=randomUUID();const childFolder=randomUUID();const leafFolder=randomUUID()
+  await success(`insert into public.folders(id,owner_id,name) values
+    ('${rootA}','${actor}','Hierarchy race A'),('${rootB}','${actor}','Hierarchy race B');
+    insert into public.folders(id,owner_id,parent_id,name) values
+    ('${childFolder}','${actor}','${rootA}','Hierarchy race child'),
+    ('${leafFolder}','${actor}','${rootA}','Hierarchy race leaf');
+    insert into private.glasses_connections(id,owner_id,name,credential_hash)
+    values('${hierarchyDevice}','${actor}','Synthetic hierarchy race',${hash('f3')});`)
+  const browseFolder=id=>`select public.glasses_browse(${hash('f3')},'${id}')`
+  const moveFolder=parent=>`select set_config('request.jwt.claim.sub','${actor}',true);
+    select set_config('request.jwt.claims','{"sub":"${actor}","role":"authenticated"}',true);
+    select public.move_folder('${childFolder}',(select updated_at from public.folders where id='${childFolder}'),'${parent}')`
+  const moved=await contended(moveFolder(rootB),browseFolder(childFolder)+';','success')
+  assert.match(moved.loser,new RegExp(`"parent_id": "${rootB}"`))
+  assert.doesNotMatch(moved.loser,new RegExp(`"id": "${rootA}"`))
+  console.log('PASS: hierarchy browse queued behind a move observes only the committed parent context.')
+  const stable=await contended(browseFolder(rootB),'begin;'+moveFolder(rootA)+';commit;','success')
+  assert.match(stable.winner,new RegExp(childFolder))
+  assert.match(await success(browseFolder(rootB)+`->'folders'->'items';`),/\[\]/)
+  assert.match(await success(browseFolder(rootA)+`->'folders'->'items';`),new RegExp(childFolder))
+  console.log('PASS: a hierarchy read holds one coherent location while a competing move waits.')
+  await contended(`select id from private.glasses_connections where id='${hierarchyDevice}' for update;
+    delete from public.folders where id='${leafFolder}'`,browseFolder(leafFolder)+';','P0002')
+  console.log('PASS: hierarchy browse waiting behind a deleted location returns unavailable, not an empty success.')
+  try {
+    await contended(`select pg_advisory_xact_lock(hashtextextended('${actor}',220002));
+      update auth.users set email_confirmed_at=null where id='${actor}'`,browseFolder(rootA)+';','42501')
+  } finally {await success(`update auth.users set email_confirmed_at=clock_timestamp() where id='${actor}';`)}
+  console.log('PASS: hierarchy browse rechecks account eligibility after the hierarchy lock wait.')
+  await contended(`update private.glasses_connections set revoked_at=clock_timestamp(),credential_hash=null
+    where id='${hierarchyDevice}'`,browseFolder(rootA)+';','28000')
+  console.log('PASS: hierarchy metadata waiting behind revocation is denied.')
   const qrSnapshot=randomUUID()
   await contended(issueOffer(qrSnapshot,'c1'),
     `begin;update public.scripts set title='QR after' where id='${script}';

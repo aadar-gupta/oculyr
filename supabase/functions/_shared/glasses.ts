@@ -72,6 +72,14 @@ export async function glassesRequest(account: boolean, request: Request, path: s
   const subject = uuid(await deps.rpc('glasses_subject', { p_hash: hash }))
   await budget('device', await hmac(deps.key, 'glasses:device:' + subject))
   const data = await readJson(request)
+  if (path === '/glasses/library') {
+    const row = record(data, ['version', 'folderId', 'foldersCursor', 'textsCursor'])
+    if (row.version !== 1) throw new HttpError(400, 'invalid_request')
+    return deps.rpc('glasses_browse', { p_hash: hash,
+      p_folder: row.folderId === null ? null : uuid(row.folderId),
+      p_folders_cursor: row.foldersCursor === null ? null : uuid(row.foldersCursor),
+      p_texts_cursor: row.textsCursor === null ? null : uuid(row.textsCursor) })
+  }
   if (path === '/glasses/search') {
     const row = record(data, ['query', 'textType', 'folderId', 'unfoldered', 'cursor'])
     if (typeof row.query !== 'string' || !row.query.trim() || Array.from(row.query).length > 200 ||

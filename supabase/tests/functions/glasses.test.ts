@@ -53,6 +53,61 @@ Deno.test('real glasses linking grants only saved owner library reads and revoke
     const script = await connection.text(text)
     check(script.ownerId === a.owner && script.cues.length === 1201 && script.cues[1]?.text === ''
       && script.cues[0]?.text === '😀'.repeat(80) && script.presets.bpm.beatsPerCue === 0.5, 'Glasses download changed complete saved text')
+    await t.step('versioned hierarchy reads expose only immediate owner children with authoritative parent context', async () => {
+      const otherRoot = crypto.randomUUID(); const foreign = crypto.randomUUID()
+      check(!(await a.data.from('folders').insert({ id: otherRoot, owner_id: a.owner, name: 'Hierarchy other root' })).error)
+      check(!(await b.data.from('folders').insert({ id: foreign, owner_id: b.owner, name: 'Hierarchy foreign root' })).error)
+      const levels: string[] = []; let parentId = folder
+      for (let depth = 1; depth <= 7; depth++) {
+        const id = crypto.randomUUID(); levels.push(id)
+        check(!(await a.data.from('folders').insert({ id, owner_id: a.owner, parent_id: parentId, name: `Hierarchy level ${depth}` })).error)
+        parentId = id
+      }
+      const query = (folderId: string | null) => ({ folderId, foldersCursor: null, textsCursor: null })
+      const roots = await connection.library()
+      check(roots.folder === null && roots.parent === null && roots.folders.items.length === 2
+        && roots.folders.items.every((item: { parentId: string | null }) => item.parentId === null) && roots.texts.items.length === 0,
+      'Root hierarchy mixed descendants or foreign/unassigned writing')
+      const immediate = await connection.library(query(folder))
+      check(immediate.folders.items.length === 1 && immediate.folders.items[0]?.id === levels[0]
+        && immediate.texts.items.length === 1 && immediate.texts.items[0]?.id === text,
+      'Hierarchy read expanded descendants or changed direct text assignments')
+      const leaf = await connection.library(query(levels[6]!))
+      check(leaf.folder?.id === levels[6] && leaf.parent?.id === levels[5]
+        && leaf.folders.items.length === 0 && leaf.texts.items.length === 0, 'Deep empty folder lost context')
+      check(await connection.library(query(foreign)).then(() => false,
+        (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'unavailable'),
+      'Foreign hierarchy location accepted')
+      check(!(await a.data.from('folders').insert(Array.from({ length: 101 }, (_, index) => ({
+        id: crypto.randomUUID(), owner_id: a.owner, parent_id: folder, name: `Hierarchy page ${index}`,
+      })))).error)
+      const first = await connection.library(query(folder))
+      check(first.folders.items.length === 100 && first.folders.nextCursor !== null, 'Hierarchy page was not bounded')
+      const second = await connection.library({ ...query(folder), foldersCursor: first.folders.nextCursor })
+      check(second.folders.items.length === 2 && second.folders.nextCursor === null
+        && new Set([...first.folders.items, ...second.folders.items].map(item => item.id)).size === 102,
+      'Hierarchy continuation mixed scope or lost rows')
+      const moving = await a.data.from('folders').select('updated_at').eq('id', levels[0]!).single()
+      check(!moving.error && moving.data)
+      check(!(await a.data.rpc('move_folder', { p_id: levels[0], p_expected_updated_at: moving.data.updated_at, p_parent_id: otherRoot })).error)
+      check((await connection.library(query(levels[0]!))).parent?.id === otherRoot, 'Hierarchy refresh retained a stale moved parent')
+      check(!(await a.data.from('folders').delete().eq('id', levels[6]!)).error)
+      check(await connection.library(query(levels[6]!)).then(() => false,
+        (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'unavailable'),
+      'Deleted hierarchy location became an empty success')
+      let token = ''
+      connection.remember((value: { credential: string }) => { token = value.credential })
+      for (const patch of [{ version: 2 }, { ownerId: b.owner }, { foldersCursor: 'bad' }, { parentId: foreign }]) {
+        const denied = await localFetch(base + '/functions/v1/connect/glasses/library', { method: 'POST',
+          headers: { apikey: publicKey, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          body: JSON.stringify({ version: 1, ...query(null), ...patch }) })
+        check(denied.status === 400, 'Malformed raw hierarchy query accepted'); await denied.body?.cancel()
+      }
+      const anonymous = await localFetch(base + '/rest/v1/rpc/glasses_browse', { method: 'POST',
+        headers: { apikey: publicKey, 'content-type': 'application/json' }, body: JSON.stringify({ p_hash: null }) })
+      check(anonymous.status >= 400, 'Anonymous caller executed hierarchy RPC'); await anonymous.body?.cancel()
+      check((await connection.text(text)).cues.length === 1201, 'Hierarchy browsing changed complete snapshot download')
+    })
     await t.step('saved-title search is bounded, literal, folder-aware and never returns writing', async () => {
       const foreignFolder = crypto.randomUUID()
       check(!(await b.data.from('folders').insert({ id: foreignFolder, owner_id: b.owner, name: 'Foreign search folder' })).error)
@@ -106,6 +161,7 @@ Deno.test('real glasses linking grants only saved owner library reads and revoke
       check((await a.account.rename(selected.id, 'Renamed glasses')).name === 'Renamed glasses')
       check((await a.account.request(target.id)).id === selected.id)
       check((await a.account.revoke(selected.id)).state === 'revoked')
+      check(await connection.library().then(() => false, () => true), 'Revoked connection browsed hierarchy metadata')
       check(await restored.me().then(() => false, () => true), 'Revoked remembered credential restored')
       check(await connection.search({ query: 'Search' }).then(() => false, () => true), 'Revoked connection searched saved titles')
       check(await connection.text(text).then(() => false, () => true), 'Revoked connection read saved writing')
