@@ -2,6 +2,36 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { routes } from '../src/render'
 
+test('reduced motion applies theme colors atomically without inherited transitions', async ({ page }) => {
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'Switch color theme' })
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  await button.focus()
+  for (const theme of ['light', 'dark']) {
+    // Read in the same task as activation: waiting for settled colors would
+    // conceal an inherited color transition that briefly loses contrast.
+    const state = await page.evaluate(() => {
+      const button = document.querySelector<HTMLButtonElement>('.theme')!
+      button.click()
+      const elements = [document.body, ...document.querySelectorAll('.journey h3')]
+      return {
+        theme: document.documentElement.dataset.theme,
+        pressed: button.getAttribute('aria-pressed'),
+        background: getComputedStyle(document.body).backgroundColor,
+        colors: elements.map(element => getComputedStyle(element).color),
+        transitions: elements.map(element => getComputedStyle(element).transitionProperty),
+      }
+    })
+    const ink = theme === 'light' ? 'rgb(8, 11, 16)' : 'rgb(245, 247, 250)'
+    expect(state).toEqual({
+      theme, pressed: String(theme === 'light'),
+      background: theme === 'light' ? 'rgb(245, 247, 250)' : 'rgb(8, 11, 16)',
+      colors: Array(5).fill(ink), transitions: Array(5).fill('none'),
+    })
+    await expect(button).toBeFocused()
+  }
+})
+
 test('public routes, loaded assets, accessible navigation and responsive layout', async ({ page }, info) => {
   const badAssets: string[] = []
   page.on('response', response => {

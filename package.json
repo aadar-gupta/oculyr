@@ -26,7 +26,7 @@
     "lint:live": "node --check scripts/live-browser.mjs && node --check scripts/live-session.mjs",
     "lint:deployment": "node --check scripts/studio-release-config.mjs && node --check scripts/live-release-config.mjs && node --check scripts/deployment.test.mjs",
     "lint:database": "node --check scripts/database.mjs && node --check scripts/database-network.mjs && node --check scripts/database-lock.mjs && node --check scripts/database-concurrency.mjs && node --check scripts/connect-concurrency.mjs && node --check scripts/connect.mjs && node --check scripts/connect-runtime.mjs && node --check scripts/connect-runtime.test.mjs && node --check scripts/secret-redaction.mjs && node --check scripts/secret-redaction.test.mjs && node --check scripts/connect-runner.test.mjs && node --check scripts/database-runner.test.mjs && node --check scripts/studio-auth.mjs && node --check scripts/studio-browser.mjs",
-    "ci": "npm run test:deployment && npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run test:browser:live && npm run test:browser:studio && npm run test:db && npm run test:browser:studio:auth && npm run test:browser:live:session && npm run test:connect",
+    "ci": "npm run test:deployment && npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run test:browser:live && npm run test:browser:studio && npm run check:website && npm run test:db && npm run test:browser:studio:auth && npm run test:browser:live:session && npm run test:connect",
     "dev:studio": "npm run dev -w apps/studio",
     "dev:live": "npm run dev -w apps/live -- --port 5174",
     "build:packages": "npm run build -w @oculyr/shared-types && npm run build -w @oculyr/sync && npm run build -w @oculyr/api-client",
@@ -38,7 +38,8 @@
     "dev:website": "npm run dev -w apps/website",
     "build:website": "npm run build -w apps/website",
     "preview:website": "npm run preview -w apps/website",
-    "test:website": "npm run test -w apps/website"
+    "test:website": "npm run test -w apps/website",
+    "check:website": "npm run typecheck -w apps/website && npm run lint -w apps/website && npm run test:website && npm run build:website && npm run test:browser -w apps/website"
   },
   "repository": {
     "type": "git",

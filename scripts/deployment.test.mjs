@@ -14,6 +14,7 @@ const liveBuild = job('live_release_build')
 const liveDeploy = job('live_pages_deploy')
 const websiteChecks = job('website_checks')
 const websiteDeploy = job('website_pages_deploy')
+const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
 const publicEnv = {
   VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_nonAuthorizingTestFixture',
@@ -240,4 +241,14 @@ test('Website publishes only the same-run build that passed its browser checks',
   assert.match(websiteChecks, /run: npm run test:browser -w apps\/website[\s\S]*name: website-pages-release-\$\{\{ github\.sha \}\}/)
   assert.match(websiteChecks, /path: apps\/website\/dist\//)
   assert.doesNotMatch(websiteChecks, /secrets\.|CLOUDFLARE_API_TOKEN|include-hidden-files:/)
+})
+
+test('local CI requires the complete Website gate used by GitHub Actions', () => {
+  const commands = [
+    'npm run typecheck -w apps/website', 'npm run lint -w apps/website',
+    'npm run test:website', 'npm run build:website', 'npm run test:browser -w apps/website',
+  ]
+  assert.equal(scripts['check:website'], commands.join(' && '))
+  assert.match(scripts.ci, /&& npm run check:website &&/)
+  for (const command of commands) assert.ok(websiteChecks.includes(`run: ${command}\n`))
 })
