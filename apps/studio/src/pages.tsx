@@ -4,21 +4,24 @@ import { Link, useParams } from 'react-router-dom'
 import { ChevronRight, Folder, FolderInput, Search, Star, Trash2 } from 'lucide-react'
 import type { Folder as StudioFolder } from '@oculyr/shared-types'
 import { useStudio } from './context'
-import { editText, folderLabel, folderTrail, libraryPath, newId, nowIso, TEXT_TYPE_LABELS } from './model'
+import { editText, folderTrail, libraryPath, newId, nowIso, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
-import { Dialog, EmptyState, NameDialog, TextTypeIcon } from './components'
+import { EmptyState, NameDialog, TextTypeIcon } from './components'
 import { MoveTextDialog } from './Editor'
 import { downloadBackup } from './backup'
 import { AccountSettings } from './AccountSettings'
 import { ConnectedGlasses } from './GlassesControls'
 import { CardTitle } from './CardTitle'
+import { MoveBrowser } from './MoveBrowser'
 
 export function TextCard({ script, actions }: { script: StudioScript; actions: ReactNode }) {
   const { store, status } = useStudio()
-  const excerpt = script.cues.find(cue => cue.text.trim())?.text || 'An empty canvas for your next performance.'
   return (
     <article className="text-card">
-      <div className="card-top"><span className="file-icon"><TextTypeIcon type={script.textType} size={22} /></span>
+      <div className="card-top">
+        <Link to={`/scripts/${script.id}`} className="text-card-link" aria-label={script.title} title={`Open text ${script.title}`}>
+          <span className="file-icon"><TextTypeIcon type={script.textType} size={22} /></span>
+        </Link>
         <div className="card-controls">
         <button className={`icon-button favourite ${script.favourite ? 'is-favourite' : ''}`}
           aria-label={`${script.favourite ? 'Remove favourite' : 'Mark favourite'} ${script.title}`}
@@ -29,12 +32,11 @@ export function TextCard({ script, actions }: { script: StudioScript; actions: R
           {actions}
         </div>
       </div>
-      <h3 aria-label={script.title}><CardTitle value={script.title} label={`Text title ${script.title}`} disabled={status === 'saving'}
+      <h3 className="card-title-heading" aria-label={script.title}><CardTitle value={script.title} label={`Text title ${script.title}`} disabled={status === 'saving'}
         apply={title => store.mutate(state => editText(state, script.id, () => ({ title })))
           ? null : 'This title could not be changed. Your previous draft is retained.'} /></h3>
-      <Link to={`/scripts/${script.id}`} className="text-card-link" aria-label={`${script.title} ${excerpt}`}>
-        <p>{excerpt}</p></Link>
-      <div className="card-bottom"><span>{TEXT_TYPE_LABELS[script.textType]} · {script.cues.length} cues</span>
+      {script.description && <p className="text-card-description">{script.description}</p>}
+      <div className="card-bottom"><span>{TEXT_TYPE_LABELS[script.textType]}</span>
         <span className="mode-pill">{script.defaultMode === 'bpm' ? `${script.presets.bpm.bpm} BPM` : script.defaultMode === 'time' ? `${script.presets.time.durationMs / 1000}s / cue` : 'Manual'}</span></div>
       {store.hasUnsavedChanges(script.id) && <div className="form-actions">
         <span className="muted">Unsaved text</span>
@@ -136,15 +138,15 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
                   onClick={() => remove('folder', item.id, item.name)}><Trash2 size={18} aria-hidden="true" /></button>
               </div>
             </div>
-            <h3 aria-label={item.name}><CardTitle value={item.name} label={`Folder title ${item.name}`} disabled={status === 'saving'}
+            <h3 className="card-title-heading" aria-label={item.name}><CardTitle value={item.name} label={`Folder title ${item.name}`} disabled={status === 'saving'}
               apply={name => renamedFolder(item, name)} /></h3>
             <p id={`folder-count-${item.id}`} className="muted">{children} {children === 1 ? 'folder' : 'folders'} · {texts} {texts === 1 ? 'text' : 'texts'}</p>
-            <div className="card-bottom"><span>Folder</span><span className={['error', 'conflict', 'attention'].includes(saveState) ? 'error-copy' : undefined}
+            {saveState !== 'saved' && <div className="card-bottom"><span className={['error', 'conflict', 'attention'].includes(saveState) ? 'error-copy' : undefined}
               role="status" aria-label={`Folder sync ${item.name}`}>
-              {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved'
+              {saveState === 'saving' ? 'Saving…'
                 : saveState === 'conflict' ? 'Save conflict' : saveState === 'error' ? 'Not saved'
                   : saveState === 'attention' ? 'Check folder operation' : 'Unsaved folder'}
-            </span></div>
+            </span></div>}
             {saveState === 'error' && <button className="text-action" onClick={() => {
               void store.saveFolder(item.id).then(() => { if (store.folderStatus(item.id) === 'saved') heading.current?.focus() })
             }}
@@ -153,7 +155,6 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
               Keep this tab open until saved. Resolve any account warning before reloading.
             </p>}
             {saveState === 'attention' && <p className="folder-sync-warning muted">Review the account warning before repeating this operation.</p>}
-            {children > 0 && <p className="folder-delete-hint muted">Remove subfolders before deleting this folder.</p>}
           </article>
         </div>
       })}{scripts.map(script => <div key={script.id}>
@@ -183,37 +184,20 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
 function MoveFolderDialog({ folder, onClose, returnFocus }: {
   folder: StudioFolder; onClose(): void; returnFocus: RefObject<HTMLElement | null>
 }) {
-  const { workspace, store, status } = useStudio()
-  const [destination, setDestination] = useState(folder.parentId ?? '')
-  const [issue, setIssue] = useState('')
-  const select = useRef<HTMLSelectElement>(null)
-  useEffect(() => { select.current?.focus() }, [])
-  const destinations = workspace.folders.filter(item => !folderTrail(workspace.folders, item.id).some(ancestor => ancestor.id === folder.id))
-  return <Dialog title="Move folder" onClose={onClose} returnFocus={returnFocus}>
-    <form onSubmit={event => {
-      event.preventDefault()
-      if (destination === (folder.parentId ?? '')) { onClose(); return }
-      if (destination && !destinations.some(item => item.id === destination)) {
-        setIssue('Choose an available folder outside this folder and its contents.'); return
+  const { store } = useStudio()
+  return <MoveBrowser kind="folder" name={folder.name} currentFolderId={folder.parentId ?? null}
+    movingFolderId={folder.id} onClose={onClose} returnFocus={returnFocus} move={async destination => {
+      const latest = store.getSnapshot().workspace
+      if (destination && (!latest.folders.some(item => item.id === destination)
+        || folderTrail(latest.folders, destination).some(item => item.id === folder.id))) {
+        return 'Choose an available folder outside this folder and its contents.'
       }
-      void store.moveFolder(folder.id, destination || null).then(() => {
-        const snapshot = store.getSnapshot()
-        const current = snapshot.workspace.folders.find(item => item.id === folder.id)
-        if (current && (current.parentId ?? '') === destination) onClose()
-        else setIssue(snapshot.error ?? 'The move could not be confirmed. Check the folder location before trying again.')
-      })
-    }}>
-      <label className="field">Destination folder<select ref={select} value={destination} disabled={status === 'saving'}
-        onChange={event => { setDestination(event.target.value); setIssue('') }}>
-        <option value="">Text library</option>
-        {destinations.map(item => <option key={item.id} value={item.id}>{folderLabel(workspace.folders, item.id)}</option>)}
-      </select></label>
-      <p className="muted">Move this folder and its contents. Text writing and unsaved drafts are not saved by this action.</p>
-      {issue && <p className="error-copy" role="alert">{issue}</p>}
-      <div className="form-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="primary" disabled={status === 'saving'}>{status === 'saving' ? 'Moving…' : 'Move'}</button></div>
-    </form>
-  </Dialog>
+      await store.moveFolder(folder.id, destination)
+      const snapshot = store.getSnapshot()
+      const current = snapshot.workspace.folders.find(item => item.id === folder.id)
+      return current && (current.parentId ?? null) === destination ? null
+        : snapshot.error ?? 'The move could not be confirmed. Check the folder location before trying again.'
+    }} />
 }
 
 export function SettingsPage({ connectGlasses }: { connectGlasses(element: HTMLElement): void }) {

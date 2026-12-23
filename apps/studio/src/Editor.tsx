@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Circle, FolderInput, Save, Star } from 'lucide-react'
 import type { Cue } from '@oculyr/shared-types'
 import { countCueCharacters, cueLengthIssues, MAX_CUE_CHARACTERS, MAX_DURATION_MS } from '@oculyr/shared-types'
-import { Dialog, EmptyState, NumericField, TextTypeIcon } from './components'
+import { EmptyState, NumericField, TextTypeIcon } from './components'
 import { useStudio } from './context'
 import { cuesFromText, editText, folderLabel, libraryPath, TEXT_TYPE_LABELS } from './model'
 import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
 import { LegacyDelivery } from './LegacyDelivery'
+import { MoveBrowser } from './MoveBrowser'
 
 export function Editor() {
   const { id } = useParams()
@@ -147,32 +148,10 @@ export function MoveTextDialog({ script, onClose, returnFocus }: {
   script: StudioScript; onClose(): void; returnFocus: RefObject<HTMLElement | null>
 }) {
   const { workspace, store } = useStudio()
-  const [folderId, setFolderId] = useState(script.folderId ?? '')
-  const [issue, setIssue] = useState('')
-  const destination = useRef<HTMLSelectElement>(null)
-  useEffect(() => { destination.current?.focus() }, [])
-  return <Dialog title="Move text" onClose={onClose} returnFocus={returnFocus}>
-    <form onSubmit={event => {
-      event.preventDefault()
-      if (folderId && !workspace.folders.some(folder => folder.id === folderId)) {
-        setIssue('This folder is no longer available. Choose another destination.')
-        return
-      }
-      if (folderId === (script.folderId ?? '')) { onClose(); return }
-      if (store.mutate(state => editText(state, script.id, () => ({ folderId: folderId || null })))) onClose()
-      else setIssue('This text could not be moved. Your previous folder is unchanged.')
-    }}>
-      <label className="field">Destination folder<select ref={destination} aria-label="Destination folder" value={folderId} onChange={event => { setFolderId(event.target.value); setIssue('') }}>
-        <option value="">No folder</option>
-        {workspace.folders.map(folder => <option key={folder.id} value={folder.id}>{folderLabel(workspace.folders, folder.id)}</option>)}
-      </select></label>
-      {workspace.folders.length === 0 && <p className="muted">Create a folder from the library to organize this text.</p>}
-      <p className="muted">Select Move, then Save text to update this text's folder in Supabase.</p>
-      {issue && <p role="alert" className="error-copy">{issue}</p>}
-      <div className="form-actions">
-        <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="primary">Move</button>
-      </div>
-    </form>
-  </Dialog>
+  return <MoveBrowser kind="text" name={script.title} currentFolderId={script.folderId} onClose={onClose}
+    returnFocus={returnFocus} move={folderId => {
+      if (folderId && !workspace.folders.some(folder => folder.id === folderId)) return 'This folder is no longer available. Choose another destination.'
+      return store.mutate(state => editText(state, script.id, () => ({ folderId })))
+        ? null : 'This text could not be moved. Your previous folder is unchanged.'
+    }} />
 }

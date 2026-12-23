@@ -32,8 +32,8 @@ export function CardTitle({ value, label, disabled, apply }: {
     <input ref={input} className="card-title-input" aria-label={label} value={active ? draft : value}
       readOnly={!active || disabled} aria-disabled={disabled} aria-describedby={help} aria-invalid={Boolean(issue)}
       autoComplete="off" spellCheck={false}
-      title="Double-tap to rename, or focus and press Enter or F2"
-      onDoubleClick={begin}
+      title="Click to edit the title"
+      onFocus={begin} onClick={begin} onDoubleClick={begin}
       onPointerUp={event => {
         if (event.pointerType !== 'touch' || !event.isPrimary || active) return
         const previous = touch.current
@@ -55,7 +55,7 @@ export function CardTitle({ value, label, disabled, apply }: {
         }
       }} />
     <span id={help} className={issue ? 'card-title-issue error-copy' : 'sr-only'} role={issue ? 'alert' : undefined}>
-      {issue || 'Double-tap to edit. Keyboard: Enter or F2 to edit, Enter to apply, Escape to cancel.'}
+      {issue || 'Click or focus to edit. Enter applies, Escape cancels. Enter or F2 restarts editing after cancellation.'}
     </span>
   </>
 }

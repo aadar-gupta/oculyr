@@ -4,10 +4,54 @@ import {
   folderLabel, folderTrail, libraryPath, linesFromText, modeForText, modesForText, moveCue, pasteIntoCue, reorder,
 } from '../src/model.js'
 import { createText, FIXTURE_OWNER, parseWorkspace, sampleWorkspace } from './workspace-fixtures.js'
+import { moveDestination } from '../src/move-destination.js'
 
 describe('Studio workspace model', () => {
   const folder = (id: string, parentId: string | null = null) => ({
     id, parentId, ownerId: FIXTURE_OWNER, name: id, createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z',
+  })
+  it('browses only owned immediate destination children, including legacy roots, in stable order', () => {
+    const legacy: Omit<ReturnType<typeof folder>, 'parentId'> & { parentId?: string | null } = { ...folder('legacy') }
+    delete legacy.parentId
+    const folders = [folder('b'), { ...folder('z'), name: 'Same' }, folder('nested', 'b'),
+      { ...folder('foreign'), ownerId: 'other' }, legacy, { ...folder('a'), name: 'Same' }]
+    const result = moveDestination(folders, FIXTURE_OWNER, null)
+    expect(result.available).toBe(true)
+    expect(result.path).toBe('Text library')
+    expect(result.trail).toEqual([])
+    expect(result.children.map(item => item.id)).toEqual(['b', 'legacy', 'a', 'z'])
+    expect(Object.isFrozen(result)).toBe(true)
+    expect(Object.isFrozen(result.children)).toBe(true)
+    expect(folders[0]!.id).toBe('b')
+  })
+  it('distinguishes same-name destinations by complete ancestry', () => {
+    const folders = [folder('a'), folder('b'), { ...folder('notes-a', 'a'), name: 'Notes' },
+      { ...folder('notes-b', 'b'), name: 'Notes' }]
+    expect(moveDestination(folders, FIXTURE_OWNER, 'notes-a').path).toBe('Text library / a / Notes')
+    expect(moveDestination(folders, FIXTURE_OWNER, 'notes-b').path).toBe('Text library / b / Notes')
+    expect(moveDestination(folders, FIXTURE_OWNER, 'a').children.map(item => item.id)).toEqual(['notes-a'])
+  })
+  it('rejects a moving folder and every descendant while retaining other destinations', () => {
+    const folders = [folder('parent'), folder('moving', 'parent'), folder('child', 'moving'),
+      folder('leaf', 'child'), folder('other')]
+    for (const id of ['moving', 'child', 'leaf']) {
+      expect(moveDestination(folders, FIXTURE_OWNER, id, 'moving')).toEqual({
+        available: false, path: 'Destination unavailable', trail: [], children: [],
+      })
+    }
+    expect(moveDestination(folders, FIXTURE_OWNER, 'parent', 'moving').available).toBe(true)
+    expect(moveDestination(folders, FIXTURE_OWNER, null, 'moving').available).toBe(true)
+    expect(moveDestination(folders, FIXTURE_OWNER, 'other', 'moving').available).toBe(true)
+  })
+  it('fails closed for missing, foreign and cyclic destination ancestry', () => {
+    const folders = [folder('dangling', 'missing'), folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a'),
+      { ...folder('foreign'), ownerId: 'other' }, folder('foreign-child', 'foreign')]
+    for (const id of ['missing', 'dangling', 'foreign', 'foreign-child', 'cycle-a']) {
+      const result = moveDestination(folders, FIXTURE_OWNER, id)
+      expect(result.available).toBe(false)
+      expect(result.children).toEqual([])
+      expect(result.trail).toEqual([])
+    }
   })
   it('permits the same folder name in separate locations but rejects duplicate sibling names', () => {
     const folders = [folder('a'), folder('b'), { ...folder('c', 'a'), name: 'Notes' },

@@ -101,8 +101,13 @@ export const library = (page: Page) => page.getByRole('link', { name: 'Oculyr St
 export async function moveToFolder(page: Page, folder: string) {
   await page.getByRole('button', { name: 'Move to folder', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Move text', exact: true })
-  await dialog.getByLabel('Destination folder', { exact: true }).selectOption({ label: folder })
-  await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(dialog).toBeVisible()
+  const root = dialog.getByRole('navigation', { name: 'Destination breadcrumb' }).getByRole('button', { name: 'Text library', exact: true })
+  if (await root.count()) await root.click()
+  if (folder !== 'No folder' && folder !== 'Text library') {
+    for (const name of folder.split(' / ')) await dialog.getByRole('button', { name: `Open folder ${name}`, exact: true }).click()
+  }
+  await dialog.getByRole('button', { name: 'Move here', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 }
 export async function password(page: Page, confirmation = false, replacement?: string) {
