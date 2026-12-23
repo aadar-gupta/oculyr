@@ -8,6 +8,18 @@ const device = { id: id(80), ownerId: owner, name: 'Synthetic glasses', createdA
   lastSeenAt: now, revokedAt: null, state: 'connected' }
 const stored = { version: 1, credential: token, deviceId: device.id, ownerId: owner }
 const stores: LibraryStore[] = []
+const folderRow = (number: number, parentId: string | null = null) => ({
+  id: id(number), owner_id: owner, parent_id: parentId, name: `Folder ${number}`, created_at: now, updated_at: now,
+})
+function libraryPage(folder: ReturnType<typeof folderRow> | null = null,
+  parent: ReturnType<typeof folderRow> | null = null, folders: ReturnType<typeof folderRow>[] = [],
+  texts = [row()]) {
+  return { version: 1, ownerId: owner, folderId: folder?.id ?? null, folder, parent,
+    folders: { items: folders, nextCursor: null as string | null },
+    texts: { items: texts.map(text => Object.fromEntries(Object.entries(text).filter(([key]) =>
+      ['id', 'owner_id', 'folder_id', 'title', 'text_type', 'default_mode', 'description',
+        'favourite', 'version', 'updated_at'].includes(key)))), nextCursor: null as string | null } }
+}
 afterEach(() => { stores.splice(0).forEach(store => store.dispose()); vi.useRealTimers() })
 function fixture(remembered: unknown = null) {
   let value = remembered
@@ -20,8 +32,7 @@ function fixture(remembered: unknown = null) {
     if (path.endsWith('/exchange')) return Response.json({ device, credential: token })
     if (path.endsWith('/device')) return Response.json(device)
     if (path.endsWith('/disconnect')) return Response.json({ ...device, state: 'revoked', revokedAt: now })
-    if (path.endsWith('/folders')) return Response.json({ items: [], nextCursor: null })
-    if (path.endsWith('/texts')) return Response.json({ items: [row()], nextCursor: null })
+    if (path.endsWith('/library')) return Response.json(libraryPage())
     if (path.includes('/texts/')) return Response.json({ script: row(), cues: lines() })
     return Response.json({ status: 'cancelled' })
   }
@@ -67,7 +78,7 @@ describe('Live account library state', () => {
     await vi.waitFor(() => expect(f.store.getSnapshot().phase).toBe('error'))
     expect(f.value()).toEqual(stored)
     expect(f.fetch).toHaveBeenCalledOnce()
-    f.set(path => path.endsWith('/device') ? Response.json(device) : Response.json({ items: [], nextCursor: null }))
+    f.set(path => path.endsWith('/device') ? Response.json(device) : Response.json(libraryPage(null, null, [], [])))
     await f.store.restore()
     expect(f.store.getSnapshot().phase).toBe('connected')
   })
@@ -83,12 +94,15 @@ describe('Live account library state', () => {
     await vi.waitFor(() => expect(f.store.getSnapshot().texts.length).toBe(1))
     expect(f.store.getSnapshot().script).toBeNull()
   })
-  it('rejects over-limit text without mutating or truncating saved writing', async () => {
+  it('accepts long saved cues intact without writing content or previews to storage', async () => {
     const f = await restored()
     f.set(() => Response.json({ script: row(), cues: [{ ...lines()[0], text: '😀'.repeat(81) }] }))
-    expect(await f.store.open(document().id)).toBe(false)
-    expect(f.store.getSnapshot().script).toBeNull()
-    expect(f.store.getSnapshot().issue).toContain('80 characters')
+    expect(await f.store.open(document().id)).toBe(true)
+    expect(f.store.getSnapshot().script?.cues[0]?.text).toBe('😀'.repeat(81))
+    expect(f.store.getSnapshot().issue).toBeNull()
+    expect(f.prepare).toHaveBeenCalledOnce()
+    expect(f.value()).toEqual(stored)
+    expect(f.storage.write).not.toHaveBeenCalled()
   })
   it('disconnects locally immediately even if server revocation fails', async () => {
     const f = await restored(); await f.store.open(document().id)
@@ -141,11 +155,104 @@ describe('Live account library state', () => {
     let release: (response: Response) => void = () => {}
     g.set(() => new Promise(resolve => { release = resolve }))
     const opening = g.store.open(document().id)
-    await vi.waitFor(() => expect(g.fetch.mock.calls.length).toBe(4))
+    await vi.waitFor(() => expect(g.fetch.mock.calls.length).toBe(3))
     g.store.dispose()
     release(Response.json({ script: row(), cues: lines() }))
     await expect(opening).resolves.toBe(false)
     expect(g.store.getSnapshot().script).toBeNull()
+  })
+  it('browses seven immediate levels with authoritative current and parent context', async () => {
+    const f = await restored()
+    const folders = Array.from({ length: 7 }, (_, index) => folderRow(100 + index, index ? id(99 + index) : null))
+    f.set((_path, body) => {
+      const index = folders.findIndex(folder => folder.id === body.folderId)
+      return Response.json(libraryPage(folders[index]!, index > 0 ? folders[index - 1]! : null,
+        folders[index + 1] ? [folders[index + 1]!] : [], []))
+    })
+    for (let index = 0; index < folders.length; index++) {
+      await f.store.browse(folders[index]!.id)
+      expect(f.store.getSnapshot()).toMatchObject({ folderId: folders[index]!.id, locationState: 'ready',
+        currentFolder: { id: folders[index]!.id, parentId: index ? folders[index - 1]!.id : null } })
+      expect(f.store.getSnapshot().folders.map(item => item.id)).toEqual(folders[index + 1] ? [folders[index + 1]!.id] : [])
+      expect(f.store.getSnapshot().texts).toEqual([])
+    }
+    const calls = f.fetch.mock.calls.length
+    f.store.visit(folders[3]!.id)
+    expect(f.store.getSnapshot().folderId).toBe(folders[3]!.id)
+    expect(f.fetch).toHaveBeenCalledTimes(calls)
+    expect(f.value()).toEqual(stored)
+    await f.store.disconnect()
+    expect(f.store.location(folders[3]!.id)).toBeUndefined()
+  })
+  it('paginates both collections independently at a nested location and restores accumulated rows', async () => {
+    const f = await restored()
+    const folder = folderRow(100)
+    const child = folderRow(101, folder.id), child2 = folderRow(102, folder.id)
+    const first = { ...row(), folder_id: folder.id }
+    const second = { ...first, id: id(11) }
+    f.set((_path, body) => {
+      const result = libraryPage(folder, null, [body.foldersCursor ? child2 : child],
+        [body.textsCursor ? second : first])
+      result.folders.nextCursor = body.foldersCursor ? null : child.id
+      result.texts.nextCursor = body.textsCursor ? null : first.id
+      return Response.json(result)
+    })
+    await f.store.browse(folder.id)
+    await f.store.browse(folder.id, 'folders')
+    expect(f.store.getSnapshot().folders.map(item => item.id)).toEqual([child.id, child2.id])
+    expect(f.store.getSnapshot().textsCursor).toBe(first.id)
+    await f.store.browse(folder.id, 'texts')
+    expect(f.store.getSnapshot().texts.map(item => item.id)).toEqual([first.id, second.id])
+    expect(f.store.getSnapshot().foldersCursor).toBeNull()
+    f.store.visit(null); f.store.visit(folder.id)
+    expect(f.store.getSnapshot().folders).toHaveLength(2)
+    expect(f.store.getSnapshot().texts).toHaveLength(2)
+    const calls = f.fetch.mock.calls.length
+    await f.store.browse(folder.id, 'folders')
+    expect(f.fetch).toHaveBeenCalledTimes(calls)
+  })
+  it('clears removed locations without disconnecting or silently substituting root data', async () => {
+    const f = await restored()
+    const parent = folderRow(100), child = folderRow(101, parent.id)
+    f.set(() => Response.json(libraryPage(parent, null, [child], [])))
+    await f.store.browse(parent.id)
+    f.set(() => Response.json({}, { status: 404 }))
+    await f.store.browse(child.id)
+    expect(f.store.getSnapshot()).toMatchObject({ phase: 'connected', folderId: child.id, folders: [], texts: [],
+      locationState: 'unavailable', parentFolder: { id: parent.id } })
+    expect(f.store.location(child.id)).toBeUndefined()
+    const calls = f.fetch.mock.calls.length
+    f.store.visit(child.id)
+    expect(f.fetch).toHaveBeenCalledTimes(calls)
+    f.store.visit(parent.id)
+    expect(f.store.getSnapshot().folderId).toBe(parent.id)
+    expect(f.store.getSnapshot().issue).toBeNull()
+  })
+  it('ignores delayed superseded location reads and retains the explicitly selected location', async () => {
+    const f = await restored()
+    let release!: (response: Response) => void
+    f.set(() => new Promise(resolve => { release = resolve }))
+    const pending = f.store.browse(id(100))
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    f.store.visit(null)
+    release(Response.json(libraryPage(folderRow(100), null, [], [])))
+    await pending
+    expect(f.store.getSnapshot()).toMatchObject({ folderId: null, busy: false, issue: null })
+    expect(f.store.location(id(100))).toBeUndefined()
+  })
+  it('keeps failed reads explicit and revalidates reparented context on refresh', async () => {
+    const f = await restored()
+    const moving = folderRow(100)
+    f.set(() => Response.json(libraryPage(moving, null, [], [])))
+    await f.store.browse(moving.id)
+    f.set(() => { throw new Error('Offline') })
+    await f.store.browse(moving.id)
+    expect(f.store.getSnapshot()).toMatchObject({ phase: 'connected', folderId: moving.id, busy: false })
+    expect(f.store.getSnapshot().issue).not.toBeNull()
+    const parent = folderRow(101)
+    f.set(() => Response.json(libraryPage({ ...moving, parent_id: parent.id }, parent, [], [])))
+    await f.store.browse(moving.id)
+    expect(f.store.getSnapshot()).toMatchObject({ parentFolder: { id: parent.id }, issue: null })
   })
   it('uses exactly one small project-specific storage key and never touches unrelated data', () => {
     const values = new Map([['unrelated', 'private old writing']])

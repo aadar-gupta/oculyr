@@ -5,6 +5,20 @@ import { claimEnvelope, FIRST_ID, sampleScript, SPEECH_ID } from './receive-fixt
 const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const folderId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const deviceId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+export const syntheticOwner = owner
+export function syntheticFolder(id: string, name: string, parentId: string | null = null) {
+  return { id, name, parent_id: parentId, owner_id: owner,
+    created_at: '2026-12-23T00:00:00Z', updated_at: '2026-12-23T00:00:00Z' }
+}
+export function syntheticLibrary(folder: ReturnType<typeof syntheticFolder> | null = null,
+  parent: ReturnType<typeof syntheticFolder> | null = null,
+  folders: ReturnType<typeof syntheticFolder>[] = [], texts: ReturnType<typeof claimEnvelope>['script'][] = []) {
+  return { version: 1, ownerId: owner, folderId: folder?.id ?? null, folder, parent,
+    folders: { items: folders, nextCursor: null as string | null },
+    texts: { items: texts.map(text => Object.fromEntries(Object.entries(text).filter(([key]) =>
+      ['id', 'owner_id', 'folder_id', 'title', 'text_type', 'default_mode', 'description',
+        'favourite', 'version', 'updated_at'].includes(key)))), nextCursor: null as string | null } }
+}
 // This fixture has no backend row or authorizing credential anywhere.
 const syntheticCredential = 'oculyr_glasses_v1_' + 'A'.repeat(43)
 const states = new WeakMap<Page, { approved: boolean; connected: boolean; starts: number; paging: boolean }>()
@@ -37,13 +51,16 @@ export async function installSyntheticGlasses(page: Page) {
     else if (path.endsWith('/cancel')) json = { status: 'cancelled' }
     else if (path.endsWith('/device')) json = metadata()
     else if (path.endsWith('/disconnect')) { state.connected = false; json = metadata() }
-    else if (path.endsWith('/folders')) json = { items: [{ id: body.cursor ? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' : folderId,
-      owner_id: owner, name: body.cursor ? 'Talks' : 'Speeches', created_at: now, updated_at: now }],
-      nextCursor: state.paging && !body.cursor ? folderId : null }
-    else if (path.endsWith('/texts')) {
-      const id = body.folderId || body.cursor ? SPEECH_ID : FIRST_ID
-      const bundle = claimEnvelope(sampleScript(id, { folderId: body.folderId ? folderId : null }), randomUUID())
-      json = { items: [bundle.script], nextCursor: state.paging && !body.folderId && !body.cursor ? FIRST_ID : null }
+    else if (path.endsWith('/library')) {
+      const current = body.folderId ? syntheticFolder(String(body.folderId), 'Speeches') : null
+      const id = body.folderId || body.textsCursor ? SPEECH_ID : FIRST_ID
+      const bundle = claimEnvelope(sampleScript(id, { folderId: current?.id ?? null }), randomUUID())
+      const folder = syntheticFolder(body.foldersCursor ? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' : folderId,
+        body.foldersCursor ? 'Talks' : 'Speeches')
+      const result = syntheticLibrary(current, null, current ? [] : [folder], [bundle.script])
+      result.folders.nextCursor = state.paging && !current && !body.foldersCursor ? folderId : null
+      result.texts.nextCursor = state.paging && !current && !body.textsCursor ? FIRST_ID : null
+      json = result
     } else {
       const id = path.split('/').at(-1)!
       const bundle = claimEnvelope(sampleScript(id), randomUUID())

@@ -1,8 +1,62 @@
 import { randomBytes } from 'node:crypto'
-import { end, expect, home, options, performanceAction, privateStateEmpty, receive, selectMode, start, test, timingAction, timingField } from './fixtures.js'
+import { end, expect, home, options, performanceAction, privateStateEmpty, receive, selectMode, start, test, timingAction, timingField, tools } from './fixtures.js'
 
 const consumes = '**/functions/v1/connect/handoffs/*/consume'
 const polls = '**/functions/v1/connect/handoffs/*/poll'
+
+test('nested saved folders and long cues stay read-only and memory-only through independent offline playback', async ({ page, context, owner }) => {
+  const folders: { id: string; name: string }[] = []
+  for (let index = 0; index < 7; index++) folders.push(await owner.folder(folders.at(-1)?.id ?? null))
+  const long = 'Private long saved line 界😀 with preserved spaces. '.repeat(5)
+  const script = await owner.save('speech', 3, long, folders.at(-1)!.id)
+  const rootText = await owner.save('speech', 3)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Connect glasses', exact: true }).click()
+  await owner.connectGlasses(await page.getByTestId('glasses-code').innerText())
+  await expect(page.getByRole('region', { name: 'Saved library', exact: true })).toBeVisible()
+  for (const folder of folders) {
+    await page.getByRole('button', { name: folder.name + ' Folder', exact: true }).click()
+    await expect.poll(() => new URL(page.url()).pathname === `/folders/${folder.id}`).toBe(true)
+    await expect(page.getByRole('button', { name: rootText.title + ' Speech', exact: true })).toHaveCount(0)
+  }
+  await expect(page.getByRole('button', { name: script.title + ' Speech', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: script.title + ' Speech', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: script.title + ' Speech', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname === `/scripts/${script.id}`).toBe(true)
+  await expect(page.getByRole('main').locator('[data-oculyr-primary]')).toHaveAttribute('data-sync-mode', 'Manual')
+  await tools(page, 'Settings')
+  await page.getByRole('button', { name: /^Layout\b/ }).click()
+  await page.goBack(); await selectMode(page, 'Manual')
+  expect(await page.getByTestId('current-cue').textContent() === long).toBe(true)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.waitForLoadState('networkidle'); await context.setOffline(true)
+  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await expect(page.getByTestId('current-cue')).toHaveText('Pause')
+  const preview = Array.from(long).slice(0, 80).join('') + '…'
+  expect(await page.getByTestId('previous-cue').getByText(preview, { exact: true }).isVisible()).toBe(true)
+  expect(await page.evaluate(value => Object.values(localStorage).some(item => item.includes(value)), long)).toBe(false)
+  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowLeft')
+  expect(await page.getByTestId('current-cue').textContent() === long).toBe(true)
+  await context.setOffline(false)
+  await home(page)
+  await expect(page.getByTestId('current-cue')).toHaveCount(0)
+  await page.getByRole('button', { name: `Parent folder ${folders[5]!.name}`, exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname === `/folders/${folders[5]!.id}`).toBe(true)
+})
+
+test('an unavailable saved-folder deep link requires explicit root recovery instead of showing unrelated texts', async ({ page, owner }) => {
+  const script = await owner.save('speech', 3)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Connect glasses', exact: true }).click()
+  await owner.connectGlasses(await page.getByTestId('glasses-code').innerText())
+  await expect(page.getByRole('button', { name: script.title + ' Speech', exact: true })).toBeVisible()
+  await page.goto('/folders/00000000-0000-4000-8000-000000000099')
+  await expect(page.getByRole('alert')).toContainText('no longer available')
+  await expect(page.getByRole('button', { name: script.title + ' Speech', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Library root', exact: true }).click()
+  await expect(page.getByRole('button', { name: script.title + ' Speech', exact: true })).toBeVisible()
+})
 
 test('account-linked glasses remember only authority, reload saved library and clear it after revocation', async ({ page, owner }) => {
   const script = await owner.save('speech', 1201)
@@ -243,7 +297,7 @@ for (const leave of ['end', 'help', 'route', 'hidden'] as const) {
     try {
       await page.goto('/receive'); const code = await start(page); await owner.send(script, code); await entered
       if (leave === 'end') await page.getByRole('button', { name: 'End session', exact: true }).click()
-      if (leave === 'help') await page.getByRole('button', { name: 'Help', exact: true }).click()
+      if (leave === 'help') await tools(page, 'Help')
       if (leave === 'route') await home(page)
       if (leave === 'hidden') await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
@@ -259,14 +313,14 @@ for (const leave of ['end', 'help', 'route', 'hidden'] as const) {
 
 test('Live display ownership survives incoming Studio display while Home ends the session', async ({ page, owner }) => {
   const script = await owner.save('speech', 3)
-  await page.goto('/receive'); await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.goto('/receive'); await tools(page, 'Settings')
   await page.getByRole('button', { name: /^Layout / }).click()
   const before = await page.getByRole('region', { name: 'Display preferences' }).innerText()
   await home(page); await receive(page, owner, script)
-  await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click()
+  await tools(page, 'Settings')
   expect(await page.getByRole('region', { name: 'Display preferences' }).innerText() === before).toBe(true)
   await page.goBack(); await selectMode(page, 'Manual')
-  await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click(); await page.goBack()
+  await tools(page, 'Settings'); await page.goBack()
   await expect(page.getByRole('status')).toHaveText('Paused')
   await home(page); await privateStateEmpty(page, script); await page.goBack()
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
@@ -295,10 +349,10 @@ test('waiting help and Settings retain the code but never create a second handof
   let creations = 0
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/connect/handoffs')) creations++ })
   await page.goto('/receive'); const code = await start(page); const before = creations
-  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await tools(page, 'Help')
   await page.getByRole('button', { name: 'Close help', exact: true }).click()
   expect((await page.getByTestId('session-code').innerText()).replaceAll(' ', '') === code).toBe(true)
-  await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click(); await page.goBack()
+  await tools(page, 'Settings'); await page.goBack()
   expect((await page.getByTestId('session-code').innerText()).replaceAll(' ', '') === code).toBe(true)
   expect(creations).toBe(before)
   await page.getByRole('button', { name: 'End session', exact: true }).click()

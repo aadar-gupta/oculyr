@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, headerAction, noOverflow, selectSyncMode, test } from './fixtures.js'
 import { fileURLToPath } from 'node:url'
-import { approveSyntheticGlasses, enableSyntheticPagination, syntheticGlassesStarts } from './glasses-fixtures.js'
+import { approveSyntheticGlasses, enableSyntheticPagination, syntheticGlassesStarts, syntheticLibrary } from './glasses-fixtures.js'
 
 test('default Live explicitly links once, remembers only authority and browses saved folders', async ({ page }) => {
   await page.goto('/')
@@ -27,7 +27,7 @@ test('default Live explicitly links once, remembers only authority and browses s
   expect(remembered).toEqual([{ key: 'oculyr.live.glasses.v1:http://127.0.0.1:55321',
     fields: ['credential', 'deviceId', 'ownerId', 'version'] }])
   await page.getByRole('button', { name: /Speeches/ }).click()
-  await expect(page.getByRole('region', { name: 'Folder texts', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Folder contents', exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('button', { name: /Speeches/ })).toBeFocused()
   await page.reload()
@@ -114,13 +114,11 @@ test('paginated folders and texts remain reachable in narrow and wide layouts', 
 })
 
 test('an empty saved library explains Save and refresh without starting a new connection', async ({ page }) => {
-  for (const kind of ['folders', 'texts']) {
-    await page.route(`http://127.0.0.1:55321/functions/v1/connect/glasses/${kind}`, async route => {
-      if (route.request().method() !== 'POST') { await route.fallback(); return }
-      await route.fulfill({ headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4174' },
-        json: { items: [], nextCursor: null } })
-    })
-  }
+  await page.route('http://127.0.0.1:55321/functions/v1/connect/glasses/library', async route => {
+    if (route.request().method() !== 'POST') { await route.fallback(); return }
+    await route.fulfill({ headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4174' },
+      json: syntheticLibrary() })
+  })
   await page.goto('/')
   await page.getByRole('button', { name: 'Connect glasses', exact: true }).click()
   approveSyntheticGlasses(page)

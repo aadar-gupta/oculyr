@@ -1,3 +1,4 @@
+import { toolAction } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, headerAction, launch, noOverflow, openTiming, test } from './fixtures.js'
 import { approveSyntheticGlasses } from './glasses-fixtures.js'
@@ -5,8 +6,7 @@ import { approveSyntheticGlasses } from './glasses-fixtures.js'
 for (const surroundings of ['light', 'dark'] as const) {
   test(`${surroundings} surroundings cover library, settings, Help and restored focus`, async ({ page }, info) => {
     await page.goto('/')
-    const toggle = page.getByRole('button', { name: 'Dark surroundings', exact: true })
-    if (surroundings === 'dark') await toggle.press('Enter')
+    if (surroundings === 'dark') await toolAction(page, 'Dark surroundings')
     const app = page.locator('.live-app')
     await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', surroundings)
     await expect(app).toHaveCSS('background-color', 'rgb(0, 0, 0)')
@@ -15,7 +15,7 @@ for (const surroundings of ['light', 'dark'] as const) {
     const list = page.getByRole('region', { name: 'Saved library', exact: true })
     await expect(list).toBeVisible()
     await expect.poll(async () => {
-      const settings = await page.getByRole('button', { name: 'Settings', exact: true }).boundingBox()
+      const settings = await page.getByRole('button', { name: 'Tools', exact: true }).boundingBox()
       const header = await page.getByRole('banner').evaluate(element => ({
         right: element.getBoundingClientRect().right,
         padding: Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
@@ -26,7 +26,7 @@ for (const surroundings of ['light', 'dark'] as const) {
     await folder.focus()
     await capture(page, info.outputPath(`${surroundings}-library.png`))
     await folder.press('Enter')
-    await expect(page.getByRole('region', { name: 'Folder texts', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Folder contents', exact: true })).toBeVisible()
     await page.goBack()
     await expect(folder).toBeFocused()
     await headerAction(page, 'Settings')
@@ -38,14 +38,14 @@ for (const surroundings of ['light', 'dark'] as const) {
     await expect(layout).not.toHaveText(before)
     await expect(layout).toBeFocused()
     await capture(page, info.outputPath(`${surroundings}-settings.png`))
-    await page.getByRole('button', { name: 'Help', exact: true }).press('Enter')
+    await toolAction(page, 'Help')
     const help = page.getByRole('dialog')
     await expect(help).toBeVisible()
     const primary = await app.evaluate(element => getComputedStyle(element).getPropertyValue('--uit-color-text-primary').trim())
     expect(await help.evaluate(element => getComputedStyle(element).getPropertyValue('--uit-color-text-primary').trim())).toBe(primary)
     await capture(page, info.outputPath(`${surroundings}-help.png`))
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeFocused()
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 })
@@ -54,13 +54,13 @@ for (const surroundings of ['light', 'dark'] as const) {
       await noOverflow(page)
     }
     await page.reload()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', 'light')
     expect(await page.evaluate(() => Object.keys(sessionStorage).some(key => /theme|surroundings/.test(key)))).toBe(false)
   })
 
   test(`${surroundings} timing and reader retain one activation and local playback state`, async ({ page }, info) => {
     await openTiming(page)
-    if (surroundings === 'dark') await page.getByRole('button', { name: 'Dark surroundings', exact: true }).press('Enter')
+    if (surroundings === 'dark') await toolAction(page, 'Dark surroundings')
     const dial = page.getByRole('slider', { name: 'BPM dial', exact: true })
     await dial.focus()
     await dial.press('ArrowRight')

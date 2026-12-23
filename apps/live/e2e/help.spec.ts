@@ -1,3 +1,4 @@
+import { toolAction } from './fixtures.js'
 import { visitLive } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 import { capture, expect, launch, noOverflow, openAdvanced, openTiming, pressButton, test } from './fixtures.js'
@@ -21,8 +22,8 @@ for (const [route, title] of [
   ] as const) {
   test(`question-mark popup gives ${title} guidance and restores focus on close`, async ({ page }, info) => {
     await visitLive(page, route!)
-    const help = page.getByRole('button', { name: 'Help', exact: true, includeHidden: true })
-    await help.press('Enter')
+    const help = page.getByRole('button', { name: 'Tools', exact: true })
+    await toolAction(page, 'Help')
     const dialog = page.getByRole('dialog', { name: `${title} help`, exact: true })
     await expect(dialog).toBeVisible()
     await expect(help).toHaveAttribute('aria-expanded', 'true')
@@ -46,7 +47,7 @@ test('timing help follows the local substep and the circular checkmark confirms 
   await expect(page).toHaveURL('/scripts/11111111-1111-4111-8111-111111111111/timing')
   await expect(page.getByText(/Swipe or drag to adjust/)).toHaveCount(0)
   await openAdvanced(page)
-  await page.getByRole('button', { name: 'Help', exact: true }).press('Enter')
+  await toolAction(page, 'Help')
   await expect(page.getByRole('dialog', { name: 'Timing options help', exact: true })).toBeVisible()
   expect(await helpContent(page)).toContain('beats per cue may be fractional')
   await page.getByRole('button', { name: 'Close help', exact: true }).press('Enter')
@@ -63,7 +64,7 @@ test('reading help pauses automatic playback and does not silently resume on dis
   await page.clock.install()
   await openTiming(page)
   await launch(page)
-  await page.getByRole('button', { name: 'Help', exact: true }).press('Enter')
+  await toolAction(page, 'Help')
   const dialog = page.getByRole('dialog', { name: 'Reading controls help', exact: true })
   await expect(dialog).toBeVisible()
   await expect(page.getByRole('status', { includeHidden: true })).toHaveText('Paused')
@@ -83,7 +84,7 @@ test('directional navigation reaches Help and Escape dismisses only the popup', 
     await page.keyboard.press('ArrowUp')
     return header.evaluate(element => element.contains(document.activeElement))
   }).toBe(true)
-  const help = page.getByRole('button', { name: 'Help', exact: true })
+  const help = page.getByRole('button', { name: 'Tools', exact: true })
   await expect.poll(async () => {
     if (await help.evaluate(element => element === document.activeElement)) return true
     const direction = await help.evaluate(element => {
@@ -94,19 +95,23 @@ test('directional navigation reaches Help and Escape dismisses only the popup', 
     return help.evaluate(element => element === document.activeElement)
   }).toBe(true)
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Help', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Session code help', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Close help', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Help')
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Tools')
   await expect(help).toBeFocused()
   await expect(page).toHaveURL('/receive')
 })
 
 test('account help distinguishes remembered access from ending a performance', async ({ page }) => {
   await page.goto('/')
-  const help = page.getByRole('button', { name: 'Help', exact: true })
-  await help.press('Enter')
+  const help = page.getByRole('button', { name: 'Tools', exact: true })
+  await toolAction(page, 'Help')
   const body = await helpContent(page)
   expect(body).toContain('approve read-only access to all saved files and folders')
   expect(body).toContain('later visits need no new code')

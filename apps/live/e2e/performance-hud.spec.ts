@@ -14,7 +14,7 @@ test('performance follows all three HUD layouts with persistent eye and global a
   const counter = page.getByLabel('Cue 3 of 5', { exact: true })
   await expect(counter).toHaveText('3 / 5')
   await expect(page.getByRole('banner').getByRole('img', { name: 'Oculyr', exact: true })).toBeVisible()
-  for (const name of ['Performance menu', 'Help', 'Settings']) {
+  for (const name of ['Performance menu', 'Tools']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
   }
   for (const layout of ['current-next', 'three-cues', 'single-cue']) {
@@ -37,14 +37,14 @@ test('performance follows all three HUD layouts with persistent eye and global a
   }
 })
 
-test('header actions are surroundings, Help, Settings, and Menu in visual and directional order', async ({ page }) => {
+test('compact header keeps Tools and Menu in visual and directional order', async ({ page }) => {
   await startManual(page)
   for (const menuOpen of [false, true]) {
     if (menuOpen) await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await expect(page).toHaveURL(menuOpen ? /\/controls$/ : /\/perform$/)
     await expect(page.locator('[data-page-transition-active]')).toHaveAttribute('data-page-transition-active', 'false')
     const header = page.getByRole('banner')
-    const names = ['Dark surroundings', 'Help', 'Settings', 'Performance menu']
+    const names = ['Tools', 'Performance menu']
     await expect(header.getByRole('button')).toHaveCount(names.length)
     const buttons = header.getByRole('button')
     for (let index = 0; index < names.length; index++) {

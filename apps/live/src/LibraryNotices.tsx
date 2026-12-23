@@ -4,6 +4,7 @@ import { formatSessionCode } from '@oculyr/shared-types'
 import type { LibrarySnapshot, LibraryStore } from './library-store'
 import { LibraryState } from './LibraryState'
 import { LiveLoading } from './LiveLoading'
+import { LibraryParent } from './LibraryParent'
 
 function Notices({ library }: { library: LibrarySnapshot }) {
   return <>
@@ -50,12 +51,13 @@ export function EmptyLibrary({ library, store, folder, limited }: {
   library: LibrarySnapshot; store: LibraryStore; folder: string | null; limited: boolean
 }) {
   return <LibraryState title="Library" actions={<>
+    <LibraryParent library={library} />
     <Button title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
     <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
     {library.busy ? <LiveLoading label="Loading saved library…" /> : <TextView as="p" textStyle={TextStyle.BODY2}>
       {library.issue ? 'Library needs attention.'
-        : folder ? 'This folder has no saved texts.' : 'Your saved library is empty.'}
+        : folder ? 'This folder has no saved texts or subfolders.' : 'Your saved library is empty.'}
     </TextView>}
     {!library.busy && !library.issue && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
       {folder ? 'Save a text in this folder in Studio, then refresh here.'

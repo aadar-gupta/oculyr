@@ -155,12 +155,14 @@ test('directional navigation reaches global controls from receive', async ({ pag
     await page.keyboard.press('ArrowUp')
     return header.evaluate(element => element.contains(document.activeElement))
   }).toBe(true)
-  const settings = header.getByRole('button', { name: 'Settings', exact: true })
+  const settings = header.getByRole('button', { name: 'Tools', exact: true })
   await expect.poll(async () => {
     if (await settings.evaluate(element => element === document.activeElement)) return true
     await page.keyboard.press('ArrowRight')
     return settings.evaluate(element => element === document.activeElement)
   }).toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/settings')
 })

@@ -1,6 +1,7 @@
+import { toolAction } from './fixtures.js'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
-import { approveSyntheticGlasses } from './glasses-fixtures.js'
+import { approveSyntheticGlasses, syntheticLibrary } from './glasses-fixtures.js'
 import { claimEnvelope, sampleScript } from './receive-fixtures.js'
 
 const textId = (index: number) => `55555555-5555-4555-8555-${String(index + 1).padStart(12, '0')}`
@@ -35,11 +36,9 @@ async function library(page: Page, surroundings: 'light' | 'dark') {
   await page.route('http://127.0.0.1:55321/functions/v1/connect/glasses/**', async route => {
     if (route.request().method() !== 'POST') { await route.fallback(); return }
     const path = new URL(route.request().url()).pathname
-    if (path.endsWith('/folders')) {
-      await route.fulfill({ headers, json: { items: [], nextCursor: null } }); return
-    }
-    if (path.endsWith('/texts')) {
-      await route.fulfill({ headers, json: { items: Array.from({ length: 12 }, (_, index) => bundle(index).script), nextCursor: null } }); return
+    if (path.endsWith('/library')) {
+      await route.fulfill({ headers, json: syntheticLibrary(null, null, [],
+        Array.from({ length: 12 }, (_, index) => bundle(index).script)) }); return
     }
     const index = Array.from({ length: 12 }, (_, i) => i).find(i => path.endsWith('/texts/' + textId(i)))
     if (index !== undefined) {
@@ -49,7 +48,7 @@ async function library(page: Page, surroundings: 'light' | 'dark') {
     await route.fallback()
   })
   await page.goto('/')
-  if (surroundings === 'dark') await page.getByRole('button', { name: 'Dark surroundings', exact: true }).press('Enter')
+  if (surroundings === 'dark') await toolAction(page, 'Dark surroundings')
   await page.getByRole('button', { name: 'Connect glasses', exact: true }).press('Enter')
   approveSyntheticGlasses(page)
   const region = page.getByRole('region', { name: 'Saved library', exact: true })
@@ -87,12 +86,14 @@ export function libraryActivationCases() {
         await page.keyboard.press('ArrowUp')
         return banner.evaluate(element => element.contains(document.activeElement))
       }).toBe(true)
-      const settings = banner.getByRole('button', { name: 'Settings', exact: true })
+      const settings = banner.getByRole('button', { name: 'Tools', exact: true })
       await expect.poll(async () => {
         if (await settings.evaluate(element => element === document.activeElement)) return true
         await page.keyboard.press('ArrowRight')
         return settings.evaluate(element => element === document.activeElement)
       }).toBe(true)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(page).toHaveURL('/settings')
       const menu = page.getByRole('region', { name: 'Display preferences' })
@@ -136,7 +137,7 @@ export function libraryActivationCases() {
       }).toBe(true)
       if (await disconnect.evaluate(element => element === document.activeElement)) await page.keyboard.press('ArrowLeft')
       await expect(refresh).toBeFocused()
-      const reply = page.waitForResponse(response => new URL(response.url()).pathname === '/functions/v1/connect/glasses/texts')
+      const reply = page.waitForResponse(response => new URL(response.url()).pathname === '/functions/v1/connect/glasses/library')
       await page.keyboard.press('Enter')
       expect((await reply).status()).toBe(200)
       await expect(refresh).toBeEnabled()

@@ -36,7 +36,7 @@ for (const [name, route] of [
     await expect(banner.getByText('Live', { exact: true })).toBeVisible()
     await adjacentIdentity(page)
     await expect(banner.getByRole('link', { name: 'Oculyr Live Home', exact: true })).toBeVisible()
-    await expect(banner.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(banner.getByRole('button', { name: 'Tools', exact: true })).toBeVisible()
     await capture(page, info.outputPath(`branded-${name}.png`))
   })
 }
@@ -56,7 +56,7 @@ test('wordmark and Live label stay adjacent in Meta, desktop and narrow browser 
     await adjacentIdentity(page)
     await noOverflow(page)
     const label = (await page.getByRole('banner').getByText('Live', { exact: true }).boundingBox())!
-    const help = (await page.getByRole('button', { name: 'Help', exact: true }).boundingBox())!
+    const help = (await page.getByRole('button', { name: 'Tools', exact: true }).boundingBox())!
     expect(label.x + label.width).toBeLessThanOrEqual(help.x)
     await capture(page, info.outputPath(`adjacent-branding-${viewport.width}.png`))
   }

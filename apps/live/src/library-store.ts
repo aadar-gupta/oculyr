@@ -1,7 +1,6 @@
 import { ConnectError, GlassesClient } from '@oculyr/api-client'
 import type { GlassesConnection, GlassesPairing } from '@oculyr/api-client'
-import { cueLengthIssues } from '@oculyr/shared-types'
-import type { Folder, GlassesDevice, GlassesTextSummary, PairingTicket, Script } from '@oculyr/shared-types'
+import type { GlassesFolder, GlassesDevice, GlassesTextSummary, PairingTicket, Script } from '@oculyr/shared-types'
 
 export interface ConnectionStorage {
   read(): unknown
@@ -28,11 +27,14 @@ export interface LibrarySnapshot {
   readonly phase: 'disconnected' | 'restoring' | 'pairing' | 'exchanging' | 'connected' | 'error'
   readonly device: GlassesDevice | null
   readonly ticket: PairingTicket | null
-  readonly folders: readonly Folder[]
+  readonly folders: readonly GlassesFolder[]
   readonly texts: readonly GlassesTextSummary[]
   readonly folderId: string | null
   readonly foldersCursor: string | null
   readonly textsCursor: string | null
+  readonly currentFolder: GlassesFolder | null
+  readonly parentFolder: GlassesFolder | null
+  readonly locationState: 'idle' | 'ready' | 'unavailable'
   readonly script: Script | null
   readonly busy: boolean
   readonly issue: string | null
@@ -41,14 +43,18 @@ export interface LibrarySnapshot {
 }
 const empty = (): LibrarySnapshot => Object.freeze({
   phase: 'disconnected', device: null, ticket: null, folders: [], texts: [], folderId: null,
-  foldersCursor: null, textsCursor: null, script: null, busy: false, issue: null, storageIssue: null, cooldownUntil: 0,
+  foldersCursor: null, textsCursor: null, currentFolder: null, parentFolder: null, locationState: 'idle',
+  script: null, busy: false, issue: null, storageIssue: null, cooldownUntil: 0,
 })
+type LibraryLocation = Pick<LibrarySnapshot, 'folderId' | 'currentFolder' | 'parentFolder' | 'locationState'
+  | 'folders' | 'texts' | 'foldersCursor' | 'textsCursor'>
 /** All private library content lives only in this controller's current tab. */
 export class LibraryStore {
   readonly #client: GlassesClient
   readonly #storage: ConnectionStorage
   readonly #prepare: () => Promise<void>
   readonly #listeners = new Set<() => void>()
+  readonly #locations = new Map<string | null, LibraryLocation>()
   #snapshot = empty()
   #connection: GlassesConnection | null = null
   #pairing: GlassesPairing | null = null
@@ -64,6 +70,7 @@ export class LibraryStore {
     this.#client = client; this.#storage = storage; this.#prepare = prepare
   }
   getSnapshot = () => this.#snapshot
+  location(folderId: string | null): LibraryLocation | undefined { return this.#locations.get(folderId) }
   subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener) } }
   #publish(patch: Partial<LibrarySnapshot>) {
     this.#snapshot = Object.freeze({ ...this.#snapshot, ...patch })
@@ -79,6 +86,7 @@ export class LibraryStore {
   }
   #stop() {
     ++this.#generation
+    this.#locations.clear()
     this.#operation?.abort(); this.#operation = null
     this.#polling?.abort(); this.#polling = null
     clearTimeout(this.#timer); this.#timer = undefined
@@ -86,6 +94,7 @@ export class LibraryStore {
   }
   #failure(error: unknown) {
     if (error instanceof ConnectError && ['auth', 'forbidden', 'protocol'].includes(error.kind)) {
+      this.#locations.clear()
       this.#connection?.close(); this.#connection = null; this.#remove()
       this.#publish({ ...empty(), storageIssue: this.#snapshot.storageIssue,
         issue: 'The glasses connection is no longer available. Connect again.' })
@@ -203,28 +212,67 @@ export class LibraryStore {
     this.#publish({ phase: 'disconnected', ticket: null, busy: false })
     await pending?.cancel().catch(() => {})
   }
+  visit(folderId: string | null) {
+    if (this.#snapshot.phase !== 'connected') return
+    if (folderId === this.#snapshot.folderId && (this.#snapshot.busy || this.#snapshot.locationState !== 'idle')) return
+    const cached = this.#locations.get(folderId)
+    if (cached) {
+      this.#operation?.abort(); this.#operation = null
+      this.#publish({ ...cached, busy: false, issue: null, script: null })
+    } else void this.browse(folderId)
+  }
   async browse(folderId: string | null, more: 'folders' | 'texts' | null = null) {
-    if (!this.#connection || this.#snapshot.phase !== 'connected' || this.#snapshot.busy
+    if (!this.#connection || this.#snapshot.phase !== 'connected'
       || Date.now() < this.#snapshot.cooldownUntil) return
+    const previous = this.#snapshot
+    const same = folderId === previous.folderId
+    if (more && (!same || previous.busy || !(more === 'folders' ? previous.foldersCursor : previous.textsCursor))) return
     const generation = this.#generation; const connection = this.#connection
+    this.#operation?.abort()
     const operation = new AbortController(); this.#operation = operation
-    const same = folderId === this.#snapshot.folderId
+    const known = previous.folders.find(folder => folder.id === folderId)
+    const cached = this.#locations.get(folderId)
     this.#publish({ busy: true, issue: null, script: null,
-      ...(same ? {} : { folderId, folders: [], texts: [], foldersCursor: null, textsCursor: null }) })
+      ...(same ? {} : cached ?? { folderId, currentFolder: known ?? null,
+        parentFolder: known?.parentId === previous.currentFolder?.id ? previous.currentFolder : null,
+        locationState: 'idle', folders: [], texts: [], foldersCursor: null, textsCursor: null }) })
     try {
-      const folders = folderId === null && more !== 'texts'
-        ? await connection.folders(more === 'folders' ? this.#snapshot.foldersCursor : null, operation.signal) : null
-      const texts = more !== 'folders'
-        ? await connection.texts(folderId, more === 'texts' ? this.#snapshot.textsCursor : null, operation.signal) : null
-      if (generation !== this.#generation) return
-      const mergedFolders = folders ? more === 'folders' ? [...this.#snapshot.folders, ...folders.items] : folders.items : this.#snapshot.folders
-      const mergedTexts = texts ? more === 'texts' ? [...this.#snapshot.texts, ...texts.items] : texts.items : this.#snapshot.texts
+      const page = await connection.library({ folderId,
+        foldersCursor: more === 'folders' ? previous.foldersCursor : null,
+        textsCursor: more === 'texts' ? previous.textsCursor : null }, operation.signal)
+      if (generation !== this.#generation || operation.signal.aborted || this.#operation !== operation) return
+      if (more && previous.currentFolder?.parentId !== page.folder?.parentId) throw new ConnectError('conflict')
+      const seen = new Set<string>(folderId ? [folderId] : [])
+      let ancestor = page.parent
+      while (ancestor) {
+        if (seen.has(ancestor.id)) throw new ConnectError('protocol')
+        seen.add(ancestor.id)
+        const next = ancestor.parentId === null ? undefined : this.#locations.get(ancestor.parentId)?.currentFolder
+        ancestor = next ?? null
+      }
+      const mergedFolders = more === 'folders' ? [...previous.folders, ...page.folders.items]
+        : more === 'texts' ? previous.folders : page.folders.items
+      const mergedTexts = more === 'texts' ? [...previous.texts, ...page.texts.items]
+        : more === 'folders' ? previous.texts : page.texts.items
       if (new Set(mergedFolders.map(row => row.id)).size !== mergedFolders.length ||
         new Set(mergedTexts.map(row => row.id)).size !== mergedTexts.length) throw new ConnectError('protocol')
-      this.#publish({ folderId, folders: mergedFolders, texts: mergedTexts,
-        foldersCursor: folders ? folders.nextCursor : this.#snapshot.foldersCursor,
-        textsCursor: texts ? texts.nextCursor : this.#snapshot.textsCursor, busy: false })
-    } catch (error) { if (generation === this.#generation) this.#failure(error) }
+      const location: LibraryLocation = Object.freeze({ folderId, currentFolder: page.folder, parentFolder: page.parent,
+        locationState: 'ready', folders: Object.freeze(mergedFolders), texts: Object.freeze(mergedTexts),
+        foldersCursor: more === 'texts' ? previous.foldersCursor : page.folders.nextCursor,
+        textsCursor: more === 'folders' ? previous.textsCursor : page.texts.nextCursor })
+      this.#locations.delete(folderId); this.#locations.set(folderId, location)
+      if (this.#locations.size > 64) this.#locations.delete(this.#locations.keys().next().value!)
+      this.#publish({ ...location, busy: false })
+    } catch (error) {
+      if (generation !== this.#generation || operation.signal.aborted || this.#operation !== operation) return
+      if (error instanceof ConnectError && ['unavailable', 'conflict', 'invalid'].includes(error.kind)) {
+        this.#locations.delete(folderId)
+        this.#publish({ folders: [], texts: [], foldersCursor: null, textsCursor: null,
+          busy: false, locationState: 'unavailable',
+          issue: error.kind === 'conflict' ? 'This folder changed. Refresh to load its current contents.'
+            : 'This folder is no longer available. Choose its parent or the library root.' })
+      } else this.#failure(error)
+    } finally { if (this.#operation === operation) this.#operation = null }
   }
   async open(id: string) {
     if (!this.#connection || this.#snapshot.phase !== 'connected' || this.#snapshot.busy
@@ -233,22 +281,22 @@ export class LibraryStore {
     this.#publish({ busy: true, issue: null, script: null })
     try {
       const script = await this.#connection.text(id, operation.signal)
-      if (cueLengthIssues(script.cues).length) {
-        if (generation === this.#generation) this.#publish({ busy: false, issue: 'A line exceeds 80 characters. Split it in Studio before opening this text.' })
-        return false
-      }
       await this.#prepare()
       if (generation !== this.#generation || operation.signal.aborted || !this.#visible) {
-        if (generation === this.#generation) this.#publish({ busy: false })
+        if (generation === this.#generation && this.#operation === operation) this.#publish({ busy: false })
         return false
       }
       this.#publish({ script, busy: false })
       return true
-    } catch (error) { if (generation === this.#generation) this.#failure(error); return false }
+    } catch (error) {
+      if (generation === this.#generation && !operation.signal.aborted && this.#operation === operation) this.#failure(error)
+      return false
+    }
   }
   clearScript() {
     if (this.#snapshot.script || this.#snapshot.busy) {
       this.#operation?.abort()
+      this.#operation = null
       this.#publish({ script: null, busy: false })
     }
   }

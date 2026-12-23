@@ -19,6 +19,7 @@ interface FixtureClient {
     signOut(input: { scope: 'local' }): Promise<unknown>
   }
   rpc(name: string, input: Record<string, unknown>): Promise<FixtureResult<unknown>>
+  from(table: 'folders'): { insert(input: Record<string, unknown>): Promise<FixtureResult<unknown>> }
 }
 // Keep this Node-only adapter at a narrow runtime boundary. Importing the SDK's
 // browser WebAuthn declaration graph into the strict DOM test project conflicts
@@ -35,7 +36,8 @@ export const options = {
 export type Owner = {
   connectGlasses: (code: string) => Promise<string>
   revokeGlasses: (id: string) => Promise<void>
-  save: (type?: TextType, length?: number, firstText?: string) => Promise<Script>
+  folder: (parentId?: string | null) => Promise<{ id: string; name: string }>
+  save: (type?: TextType, length?: number, firstText?: string, folderId?: string | null) => Promise<Script>
   mutate: (script: Script) => Promise<void>
   lookup: (code: string) => Promise<HandoffCandidate>
   send: (script: Script, code: string) => Promise<HandoffReceipt>
@@ -51,7 +53,7 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
       const shell = url.origin === 'http://127.0.0.1:4177'
       const handoff = url.origin === options.projectUrl
         && (/^\/functions\/v1\/connect\/handoffs(?:\/[a-f0-9-]{36}\/(?:poll|consume|cancel))?$/.test(url.pathname)
-          || /^\/functions\/v1\/connect\/glasses\/(?:pairings(?:\/[a-f0-9-]{36}\/(?:poll|exchange|cancel))?|device|disconnect|folders|texts(?:\/[a-f0-9-]{36})?)$/.test(url.pathname))
+          || /^\/functions\/v1\/connect\/glasses\/(?:pairings(?:\/[a-f0-9-]{36}\/(?:poll|exchange|cancel))?|device|disconnect|library|folders|texts(?:\/[a-f0-9-]{36})?)$/.test(url.pathname))
       if (!shell && !handoff) { forbiddenRequests++; await route.abort('blockedbyclient') }
       else await route.continue()
     })
@@ -105,11 +107,17 @@ export const test = base.extend<{ owner: Owner; privateBoundary: void }>({
           return (await glasses!.approve(candidate, code)).id
         },
         async revokeGlasses(connection) { await glasses!.revoke(connection) },
-        async save(type = 'speech', length = 1201, firstText?: string) {
+        async folder(parentId = null) {
+          const folder = { id: randomUUID(), name: `Private folder ${randomUUID()}` }
+          const result = await user.from('folders').insert({ ...folder, owner_id: id, parent_id: parentId })
+          if (result.error) throw new Error('Local fixture folder save failed.')
+          return folder
+        },
+        async save(type = 'speech', length = 1201, firstText?: string, folderId = null) {
           const now = new Date().toISOString()
           const defaults = createDefaultPresets()
           return save({
-            id: randomUUID(), ownerId: id, folderId: null, title: `Private fixture ${randomUUID()}`,
+            id: randomUUID(), ownerId: id, folderId, title: `Private fixture ${randomUUID()}`,
             textType: type, description: 'Local private integration fixture', defaultMode: type === 'song' ? 'bpm' : 'manual',
             presets: { ...defaults, bpm: { ...defaults.bpm, bpm: 93, beatsPerCue: 0.5 },
               time: { ...defaults.time, durationMs: 1234.5 } },
@@ -208,6 +216,11 @@ export async function selectMode(page: Page, mode: 'BPM' | 'Manual' | 'Time') {
 }
 export async function home(page: Page) {
   await page.getByRole('banner').getByRole('link', { name: 'Oculyr Live Home', exact: true }).click()
+}
+export async function tools(page: Page, name: 'Settings' | 'Help') {
+  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+  if (name === 'Settings') await expect.poll(() => new URL(page.url()).pathname).toBe('/settings')
 }
 export async function performanceAction(page: Page, name: string) {
   const action = page.getByRole('button', { name, exact: true })

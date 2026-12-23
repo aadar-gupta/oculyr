@@ -73,6 +73,18 @@ export async function visitLive(page: Page, path: string) {
   if (stage === 'controls') await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
 }
 
+export async function toolAction(page: Page, name: 'Help' | 'Settings' | 'Dark surroundings') {
+  const tools = page.getByRole('button', { name: 'Tools', exact: true })
+  await tools.press('Enter')
+  const command = name === 'Dark surroundings'
+    ? await page.locator('.live-display').getAttribute('data-surroundings') === 'dark' ? 'Use light surroundings' : 'Use dark surroundings'
+    : name
+  const action = page.getByRole('menuitem', { name: command, exact: true })
+  await expect(action).toBeVisible()
+  await action.press('Enter')
+  if (name === 'Settings') await expect(page).toHaveURL('/settings')
+}
+
 export async function advancedField(page: Page, label: string) {
   const field = page.getByRole('textbox', { name: label, exact: true })
   for (let index = 0; index < 4 && !await field.isVisible(); index++) {
@@ -158,8 +170,8 @@ export async function adjustDial(page: Page, steps: number) {
 
 export async function headerAction(page: Page, name: 'Home' | 'Settings') {
   const header = page.getByRole('banner')
-  const button = name === 'Home' ? header.getByRole('link', { name: 'Oculyr Live Home', exact: true })
-    : header.getByRole('button', { name: 'Settings', exact: true })
+  if (name === 'Settings') { await toolAction(page, 'Settings'); return }
+  const button = header.getByRole('link', { name: 'Oculyr Live Home', exact: true })
   await button.focus()
   await button.press('Enter')
 }

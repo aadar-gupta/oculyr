@@ -3,7 +3,7 @@
 }
 
 .live-brand.live-brand-library {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .live-display {
   inline-size: var(--live-display-width);
@@ -80,7 +80,7 @@
   text-align: center;
 }
 
-.performance-status-announcement, .live-screen-title {
+.performance-status-announcement, .live-screen-title, .cue-full-text {
   position: absolute;
   inline-size: var(--uit-spacing-2xs);
   block-size: var(--uit-spacing-2xs);
@@ -171,6 +171,7 @@
 .live-context {
   grid-column: 1 / -1;
   grid-row: 2;
+  overflow-wrap: anywhere;
 }
 
 .live-identity {

@@ -1,16 +1,18 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
+import type { RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { HelpContext } from './help-context'
 import { useLive } from './context'
 import { HelpPopup } from './HelpPopup'
 
-export function useScreenHelp() {
+export function useScreenHelp(returnTo?: RefObject<ButtonHandle | null>) {
   const live = useLive()
   const location = useLocation()
   const { timing } = useContext(HelpContext)
   const [openFor, setOpenFor] = useState<string | null>(null)
-  const trigger = useRef<ButtonHandle>(null)
+  const defaultTrigger = useRef<ButtonHandle>(null)
+  const trigger = returnTo ?? defaultTrigger
   const restore = useRef(false)
   const open = openFor === location.key
   const path = location.pathname
@@ -75,7 +77,7 @@ export function useScreenHelp() {
       restore.current = false
       trigger.current?.getElement()?.focus({ preventScroll: true })
     }
-  }, [open])
+  }, [open, trigger])
 
   return {
     trigger,

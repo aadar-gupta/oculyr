@@ -1,3 +1,4 @@
+import { toolAction } from './fixtures.js'
 import { capture, expect, headerAction, noOverflow, pressButton, receiveSample, selectSyncMode, test } from './fixtures.js'
 
 test('receive contacts only its shell and configured handoff origin', async ({ page }) => {
@@ -57,7 +58,7 @@ test('waiting status polling stops while hidden and resumes without creating ano
 test('help and Settings pause waiting reads without replacing the session code', async ({ page }) => {
   await page.goto('/receive'); await page.getByRole('button', { name: 'Start session', exact: true }).click()
   const code = await page.getByTestId('session-code').innerText()
-  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await toolAction(page, 'Help')
   await page.getByRole('button', { name: 'Close help', exact: true }).click()
   await expect(page.getByTestId('session-code')).toHaveText(code)
   await headerAction(page, 'Settings'); await page.goBack()
@@ -93,16 +94,17 @@ test('surroundings toggle softens foregrounds while keeping the window black wit
   await expect(code).toBeVisible()
   const initialCode = await code.innerText()
   const initialColor = await code.evaluate(element => getComputedStyle(element).color)
-  const toggle = page.getByRole('button', { name: 'Dark surroundings', exact: true })
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await toggle.press('Enter')
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Tools', exact: true }).press('Enter')
+  await page.getByRole('menuitem', { name: 'Use dark surroundings', exact: true }).press('Enter')
+  await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', 'dark')
   await expect(code).toHaveText(initialCode)
   await expect(page.locator('.live-app')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
   await expect(code).toHaveCSS('color', 'rgb(188, 209, 200)')
-  await expect(toggle).toHaveAccessibleDescription('Dark surroundings selected. Activate for brighter text in light surroundings.')
-  await toggle.press('Enter')
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Tools', exact: true }).press('Enter')
+  const light = page.getByRole('menuitem', { name: 'Use light surroundings', exact: true })
+  await expect(light).toHaveAccessibleDescription('Dark surroundings selected. Activate for brighter text in light surroundings.')
+  await light.press('Enter')
+  await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', 'light')
   await expect(code).toHaveCSS('color', initialColor)
   await expect(page.locator('.live-app')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
 })

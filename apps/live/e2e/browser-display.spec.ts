@@ -1,3 +1,4 @@
+import { toolAction } from './fixtures.js'
 import type { Page } from '@playwright/test'
 import { capture, expect, headerAction, noOverflow, receiveSample, selectSyncMode, test } from './fixtures.js'
 
@@ -53,7 +54,7 @@ test('desktop playback and help remain inside the capped display across resize a
   await centeredDisplay(page)
   await expect(page.getByTestId('current-cue')).toHaveText(text)
   await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await toolAction(page, 'Help')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   const frame = (await page.locator('.live-frame').boundingBox())!

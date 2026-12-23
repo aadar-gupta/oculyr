@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { cuePreview } from './cue-preview'
 
 export const FittedCue = memo(function FittedCue({ text, maximum, primary = false }: {
   text: string; maximum: TextStyle; primary?: boolean
@@ -7,6 +8,7 @@ export const FittedCue = memo(function FittedCue({ text, maximum, primary = fals
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLElement | null>(null)
+  const visibleText = useMemo(() => primary ? text : cuePreview(text), [text, primary])
   const sizes = useMemo(() => {
     if (!primary) return maximum === TextStyle.META1 ? [TextStyle.META1] : [TextStyle.BODY2, TextStyle.META1]
     const all: TextStyle[] = [
@@ -55,7 +57,9 @@ export const FittedCue = memo(function FittedCue({ text, maximum, primary = fals
     <div ref={content} className="fitted-cue-content">
       <TextView ref={readout} as={primary ? 'h1' : 'p'} textStyle={sizes[level]}
         style={truncated ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' } : undefined}>
-        {primary ? <strong>{text}</strong> : text}
+        {primary ? <strong>{text}</strong> : visibleText !== text ? <>
+          <span aria-hidden="true">{visibleText}</span><span className="cue-full-text">{text}</span>
+        </> : text}
       </TextView>
     </div>
   </div>
