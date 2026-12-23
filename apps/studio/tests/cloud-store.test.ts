@@ -18,6 +18,79 @@ async function fixture() {
   return { store, transport, repository, expired }
 }
 describe('cloud workspace queue', () => {
+  it('reports folder status from the selected folder acknowledgement, not unrelated dirty writing', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Keep this text unsaved' })))
+    store.mutate(state => ({ ...state, folders: [{ id: id(20), ownerId: owner, name: 'Automatic folder',
+      parentId: null, createdAt: now, updatedAt: now }] }))
+    expect(store.folderStatus(id(20))).toBe('dirty')
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    const original = repository.saveFolder.bind(repository)
+    vi.spyOn(repository, 'saveFolder').mockImplementationOnce(async (...args) => { await held; return original(...args) })
+    const writing = vi.spyOn(repository, 'saveScript')
+    const saving = store.saveFolder(id(20))
+    expect(store.folderStatus(id(20))).toBe('saving')
+    release(); await saving
+    expect(store.folderStatus(id(20))).toBe('saved')
+    expect(store.textStatus(id(10))).toBe('dirty')
+    expect(writing).not.toHaveBeenCalled()
+    store.dispose()
+    expect(store.folderStatus(id(20))).toBe('loading')
+  })
+  it('shows failed folder saves without automatic retries or false saved claims', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    store.mutate(state => ({ ...state, folders: [{ id: id(20), ownerId: owner, name: 'Keep pending',
+      createdAt: now, updatedAt: now }] }))
+    const save = vi.spyOn(repository, 'saveFolder').mockRejectedValueOnce(new RepositoryError('network', 'Folder save unconfirmed'))
+    await store.saveFolder(id(20))
+    expect(store.folderStatus(id(20))).toBe('error')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save).toHaveBeenCalledTimes(1)
+    await store.saveFolder(id(20))
+    expect(store.folderStatus(id(20))).toBe('saved')
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+  it('keeps folder conflicts distinct from retryable failures', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    store.mutate(state => ({ ...state, folders: [{ id: id(20), ownerId: owner, name: 'Conflicting',
+      createdAt: now, updatedAt: now }] }))
+    const save = vi.spyOn(repository, 'saveFolder').mockRejectedValueOnce(new RepositoryError('conflict', 'Folder conflict'))
+    await store.saveFolder(id(20)); await store.saveFolder(id(20))
+    expect(store.folderStatus(id(20))).toBe('conflict')
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+  it('does not offer a name-save retry for a failed move of an already acknowledged folder', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    store.mutate(state => ({ ...state, folders: [20, 21].map(n => ({ id: id(n), ownerId: owner,
+      name: `Operation ${n}`, createdAt: now, updatedAt: now })) }))
+    await store.saveFolder(id(20)); await store.saveFolder(id(21))
+    vi.spyOn(repository, 'moveFolder').mockRejectedValueOnce(new RepositoryError('network', 'Move unconfirmed'))
+    await store.moveFolder(id(20), id(21))
+    expect(store.folderStatus(id(20))).toBe('attention')
+    expect(store.getSnapshot().workspace.folders[0]?.parentId).toBeNull()
+  })
+  it('does not label a newer in-flight folder rename saved by an earlier acknowledgement', async () => {
+    const { store, repository } = await fixture()
+    const now = nowIso()
+    store.mutate(state => ({ ...state, folders: [{ id: id(20), ownerId: owner, name: 'Earlier name',
+      createdAt: now, updatedAt: now }] }))
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    const original = repository.saveFolder.bind(repository)
+    vi.spyOn(repository, 'saveFolder').mockImplementationOnce(async (...args) => { await held; return original(...args) })
+    const saving = store.saveFolder(id(20))
+    store.mutate(state => ({ ...state, folders: state.folders.map(folder => ({ ...folder, name: 'Newer name' })) }))
+    release(); await saving
+    expect(store.folderStatus(id(20))).toBe('dirty')
+    expect(store.getSnapshot().workspace.folders[0]?.name).toBe('Newer name')
+    await store.saveFolder(id(20))
+    expect(store.folderStatus(id(20))).toBe('saved')
+  })
   it('saves nested folders independently and never saves unrelated dirty writing', async () => {
     const { store, repository, transport } = await fixture()
     const now = nowIso()

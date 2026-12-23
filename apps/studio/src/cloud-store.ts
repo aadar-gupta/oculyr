@@ -48,6 +48,16 @@ export class CloudStore implements StudioStorePort {
     if (this.#errors.has(`text:${id}`)) return 'error' as const
     return this.hasUnsavedChanges(id) ? 'dirty' as const : 'saved' as const
   }
+  folderStatus(id: string) {
+    if (!this.#loaded || this.#disposed) return 'loading' as const
+    if (this.#operations.has(`folder:${id}`)) return 'saving' as const
+    if (this.#conflicts.has(`folder:${id}`)) return 'conflict' as const
+    const current = this.#snapshot.workspace.folders.find(folder => folder.id === id)
+    const saved = this.#folders.get(id)
+    const matches = current && saved && folderSignature(current) === folderSignature(saved)
+    if (this.#errors.has(`folder:${id}`)) return matches ? 'attention' as const : 'error' as const
+    return matches ? 'saved' as const : 'dirty' as const
+  }
   hasUnsavedChanges(id?: string): boolean {
     if (!this.#loaded) return false
     const { scripts, folders } = this.#snapshot.workspace

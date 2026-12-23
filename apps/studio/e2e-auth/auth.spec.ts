@@ -673,9 +673,9 @@ test('nested folder rename and leaf deletion preserve unsaved writing without im
   })
   await page.getByRole('navigation', { name: 'Editor breadcrumb' }).getByRole('link', { name: 'Parent / Child', exact: true }).click()
   await page.getByRole('navigation', { name: 'Folder breadcrumb' }).getByRole('link', { name: 'Parent', exact: true }).click()
-  await page.getByRole('button', { name: 'Rename folder Child', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed child')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const title = page.getByRole('textbox', { name: 'Folder title Child', exact: true })
+  await title.focus(); await title.press('F2')
+  await title.fill('Renamed child'); await title.press('Enter')
   await expect(page.getByRole('button', { name: 'Delete folder Renamed child', exact: true })).toBeEnabled()
   const id = text.split('/').at(-1)!
   const before = (await accountRequest(page, `script_lines?script_id=eq.${id}&order=position`)).data as { text: string }[]
@@ -692,6 +692,120 @@ test('nested folder rename and leaf deletion preserve unsaved writing without im
   expect(writes).toBe(1)
   await page.reload(); await saved(page)
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Unsaved body')
+})
+
+test('card folder titles edit with double tap or keyboard and save without a Save folder control', async ({ page, isMobile }) => {
+  await signup(page)
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'New folder', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await saved(page)
+  }
+  await add('Inline folder'); await add('Existing sibling')
+  await expect(page.getByRole('button', { name: /^Save folder / })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Rename folder / })).toHaveCount(0)
+  const title = page.getByRole('textbox', { name: 'Folder title Inline folder', exact: true })
+  const card = page.locator('.folder-card').filter({ has: title })
+  await expect(card.getByRole('button', { name: 'Move folder Inline folder', exact: true })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Delete folder Inline folder', exact: true })).toBeVisible()
+  await expect(title).toHaveJSProperty('readOnly', true)
+  let writes = 0
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && new URL(request.url()).pathname.endsWith('/rest/v1/folders')) writes++
+  })
+  const path = page.url()
+  if (isMobile) { await title.tap(); await title.tap() }
+  else await title.dblclick()
+  await expect(title).toHaveJSProperty('readOnly', false)
+  await title.fill('Cancel this'); await title.press('Escape')
+  await expect(title).toHaveValue('Inline folder')
+  await title.press('F2'); await title.fill(' '); await title.press('Enter')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await title.press('Escape')
+  await title.press('Enter'); await title.fill('Existing sibling'); await title.press('Enter')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  expect(writes).toBe(0)
+  await title.press('Escape'); await title.press('F2'); await title.fill('Renamed inline'); await title.press('Enter')
+  const renamed = page.getByRole('textbox', { name: 'Folder title Renamed inline', exact: true })
+  await expect(page.getByRole('status', { name: 'Folder sync Renamed inline', exact: true })).toHaveText('Saved')
+  await expect(renamed).toBeFocused()
+  await renamed.press('Tab')
+  expect(writes).toBe(1)
+  await expect(page).toHaveURL(path)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.reload(); await saved(page)
+  await expect(renamed).toHaveValue('Renamed inline')
+})
+
+test('inline text titles remain drafts and on-card actions do not save unrelated writing', async ({ page }) => {
+  await signup(page)
+  const a = await create(page, 'Card project A', 'Saved A')
+  await create(page, 'Card project B', 'Saved B')
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('Pending B')
+  await library(page)
+  await page.getByRole('link', { name: /^Card project A / }).click()
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('Pending A')
+  await library(page)
+  let writes = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/rpc/save_script')) writes++
+  })
+  const title = page.getByRole('textbox', { name: 'Text title Card project A', exact: true })
+  await title.focus(); await title.press('F2'); await title.fill('Card renamed A'); await title.press('Tab')
+  const card = page.locator('.text-card').filter({ has: page.getByRole('textbox', { name: 'Text title Card renamed A', exact: true }) })
+  const move = card.getByRole('button', { name: 'Move text Card renamed A', exact: true })
+  await expect(move).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Delete Card renamed A', exact: true })).toBeVisible()
+  await move.click()
+  await page.getByRole('dialog', { name: 'Move text', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(move).toBeFocused()
+  expect(writes).toBe(0)
+  const id = a.split('/').at(-1)!
+  expect((await accountRequest(page, `scripts?id=eq.${id}&select=title`)).data).toEqual([{ title: 'Card project A' }])
+  expect((await accountRequest(page, `script_lines?script_id=eq.${id}&order=position&select=text`)).data).toEqual([{ text: 'Saved A' }])
+  await card.getByRole('button', { name: 'Save text Card renamed A', exact: true }).click()
+  await expect(card.getByRole('button', { name: 'Save text Card renamed A', exact: true })).toHaveCount(0)
+  expect(writes).toBe(1)
+  await expect(page.getByRole('button', { name: 'Save text Card project B', exact: true })).toBeVisible()
+  expect((await accountRequest(page, `scripts?id=eq.${id}&select=title`)).data).toEqual([{ title: 'Card renamed A' }])
+  expect((await accountRequest(page, `script_lines?script_id=eq.${id}&order=position&select=text`)).data).toEqual([{ text: 'Pending A' }])
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Save text Card project B', exact: true }).click()
+  await saved(page)
+  await page.reload(); await saved(page)
+  await expect(page.getByRole('textbox', { name: 'Text title Card renamed A', exact: true })).toHaveValue('Card renamed A')
+})
+
+test('failed folder title autosave stays unsaved and retries only through its explicit recovery action', async ({ page }) => {
+  await signup(page)
+  await page.getByRole('button', { name: 'New folder', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Before retry')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await saved(page)
+  let attempts = 0
+  await page.route('**/rest/v1/folders**', async route => {
+    if (route.request().method() !== 'PATCH') { await route.fallback(); return }
+    attempts++
+    await route.fulfill({ status: 503, headers: { 'access-control-allow-origin': 'http://127.0.0.1:4176' },
+      json: { code: 'unavailable', message: 'Synthetic folder failure' } })
+  })
+  const title = page.getByRole('textbox', { name: 'Folder title Before retry', exact: true })
+  await title.focus(); await title.press('Enter'); await title.fill('After retry'); await title.press('Enter')
+  await expect(page.getByRole('status', { name: 'Folder sync After retry', exact: true })).toHaveText('Not saved')
+  await expect(page.getByText('Keep this tab open until saved. Resolve any account warning before reloading.', { exact: true })).toBeVisible()
+  await page.clock.install(); await page.clock.runFor(10_000)
+  expect(attempts).toBe(1)
+  const recovery = page.getByRole('button', { name: 'Retry folder sync After retry', exact: true })
+  await expect(recovery).toBeVisible()
+  await page.unrouteAll({ behavior: 'wait' })
+  await recovery.click()
+  await expect(page.getByRole('status', { name: 'Folder sync After retry', exact: true })).toHaveText('Saved')
+  await expect(recovery).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Text library', exact: true })).toBeFocused()
+  await page.reload(); await saved(page)
+  await expect(page.getByRole('textbox', { name: 'Folder title After retry', exact: true })).toHaveValue('After retry')
 })
 
 test('unavailable folder routes show a safe return rather than another folder contents', async ({ page }) => {

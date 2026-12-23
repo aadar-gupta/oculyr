@@ -77,8 +77,7 @@
 .text-card, .folder-card { background: var(--panel-soft); border: 1px solid var(--border); border-radius: 16px; padding: 21px; min-width: 0; }
 .text-card:hover, .text-card:focus-within, .folder-card:hover, .folder-card:focus-within { border-color: color-mix(in srgb, var(--brand-mint) 42%, var(--border)); }
 .folder-card { position: relative; }
-.folder-card-link { display: block; border-radius: 4px; }
-.folder-card-link::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
+.folder-card-link { display: inline-flex; align-items: center; gap: 10px; border-radius: 4px; }
 .folder-card-link h3, .page-heading h1 { overflow-wrap: anywhere; }
 .folder-card > p { font-size: 12px; line-height: 1.7; margin-top: 8px; min-height: 42px; }
 .folder-delete-hint, .library-search-scope { font-size: 12px; margin-bottom: 16px !important; }
@@ -95,8 +94,8 @@
 .text-card-link p { color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 8px; min-height: 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .card-bottom { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-top: 22px; font-size: 10px; color: var(--muted); }
 .mode-pill { border: 1px solid var(--border); padding: 3px 8px; border-radius: 6px; color: var(--text); }
-.card-management { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 7px 6px 16px; }
-.card-management .text-action { font-size: 11px; color: var(--muted); }
+.card-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.studio-app .card-controls .icon-button { min-width: 40px; min-height: 40px; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 28px; }
 .glasses-settings { grid-column: 1 / -1; }
 .glasses-content { display: grid; gap: 16px; min-width: 0; }
@@ -123,6 +122,19 @@
 .compact-select { display: grid; gap: 3px; color: var(--muted); font-size: 11px; }
 .studio-app :is(input, textarea, select) { width: 100%; min-width: 0; color: var(--text); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 13px; }
 .studio-app :is(input, textarea)::placeholder { color: var(--muted); }
+.studio-app .card-title-input {
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+  background: transparent;
+  border-color: transparent;
+  text-overflow: ellipsis;
+  touch-action: manipulation;
+}
+.studio-app .card-title-input:not([readonly]) { background: var(--page); border-color: var(--border); padding-inline: 8px; }
+.studio-app .card-title-input[aria-invalid="true"] { border-color: var(--danger); }
+.card-title-issue { display: block; line-height: 1.5; }
+.folder-card > .folder-sync-warning, .folder-card > .folder-delete-hint { min-height: 0; font-size: 11px; margin-block: 10px 0 !important; }
 .studio-app textarea { resize: vertical; line-height: 1.65; overflow-wrap: anywhere; }
 .studio-app select { min-height: 40px; }
 .studio-app .selected { border-color: var(--focus); background: var(--mint-surface); }
