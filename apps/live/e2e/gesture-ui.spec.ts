@@ -14,12 +14,14 @@ test('session entry does not request a camera or offer arbitrary URL input', asy
 
 test('a non-positioned Select and system Back preserve the cue and release does not activate the next control', async ({ page }) => {
   await startManual(page)
+  await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
   const reader = page.getByRole('region', { name: 'Performance cues' })
   await reader.press('ArrowRight')
   await reader.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 0, clientY: 0 })
   await reader.dispatchEvent('pointermove', { isPrimary: true, clientX: 100, clientY: 0 })
   await reader.dispatchEvent('click', { detail: 0 })
   await expect(page).toHaveURL(/\/controls$/)
+  await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
   await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
   await page.goBack()
   await expect(page).toHaveURL(/\/perform$/)

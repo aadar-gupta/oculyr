@@ -18,9 +18,10 @@ async function beginDrag(page: Page, ratio = 0.1, vertical = false) {
   return { surface, x, y, width: box!.width }
 }
 
-test('initial body opt-in enables relative drag but release never confirms playback', async ({ page }, info) => {
+test('body keeps default activation while browser pointer drag stays local and release never confirms playback', async ({ page }, info) => {
   await openTiming(page)
-  expect(await page.locator('body').evaluate(element => getComputedStyle(element).touchAction)).toBe('none')
+  await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+  await expect(page.getByTestId('timing-drag-surface')).toHaveCSS('touch-action', 'none')
   const { surface } = await beginDrag(page)
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '150 BPM')
   expect(await surface.evaluate(element => element.hasPointerCapture(Number(element.getAttribute('data-test-pointer'))))).toBe(true)

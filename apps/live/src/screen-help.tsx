@@ -41,7 +41,7 @@ export function useScreenHelp(returnTo?: RefObject<ButtonHandle | null>) {
       body = 'Continue starts playback with the current value. Tap sync measures a tempo or duration. Advanced opens exact timing, beats, offset and count-in. Done returns to the dial without starting playback.'
     } else {
       title = script.textType === 'song' ? 'Set BPM' : 'Set duration'
-      body = 'Swipe left or right, or drag the dial, to adjust the value. Select the circular checkmark to confirm and start playback. Options contains tap sync and advanced timing. BPM is a local clock, not automatic synchronization to external music.'
+      body = 'Swipe left or right to adjust the value. Browser pointer dragging is also available on the dial. Select the circular checkmark to confirm and start playback. Options contains tap sync and advanced timing. BPM is a local clock, not automatic synchronization to external music.'
     }
   } else if (script && path.endsWith('/bpm')) {
     title = 'Tempo setup'

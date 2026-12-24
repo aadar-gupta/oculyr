@@ -376,6 +376,7 @@
   min-inline-size: 0;
 }
 
+.timing-pointer-surface { touch-action: none; }
 .timing-dial { padding: var(--uit-spacing-small); }
 .timing-dial:focus-visible {
   outline: thin solid var(--uit-color-text-accent);

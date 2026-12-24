@@ -75,7 +75,7 @@ export function TimingDial({ mode, value, active, change, confirm }: {
   }, [active])
 
   return (
-    <div ref={surface} data-testid="timing-drag-surface"
+    <div ref={surface} className="timing-pointer-surface" data-testid="timing-drag-surface"
       onPointerDownCapture={event => {
         if (!active || document.hidden || !event.isPrimary || event.button !== 0) return
         drag.current.begin(event.pointerId, event.clientX, event.clientY,

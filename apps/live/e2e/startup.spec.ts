@@ -3,6 +3,25 @@ import { expect, headerAction, noOverflow, receiveSample, selectSyncMode, test }
 test.describe('nonblocking startup', () => {
   test.use({ serviceWorkers: 'block' })
 
+  test('initial HTML and the mounted library keep default input mode while the app bundle is delayed', async ({ page }) => {
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    await page.route('**/assets/mount-app-*.js', async route => {
+      await held
+      await route.continue()
+    })
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      expect(await page.locator('style[data-oculyr-startup]').textContent()).toContain('touch-action: auto')
+      await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+      await expect(page.getByRole('banner')).toHaveCount(0)
+      release()
+      await expect(page.getByRole('banner')).toBeVisible()
+      await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+      await expect(page.getByRole('button', { name: 'Connect glasses', exact: true })).toBeFocused()
+    } finally { release() }
+  })
+
   test('receiving and playback stay usable while the local font is delayed', async ({ page }) => {
     let release!: () => void
     const held = new Promise<void>(resolve => { release = resolve })

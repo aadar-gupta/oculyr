@@ -54,6 +54,7 @@ async function library(page: Page, surroundings: 'light' | 'dark') {
   const region = page.getByRole('region', { name: 'Saved library', exact: true })
   await expect(region.getByRole('button')).toHaveCount(12)
   await expect(region.getByRole('button').first()).toBeFocused()
+  await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
   await consumeFollowupClick(page)
   return region
 }
@@ -61,6 +62,35 @@ async function library(page: Page, surroundings: 'light' | 'dark') {
 export function libraryActivationCases() {
   for (const surroundings of ['light', 'dark'] as const) {
   test.describe(`${surroundings} row and action activation`, () => {
+    test('default input mode preserves folder Select, Tools Select and system Back', async ({ page }) => {
+      await page.goto('/')
+      if (surroundings === 'dark') await toolAction(page, 'Dark surroundings')
+      await page.getByRole('button', { name: 'Connect glasses', exact: true }).press('Enter')
+      approveSyntheticGlasses(page)
+      const list = page.getByRole('region', { name: 'Saved library', exact: true })
+      const folder = list.getByRole('button', { name: 'Speeches Folder', exact: true })
+      await expect(folder).toBeVisible()
+      await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+      await folder.focus()
+      await page.keyboard.down('Enter')
+      await expect(list).toBeVisible()
+      await page.keyboard.up('Enter')
+      await expect(page.getByRole('region', { name: 'Folder contents', exact: true })).toBeVisible()
+      await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+      await page.goBack()
+      await expect(folder).toBeFocused()
+      const tools = page.getByRole('button', { name: 'Tools', exact: true })
+      await tools.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
+      await expect(page.locator('body')).toHaveCSS('touch-action', 'auto')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await expect(tools).toBeFocused()
+      await expect(list).toBeVisible()
+      await expect(page).toHaveURL('/')
+    })
+
     for (const index of [0, 5, 11]) {
       test(`Select opens precisely text ${index + 1}, not its neighbor`, async ({ page }) => {
         const list = await library(page, surroundings)

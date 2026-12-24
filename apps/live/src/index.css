@@ -36,7 +36,7 @@ html {
 }
 
 body {
-  touch-action: none;
+  touch-action: auto;
   min-inline-size: 0;
   color-scheme: dark;
 }
