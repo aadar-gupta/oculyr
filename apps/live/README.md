@@ -69,7 +69,7 @@ No persistent local preview is left running. After a build, start one with `npm 
 
 ## Deployment
 
-Nested browsing requires the existing `20261222000300_glasses_hierarchy_read.sql` migration and hierarchy-aware Connect handler to be activated before releasing this UI. Their source is implemented/tested locally, but hosted activation has not been performed in this checkpoint. A frontend push alone does not activate that backend; do not release it against the old flat-only handler or claim production hierarchy verification from local tests.
+The production nested-browsing dependency was activated on 2026-12-24: `20261222000300_glasses_hierarchy_read.sql` is applied and the hierarchy-aware `connect` handler is ACTIVE at version 6. `connect-account` remains unchanged at version 5 with gateway JWT verification enabled. Schema/permissions and public non-authorizing HTTP checks passed; signed-in production hierarchy/playback still requires user confirmation. Future backend migrations/functions remain explicit approvals—a frontend push alone does not activate them.
 
 Cloudflare Pages project: `oculyr-live`; production branch: `main`; output: `apps/live/dist`.
 
@@ -85,7 +85,9 @@ Noto Sans Latin is self-hosted with its SIL license at `public/OFL-NotoSans.txt`
 
 ## Evidence and limitations
 
-The glasses backend was activated on 2026-12-21 with only migration `20261219000100_glasses_library.sql` and Connect function version 5. The signed-in hosted browser test verified code lookup, explicit approval, proof exchange, saved-library listings and remembered reload without another pairing, then confirmed revocation of its test connection. It did not download or play a full text, test browser-process restart persistence, exercise service workers, or use physical glasses.
+The initial glasses backend was activated on 2026-12-21 with only migration `20261219000100_glasses_library.sql` and Connect function version 5. The signed-in hosted browser test verified code lookup, explicit approval, proof exchange, saved-library listings and remembered reload without another pairing, then confirmed revocation of its test connection. It did not download or play a full text, test browser-process restart persistence, exercise service workers, or use physical glasses.
+
+The separately approved 2026-12-24 hierarchy activation added only the hierarchy-read migration and Connect version 6. Exact SQL/function/index/permission read-back and public CORS/method/auth-denial checks passed without using a production credential or reading private writing. Existing account-function artifact, credentials, Auth and origin settings were unchanged. Use **Refresh library** on an existing connection to confirm the private nested-library flow; this activation does not claim a new signed-in browser, simulator or physical-glasses playback test.
 
 Command-specific local results, historical failures and checkpoint limits are recorded in `../../docs/IMPLEMENTATION.md`. Local browser, simulator and physical-device evidence are distinct; no earlier failure is silently relabeled as passing.
 
