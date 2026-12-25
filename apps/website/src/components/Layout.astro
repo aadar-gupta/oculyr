@@ -31,8 +31,8 @@ const identity = { '@context': 'https://schema.org', '@type': 'WebSite', name: '
     <meta property="og:title" content={title}>
     <meta property="og:description" content={description}>
     <meta property="og:url" content={canonical}>
-    <meta property="og:image" content={new URL('/images/social.jpg', site).href}>
-    <meta property="og:image:alt" content="Concept photograph of black display glasses edged in mint light">
+    <meta property="og:image" content={new URL('/images/icon-dark.png', site).href}>
+    <meta property="og:image:alt" content="Oculyr eye logo">
     <meta name="twitter:card" content="summary_large_image">
     {canonical === site + '/' && <script type="application/ld+json" set:html={JSON.stringify(identity)} />}
     <ClientRouter />

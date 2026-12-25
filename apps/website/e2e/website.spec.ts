@@ -32,6 +32,34 @@ test('reduced motion applies theme colors atomically without inherited transitio
   }
 })
 
+test('Products uses one consistent caret and preserves native keyboard dropdown behavior', async ({ page, isMobile }) => {
+  await page.goto('/')
+  if (isMobile) {
+    const menu = page.locator('.mobile-nav')
+    await menu.locator('summary').click()
+    await expect(menu.getByRole('link', { name: 'Oculyr Studio', exact: true })).toBeVisible()
+    await menu.locator('summary').press('Escape')
+    await expect(menu).not.toHaveAttribute('open', '')
+    await expect(menu.locator('summary')).toBeFocused()
+    return
+  }
+  const products = page.locator('.products-menu')
+  const summary = products.locator('summary')
+  await expect(summary).toHaveAccessibleName('Products')
+  await expect(summary.locator('svg.menu-caret')).toHaveCount(1)
+  await expect(summary).toHaveCSS('list-style-type', 'none')
+  expect(await summary.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none')
+  await summary.focus(); await summary.press('Enter')
+  await expect(products).toHaveAttribute('open', '')
+  await expect(products.locator('.menu-caret')).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)')
+  await page.keyboard.press('Tab')
+  await expect(products.getByRole('link', { name: /Oculyr Live/ })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(summary).toBeFocused()
+  await expect(products).not.toHaveAttribute('open', '')
+  await expect(products.locator('.menu-caret')).toHaveCSS('transform', 'none')
+})
+
 test('public routes, loaded assets, accessible navigation and responsive layout', async ({ page }, info) => {
   const badAssets: string[] = []
   page.on('response', response => {
@@ -59,31 +87,74 @@ test('public routes, loaded assets, accessible navigation and responsive layout'
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
 })
 
-test('600px canvas with manual, time and BPM playback', async ({ page }) => {
-  await page.goto('/#demo')
-  const canvas = page.locator('[data-canvas]')
-  expect(await canvas.evaluate(el => [getComputedStyle(el).width, getComputedStyle(el).height])).toEqual(['600px', '600px'])
-  await page.getByRole('button', { name: 'Start playback' }).click()
-  await page.getByRole('button', { name: 'Next cue' }).click()
-  await expect(page.locator('[data-cue]')).toHaveText('Find your rhythm.')
-  await page.getByRole('button', { name: 'Previous cue' }).click()
-  await expect(page.locator('[data-cue]')).toHaveText('Take a breath.')
-  await page.getByLabel('Cue layout').selectOption('single')
-  await expect(page.locator('[data-next]')).toBeEmpty()
+test('YouTube loads only after keyboard consent and clears on client navigation', async ({ page }) => {
+  const external: string[] = []
+  await page.route('https://www.youtube-nocookie.com/**', async route => {
+    await route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Player fixture</title><body>Player fixture</body></html>' })
+  })
+  page.on('request', request => {
+    const hostname = new URL(request.url()).hostname
+    if (/youtube|ytimg|googlevideo|google\.com/.test(hostname)) external.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(external).toEqual([])
+  await expect(page.getByRole('link', { name: 'Watch on YouTube', exact: true }))
+    .toHaveAttribute('href', 'https://www.youtube.com/watch?v=4IFDHNcSiZo')
+  const load = page.getByRole('button', { name: /Load Oculyr Demo from YouTube/ })
+  await load.focus(); await load.press('Enter')
+  const frame = page.getByTitle('Oculyr Demo on YouTube', { exact: true })
+  await expect(frame).toHaveCount(1)
+  await expect(frame).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/4IFDHNcSiZo?autoplay=0&playsinline=1&rel=0')
+  await expect(frame).not.toHaveAttribute('allow', /autoplay|camera|microphone/)
+  await expect(frame).toBeFocused()
+  await expect.poll(() => external.length).toBe(1)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Contact', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Contact', exact: true })).toBeVisible()
+  await expect(frame).toHaveCount(0)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Oculyr', exact: true }).click()
+  await expect(load).toBeVisible()
+  await expect(frame).toHaveCount(0)
+  expect(external).toHaveLength(1)
+})
 
-  const synchronization = page.getByRole('combobox', { name: 'Synchronization', exact: true })
-  await synchronization.selectOption('time')
-  await page.getByLabel('Seconds per cue').fill('1')
-  await page.getByRole('button', { name: 'Start playback' }).click()
-  await expect(page.locator('[data-count]')).toHaveText('2 / 4', { timeout: 3000 })
-  await page.getByRole('button', { name: 'Simulate select' }).click()
-  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+test('product previews and changelogs link to contact and the third-party listing accessibly', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('[data-demo]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'See what a cue feels like.', exact: true })).toHaveCount(0)
+  for (const product of ['studio', 'live']) {
+    await expect(page.locator(`#${product} .app-preview`)).toHaveAttribute('role', 'img')
+    await expect(page.locator(`#${product} img`)).toHaveCount(0)
+  }
+  await page.locator('#studio').getByRole('link', { name: /What’s new in Studio/ }).click()
+  await expect(page.locator('#studio .change-list>li')).toHaveCount(5)
+  await expect(page.locator('#live .change-list>li')).toHaveCount(5)
+  await expect(page.locator('#studio')).toContainText('8679b08')
+  await expect(page.locator('#live')).toContainText('e6cfdc1')
+  await page.getByRole('navigation', { name: 'Product changelogs' }).getByRole('link', { name: 'Live updates', exact: true }).click()
+  await expect(page).toHaveURL(/\/changelog#live$/)
+  for (const path of ['/changelog', '/contact', '/studio', '/live']) {
+    await page.goto(path)
+    for (const theme of ['dark', 'light']) {
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.getByRole('button', { name: 'Switch color theme' }).click()
+    }
+  }
+  await expect(page.getByRole('link', { name: 'View on MetaGlassApps', exact: true }))
+    .toHaveAttribute('href', 'https://metaglassapps.com/app/oculyr-live')
+  await page.goto('/contact')
+  await expect(page.getByRole('link', { name: 'oculyr.app@gmail.com', exact: true }))
+    .toHaveAttribute('href', 'mailto:oculyr.app@gmail.com')
+})
 
-  await synchronization.selectOption('bpm')
-  await page.getByLabel('BPM', { exact: true }).fill('300')
-  await page.getByLabel('Beats per cue').fill('4')
-  await page.getByRole('button', { name: 'Start playback' }).click()
-  await expect(page.locator('[data-count]')).toHaveText('2 / 4', { timeout: 3000 })
-  await page.getByRole('button', { name: 'Reset' }).click()
-  await expect(page.locator('[data-count]')).toHaveText('1 / 4')
+test('synchronization guide retains the timing calculator without the retired cue demo', async ({ page }) => {
+  await page.goto('/guides/synchronization')
+  await page.getByLabel('Tempo (BPM)', { exact: true }).fill('120')
+  await page.getByLabel('Beats per cue', { exact: true }).fill('1.5')
+  await expect(page.locator('output')).toHaveText('0.75 seconds per cue')
+  await page.getByLabel('Tempo (BPM)', { exact: true }).fill('0')
+  await expect(page.locator('output')).toHaveText('Enter BPM from 1 to 300 and positive beats.')
+  await expect(page.locator('[data-demo]')).toHaveCount(0)
 })

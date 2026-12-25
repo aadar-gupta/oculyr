@@ -1,4 +1,11 @@
 export const site = 'https://oculyr.app'
+export const contactEmail = 'oculyr.app@gmail.com'
+export const demoVideo = {
+  id: '4IFDHNcSiZo',
+  url: 'https://www.youtube.com/watch?v=4IFDHNcSiZo',
+  embed: 'https://www.youtube-nocookie.com/embed/4IFDHNcSiZo?autoplay=0&playsinline=1&rel=0',
+} as const
+export const liveListing = 'https://metaglassapps.com/app/oculyr-live'
 export const apps = {
   studio: 'https://studio.oculyr.app',
   live: 'https://live.oculyr.app',
@@ -15,10 +22,10 @@ export const products = [
 ] as const
 export const guides = [
   ['Studio', '/guides/studio', 'Write, organize and save your texts.'],
-  ['Live', '/guides/live', 'Receive a text and run a performance.'],
+  ['Live', '/guides/live', 'Browse saved writing and run a performance.'],
   ['Synchronization', '/guides/synchronization', 'Choose a mode and calculate cue duration.'],
   ['Gestures', '/guides/gestures', 'Navigate and control playback.'],
-  ['Sharing', '/guides/sharing', 'Move a saved text into a Live session.'],
+  ['Connect glasses', '/guides/sharing', 'Approve read-only access to your saved library.'],
 ] as const
 
 // Format from Meta's web-app publishing reference. Keep the QR in sync.

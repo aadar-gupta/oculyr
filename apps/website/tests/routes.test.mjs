@@ -2,6 +2,8 @@ import { strict as assert } from 'node:assert'
 import { statSync } from 'node:fs'
 import { test } from 'node:test'
 import { renderPage, routes } from '../src/render.ts'
+import { changes } from '../src/changelog.ts'
+import { contactEmail, demoVideo, liveListing } from '../src/config.ts'
 
 const root = new URL('../public/', import.meta.url)
 
@@ -16,6 +18,71 @@ test('all 18 pages have unique SEO and one primary heading', () => {
     assert.equal(page.canonical, 'https://oculyr.app/' + key)
     assert.equal([...page.html.matchAll(/<h1>/g)].length, 1)
   }
+})
+
+test('product histories are dated, ordered and link to source commits', () => {
+  const html = renderPage('changelog').html
+  assert.match(html, /id="studio"/)
+  assert.match(html, /id="live"/)
+  assert.match(html, /not independently verified deployment dates/)
+  for (const product of ['studio', 'live']) {
+    assert.ok(changes[product].length >= 5)
+    let previous = '9999-12-31'
+    for (const change of changes[product]) {
+      assert.ok(change.date <= previous)
+      previous = change.date
+      assert.ok(change.title && change.summary && change.commits.length)
+      for (const hash of change.commits) {
+        assert.match(hash, /^[0-9a-f]{7}$/)
+        assert.equal(new Date(change.date).toISOString().slice(0, 10), change.date)
+        assert.ok(html.includes(`https://github.com/aadar-gupta/oculyr/commit/${hash}`))
+      }
+    }
+    assert.ok(renderPage(product).html.includes(`/changelog#${product}`))
+    assert.ok(renderPage('').html.includes(`/changelog#${product}`))
+  }
+})
+
+test('current guides explain account authority, selected saves and memory-only writing', () => {
+  for (const key of ['', 'live', 'studio', 'install', 'getting-started', 'guides/studio', 'guides/live', 'guides/sharing']) {
+    const { html } = renderPage(key)
+    assert.match(html, /Connect glasses|Connect your glasses/i)
+    assert.doesNotMatch(html, /Send to Live|<strong>Start session<\/strong>/)
+  }
+  assert.match(renderPage('guides/sharing').html, /all saved files and folders/)
+  assert.match(renderPage('guides/sharing').html, /cannot erase text already downloaded/)
+  assert.match(renderPage('guides/studio').html, /Moving a text saves that text’s pending writing and settings/)
+  assert.match(renderPage('guides/studio').html, /Other drafts stay unsaved/)
+  assert.match(renderPage('guides/live').html, /Private library listings, texts and playback are never stored there/)
+})
+
+test('demo and product previews do not load third parties or retired imagery in initial markup', () => {
+  const { html } = renderPage('')
+  assert.match(html, /data-load-video/)
+  assert.ok(html.includes(`data-video-url="${demoVideo.embed}"`))
+  assert.ok(html.includes(`href="${demoVideo.url}"`))
+  assert.doesNotMatch(html, /<iframe|data-demo|See what a cue feels like|rel="preconnect"/)
+  assert.match(html, /Sample Studio library preview/)
+  assert.match(html, /Sample Live performance preview/)
+  for (const key of Object.keys(routes)) {
+    const page = renderPage(key).html
+    assert.doesNotMatch(page, /\/images\/(?:glasses(?:-small)?\.webp|stage\.webp|speaker\.webp|social\.jpg)/)
+    assert.doesNotMatch(page, /(?:src|srcset)="https:\/\/(?:i\.ytimg|www\.youtube)/)
+    assert.doesNotMatch(page, /Concept imagery|concept photograph|\/#demo"/i)
+  }
+  for (const key of ['live', 'install']) {
+    assert.ok(renderPage(key).html.includes(`href="${liveListing}"`))
+    assert.match(renderPage(key).html, /third-party app directory/)
+  }
+})
+
+test('contact and legal drafts provide the requested email without collecting a form', () => {
+  for (const key of ['contact', 'privacy', 'data-deletion']) {
+    assert.ok(renderPage(key).html.includes(`href="mailto:${contactEmail}"`))
+  }
+  assert.doesNotMatch(renderPage('contact').html, /<form/)
+  assert.match(renderPage('contact').html, /Do not send passwords/)
+  assert.match(renderPage('privacy').html, /not a promise of anonymous or tracking-free viewing/)
 })
 
 test('navigation destinations, fragments and images resolve locally', () => {

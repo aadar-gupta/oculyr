@@ -1,102 +1,20 @@
-import { createPlayback, cueSeconds } from './playback.mjs'
+import { cueSeconds } from './playback.mjs'
 
-const samples = {
-  song: ['Take a breath.', 'Find your rhythm.', 'Let the moment carry you.', 'Stay in sync.'],
-  speech: ['Welcome, everyone.', 'Let’s start with a question.', 'What can we make together?', 'Thank you for being here.'],
-}
-
-function initDemo(root, signal) {
-  const get = (key) => root.querySelector('[data-' + key + ']')
-  const field = (key) => get(key).value
-  const mode = () => field('mode')
-  const cues = () => samples[field('sample')]
-  const duration = () => mode() === 'manual' ? Infinity : 1000 * (
-    mode() === 'time' ? get('seconds').valueAsNumber : cueSeconds(get('bpm').valueAsNumber, get('beats').valueAsNumber)
-  )
-  const playback = createPlayback(() => cues().length, duration)
-  const viewport = get('viewport')
-  const resize = () => viewport.style.setProperty('--canvas-scale', String(viewport.clientWidth / 600))
-  const observer = new ResizeObserver(resize)
-  observer.observe(viewport)
-  resize()
-  let lastCue = -1
-  let lastState = ''
-  let lastSample = ''
-
-  function render() {
-    const { cue, state } = playback
-    const text = cues()
-    const layout = field('layout')
-    get('mode-label').textContent = { manual: 'Manual', bpm: 'BPM', time: 'Time' }[mode()]
-    get('previous').textContent = layout === 'context' ? text[cue - 1] ?? '' : ''
-    get('cue').textContent = text[cue]
-    get('next').textContent = layout === 'single' ? '' : text[cue + 1] ?? ''
-    get('status').textContent = { ready: 'Ready', playing: 'Playing', paused: 'Paused', finished: 'Finished' }[state]
-    get('count').textContent = (cue + 1) + ' / ' + text.length
-    root.querySelector('progress').value = cue + 1
-    get('play').textContent = { ready: 'Start playback', playing: 'Pause', paused: 'Resume', finished: 'Restart' }[state]
-    get('back').disabled = cue === 0
-    get('forward').disabled = cue === text.length - 1
-    if (cue !== lastCue || state !== lastState || field('sample') !== lastSample) {
-      get('announcement').textContent = get('status').textContent + '. Cue ' + get('count').textContent + '. ' + text[cue]
-      lastCue = cue
-      lastState = state
-      lastSample = field('sample')
-    }
-  }
-
-  function toggle() {
-    for (const key of mode() === 'bpm' ? ['bpm', 'beats'] : mode() === 'time' ? ['seconds'] : []) {
-      if (!get(key).reportValidity() || !get(key).value) {
-        get(key).focus()
-        return
-      }
-    }
-    playback.toggle()
-    get('controls').hidden = true
-  }
-
-  function change() {
-    get('bpm-fields').hidden = mode() !== 'bpm'
-    get('time-field').hidden = mode() !== 'time'
-    playback.reset()
-    get('controls').hidden = true
-    render()
-  }
-
-  for (const key of ['bpm', 'beats', 'seconds']) get(key).required = true
-  for (const key of ['sample', 'mode', 'bpm', 'beats', 'seconds']) get(key).addEventListener('input', change, { signal })
-  get('layout').addEventListener('change', render, { signal })
-  const controls = {
-    play: toggle,
-    reset: () => {
-      playback.reset()
-      get('controls').hidden = true
-    },
-    back: () => playback.move(-1),
-    forward: () => playback.move(1),
-    select: () => {
-      if (playback.state === 'playing') playback.toggle()
-      get('controls').hidden = false
-    },
-  }
-  for (const [key, action] of Object.entries(controls)) {
-    get(key).addEventListener('click', () => { action(); render() }, { signal })
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && playback.state === 'playing') {
-      playback.toggle()
-      render()
-    }
-  }, { signal })
-  const timer = setInterval(() => {
-    if (playback.state !== 'playing' || mode() === 'manual') return
-    const previousCue = playback.cue
-    playback.tick()
-    if (playback.cue !== previousCue || playback.state !== 'playing') render()
-  }, 75)
-  signal.addEventListener('abort', () => { observer.disconnect(); clearInterval(timer) }, { once: true })
-  change()
+function initVideo(button, signal) {
+  button.addEventListener('click', () => {
+    const shell = button.closest('[data-video-shell]')
+    if (!shell) return
+    const frame = document.createElement('iframe')
+    frame.title = 'Oculyr Demo on YouTube'
+    frame.src = button.dataset.videoUrl
+    frame.allow = 'encrypted-media; picture-in-picture; fullscreen'
+    frame.allowFullscreen = true
+    frame.referrerPolicy = 'strict-origin-when-cross-origin'
+    shell.replaceChildren(frame)
+    frame.focus()
+    // Stop the player when Astro leaves the page; don't retain playback off-screen.
+    signal.addEventListener('abort', () => frame.remove(), { once: true })
+  }, { signal, once: true })
 }
 
 function initCalculator(form, signal) {
@@ -145,8 +63,8 @@ function start() {
       if (!menu.contains(event.target)) menu.open = false
     }, { signal })
   }
-  document.querySelectorAll('[data-demo]').forEach((node) => initDemo(node, signal))
   document.querySelectorAll('[data-calculator]').forEach((node) => initCalculator(node, signal))
+  document.querySelectorAll('[data-load-video]').forEach((node) => initVideo(node, signal))
 }
 
 document.addEventListener('astro:page-load', start)
