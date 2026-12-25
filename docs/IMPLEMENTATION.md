@@ -1788,3 +1788,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Composited the supplied library preview into the existing glasses photo with responsive CSS. Used WebP copies of all five supplied screens across the homepage, Live page and guide. The lens is illustrative. Original PNGs remain local.
 - Grouped release notes by product with native disclosures, newest open, retaining source links and verification caveats.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 11 tests, build and 12 browser checks) and `git diff --check`. The browser preview required loopback permission. Inspected Chromium renders at 1320 and 390 pixels. No device verification or deployment.
+
+### Website onboarding and reference navigation
+
+- Product pages describe capabilities and link to setup. Getting started walks through one manual speech. Installation covers adding Live and links back to connection. Support hosts topic references and the former /guides index redirects there.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 browser checks) and `git diff --check`. Desktop and mobile Chromium verified the redirect and return to the connection step. Hosted behavior and device installation remain unverified.

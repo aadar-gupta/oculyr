@@ -1502,3 +1502,31 @@ td {
   max-width: 100%;
   min-width: 0;
 }
+
+.first-run {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+}
+
+.prose .first-run > li {
+  counter-increment: step;
+  position: relative;
+  padding: 22px 0 22px clamp(48px,6vw,74px);
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+.first-run > li::before {
+  content: counter(step,decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 1.35rem;
+}
+
+.first-run h2 {
+  color: var(--ink);
+  font-size: clamp(1.3rem,3vw,1.85rem);
+}

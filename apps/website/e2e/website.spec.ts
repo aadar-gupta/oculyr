@@ -159,3 +159,13 @@ test('synchronization guide retains the timing calculator without the retired cu
   await expect(page.locator('output')).toHaveText('Enter BPM from 1 to 300 and positive beats.')
   await expect(page.locator('[data-demo]')).toHaveCount(0)
 })
+
+test('old guide bookmarks reach support and installation returns to the connection step', async ({ page }) => {
+  await page.goto('/guides')
+  await expect(page).toHaveURL(/\/support\/?$/)
+  await expect(page.locator('main .guide-card')).toHaveCount(5)
+  await page.goto('/getting-started')
+  await page.getByRole('link', { name: 'installation steps', exact: true }).click()
+  await page.getByRole('link', { name: 'Connect your glasses', exact: true }).click()
+  await expect(page.locator('#connect-your-glasses')).toBeInViewport()
+})

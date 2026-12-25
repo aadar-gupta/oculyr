@@ -21,7 +21,7 @@ export function header() {
   return `<a href="#main" class="skip">Skip to content</a><header class="top"><div class="wrap top-inner">
   ${logo()}<nav aria-label="Main navigation" class="desktop-nav">
   <details class="products-menu"><summary>Products<svg class="menu-caret" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="dropdown">${products.map(p => `<a href="${p.href}"><strong>${p.name}</strong><small>${p.description}</small></a>`).join('')}</div></details>
-  <a href="/#how-it-works">How it works</a><a href="/changelog">Changelog</a><a href="/contact">Contact</a>
+  <a href="/getting-started">Getting started</a><a href="/changelog">Changelog</a><a href="/contact">Contact</a>
   </nav><div class="top-actions"><button type="button" class="theme" aria-label="Switch color theme" title="Switch color theme">◐</button>${openStudio()}${install()}</div>
   <details class="mobile-nav"><summary>Menu</summary><nav aria-label="Mobile navigation">
   ${products.map(p => `<a href="${p.href}">${p.name}</a>`).join('')}<a href="/#how-it-works">How it works</a><a href="/getting-started">Getting started</a><a href="/changelog">Changelog</a><a href="/support">Support</a><a href="/contact">Contact</a><a href="${apps.studio}">Open Studio</a><a href="/install">Get Oculyr</a></nav></details>
@@ -30,7 +30,7 @@ export function header() {
 
 const footerGroups = [
   ['Products', [['Oculyr Live', '/live'], ['Oculyr Studio', '/studio']]],
-  ['Resources', [['Installation', '/install'], ['Getting started', '/getting-started'], ['User guides', '/guides'], ['FAQ', '/faq'], ['Support', '/support'], ['Changelog', '/changelog']]],
+  ['Resources', [['Installation', '/install'], ['Getting started', '/getting-started'], ['FAQ', '/faq'], ['Support', '/support'], ['Changelog', '/changelog']]],
   ['Legal', [['Privacy Policy', '/privacy'], ['Terms of Service', '/terms'], ['Data Deletion', '/data-deletion'], ['Contact', '/contact']]],
   ['Apps', [['Open Studio', apps.studio], ['Open Live', apps.live]]],
 ] as const

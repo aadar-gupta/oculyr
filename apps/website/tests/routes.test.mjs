@@ -7,8 +7,8 @@ import { contactEmail, demoVideo, liveListing } from '../src/config.ts'
 
 const root = new URL('../public/', import.meta.url)
 
-test('all 18 pages have unique SEO and one primary heading', () => {
-  assert.equal(Object.keys(routes).length, 18)
+test('all 17 pages have unique SEO and one primary heading', () => {
+  assert.equal(Object.keys(routes).length, 17)
   const titles = new Set()
   for (const key of Object.keys(routes)) {
     const page = renderPage(key)
@@ -43,6 +43,19 @@ test('product histories are dated, ordered and link to source commits', () => {
   }
 })
 
+test('first run connects product overviews to the dedicated installation instructions', () => {
+  const first = routes['getting-started'].body
+  for (const product of ['studio', 'live']) {
+    assert.ok(first.includes(`href="/${product}"`))
+    assert.match(routes[product].body, /href="\/install"/)
+    assert.match(routes[product].body, /href="\/getting-started"/)
+  }
+  assert.match(first, /href="\/install"/)
+  assert.match(routes.install.body, /install-qr.png/)
+  assert.doesNotMatch(routes.install.body, /New text|Save text|Start a performance/)
+  assert.doesNotMatch(renderPage('').html, /href="\/guides"/)
+})
+
 test('current guides explain account authority, selected saves and memory-only writing', () => {
   for (const key of ['', 'live', 'studio', 'install', 'getting-started', 'guides/studio', 'guides/live', 'guides/sharing']) {
     const { html } = renderPage(key)
@@ -71,10 +84,10 @@ test('demo and product previews do not load third parties or retired imagery in 
     assert.doesNotMatch(page, /(?:src|srcset)="https:\/\/(?:i\.ytimg|www\.youtube)/)
     assert.doesNotMatch(page, /Concept imagery|concept photograph|\/#demo"/i)
   }
-  for (const key of ['live', 'install']) {
-    assert.ok(renderPage(key).html.includes(`href="${liveListing}"`))
-    assert.match(renderPage(key).html, /third-party app directory/)
-  }
+  const live = renderPage('live').html
+  assert.ok(live.includes(`href="${liveListing}"`))
+  assert.match(live, /third-party app directory/)
+  assert.ok(!routes.install.body.includes(liveListing))
 })
 
 test('contact and legal drafts provide the requested email without collecting a form', () => {

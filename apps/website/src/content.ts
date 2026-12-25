@@ -38,7 +38,7 @@ const timingModes = [
 ] as const
 
 const faq = [
-  ['How do I install Oculyr Live?', 'Use the Meta AI app’s developer installation path described in the <a href="/install">installation guide</a>.'],
+  ['How do I install Oculyr Live?', 'Follow the <a href="/install">installation guide</a>.'],
   ['Which glasses work with Live?', compatibility],
   ['Do I need an account?', 'Studio requires a verified account. Approve read-only library access through Connect glasses in Studio. Live does not need a separate account sign-in and can remember its revocable connection.'],
   ['Do I need Meta Neural Band?', 'Meta provides a touchpad input path for the navigation and selection actions Live handles. Physical fallback testing for this release remains pending.'],
@@ -50,10 +50,10 @@ const faq = [
 ] as const
 
 const journey = [
-  ['Write in Studio', 'Create a Song or Speech and turn your words into cues.', '/guides/studio'],
+  ['Write in Studio', 'Create a Song or Speech and turn your words into cues.', '/studio'],
   ['Set the pace', 'Choose BPM, Time or Manual to suit the performance.', '/guides/synchronization'],
   ['Connect your glasses', 'Review and approve read-only library access in Studio.', '/guides/sharing'],
-  ['Keep your words in sight', 'Browse saved writing in Live, load a text and begin.', '/guides/live'],
+  ['Keep your words in sight', 'Browse saved writing in Live, load a text and begin.', '/live'],
 ] as const
 
 export const home: Page = {
@@ -66,7 +66,7 @@ export const home: Page = {
     <img class="hero-lens" src="/images/live-view.webp" alt="" fetchpriority="high">
   </div>
   <div class="hero-note"><span>Designed for Meta Ray-Ban Display</span><span>Write. Organize. Perform.</span></div></div></section>
-  <section class="wrap band" id="watch-demo" aria-labelledby="video-title"><div class="section-heading"><p class="eyebrow">Oculyr in action</p><h2 id="video-title">Watch Oculyr Demo.</h2><p>See Oculyr in action in the demo from the Oculyr YouTube channel. Explore the current Studio and Live guides below for today’s controls.</p></div>
+  <section class="wrap band" id="watch-demo" aria-labelledby="video-title"><div class="section-heading"><p class="eyebrow">Oculyr in action</p><h2 id="video-title">Watch Oculyr Demo.</h2><p>See Oculyr in action in the demo from the Oculyr YouTube channel.</p></div>
     <div class="video-shell" data-video-shell><button type="button" class="video-consent" data-load-video data-video-url="${demoVideo.embed}" aria-describedby="video-privacy"><span class="video-play" aria-hidden="true">▶</span><span>Load Oculyr Demo from YouTube</span><small>No autoplay. You choose when to play.</small></button></div>
     <p class="micro" id="video-privacy">YouTube is not contacted until you load the player or follow the YouTube link. Loading the player connects to YouTube and is subject to its privacy practices.</p><div class="button-row">${link(demoVideo.url, 'Watch on YouTube')}${link('/getting-started', 'Explore the getting started guide')}</div></section>
   <section class="wrap band"><div class="section-heading"><p class="eyebrow">The Oculyr ecosystem</p><h2>Write here.<br>Perform there.</h2><p>Studio is where your words take shape. Live puts the cues you choose in your line of sight.</p></div>
@@ -86,52 +86,39 @@ export const pages: Record<string, Page> = {
     category: 'On your glasses', title: 'Oculyr Live', description: 'Run lyrics, speeches and performance cues on Meta Ray-Ban Display.',
     body: `<div class="button-row">${link('/install', 'Install Live', 'primary')}${openLive()}${link(liveListing, 'View on MetaGlassApps')}</div><p class="micro">MetaGlassApps is a third-party app directory, not a Meta-operated store or an endorsement.</p>
     <figure class="product-figure">${liveImage()}<figcaption>${liveNote}</figcaption></figure>
-    ${section('See the words you prepared', '<p>Live loads one complete text and shows its cues on a wearable display. Use it for lyrics, rehearsal notes, presenter scripts and other short prompts.</p>')}
-    ${section('Connect once, choose what to perform', steps(connectionSteps))}
-    ${section('Run a performance', '<p>Open a saved Song for BPM or Manual, or a Speech for Manual or Time. Confirm timing when prompted. On the focused Manual cue, Right advances and Left reviews. Select on the cue pauses playback and opens Performance controls; choose Resume to continue.</p><p>Home or End session clears the loaded performance without disconnecting your account. Choose another saved text from the library when you are ready.</p>')}
-    ${section('Your library, one folder at a time', '<p>Browse immediate subfolders and texts, load more items explicitly and use Parent folder to go up the hierarchy. Refresh library reads saved changes; it never uploads local timing adjustments. Unsaved Studio drafts are not included.</p>')}
-    ${section('Shape the display', '<p>Open Tools for Settings, screen-specific Help and light/dark surroundings. Adjust cue layout, text size, alignment and colour in Live. Longer saved cues fit through supported smaller text styles; exceptionally large text can be visually abbreviated without changing the saved writing. Surroundings changes app contrast, not hardware brightness.</p>')}
-    ${section('Remember access, not private writing', '<p>Live can remember a revocable read-only connection. Saved lists, downloaded writing and playback state remain in memory. Once a complete text has loaded, playback works offline while the app stays open. Reloading loses that text; go online to load it again. Disconnect in Live or revoke access in Studio to stop future reads; neither can erase a copy already downloaded offline.</p>')}
-    ${section('Supported hardware', `<p>${compatibility}</p>`)}<div class="button-row">${link('/guides/live', 'Read the Live guide')}${link('/changelog#live', 'Live changelog')}</div>`,
+    ${section('Your library on your glasses', '<p>Connect glasses gives Live read-only access to your saved Studio files and folders. Pick a song or speech and Live downloads the whole text so you can perform offline.</p>')}
+    ${section('Follow your own pace', '<p>Advance each cue yourself, follow the beat of a song or set a duration for speech cues. Adjust text size, colour and layout without changing the saved text.</p>')}
+    <div class="button-row">${link('/getting-started', 'Getting started')}${link('/guides/live', 'Playback controls')}${link('/changelog#live', 'Live changelog')}</div>`,
   },
   studio: {
-    category: 'On your screen', title: 'Oculyr Studio', description: 'Write, organize and save performance texts. Approve read-only access for your glasses without saving unrelated drafts.',
-    body: `<div class="button-row">${link(apps.studio, 'Open Studio', 'primary')}${link('/guides/studio', 'Learn how to use Studio')}</div>
+    category: 'On your screen', title: 'Oculyr Studio', description: 'Write and organize your performance in a browser. Studio needs a verified account and no installation.',
+    body: `<div class="button-row">${link(apps.studio, 'Open Studio', 'primary')}${link('/install', 'Install Live on glasses')}</div>
     <div class="product-detail"><div>
-    ${section('Write cue by cue', '<p>Create a Song or Speech and type or paste into the multiline editor. Each new line becomes a cue. Give the text a name and organize it in your library.</p>')}
-    ${section('Set timing before you go', '<p>Save a default mode and settings for the text. Songs can use BPM and beats per cue. Speeches can use a fixed duration. Manual is available for both.</p>')}
-    ${section('Keep your library in order', '<p>Browse nested folders with ancestry breadcrumbs. Open items from their cards, edit a title independently, or browse destinations in Move. On desktop, drag a folder onto another folder or an ancestor breadcrumb. Move remains available for keyboard and touch.</p>')}
-    ${section('Save one text, not every draft', '<p>Save text persists only the selected text’s writing and settings. Confirming a text move also saves that text, including its pending edits; the dialog explains this before confirmation. Other drafts stay unsaved. Folder creation, renaming and moves synchronize separately and never save writing. Failures remain visible for explicit recovery.</p>')}
-    ${section('Approve your glasses explicitly', '<p>Choose Connect glasses, enter the code shown by Live, review access and approve. Your glasses can then browse all saved files and folders with read-only access. Connecting does not save drafts. Rename or revoke a connection from Settings.</p>')}
-    </div><figure>${studioImage()}<figcaption>${studioNote}</figcaption></figure></div><div class="button-row">${link('/guides/sharing', 'Connect your glasses')}${link('/changelog#studio', 'Studio changelog')}</div>`,
+    ${section('Turn lines into cues', '<p>Write a song or speech with one cue per line. Set a tempo for lyrics, a duration for speech cues or leave the pace in your hands.</p>')}
+    ${section('Keep drafts separate', '<p>Organize texts in folders. Saving or moving a text saves only that text and its settings. Your other drafts stay unsaved.</p>')}
+    ${section('Control library access', '<p>Use Connect glasses to give Live read-only access to all saved files and folders. Revoke access in Settings at any time.</p>')}
+    </div><figure>${studioImage()}<figcaption>${studioNote}</figcaption></figure></div>
+    <div class="button-row">${link('/getting-started', 'Getting started')}${link('/guides/studio', 'Editing and library controls')}${link('/changelog#studio', 'Studio changelog')}</div>`,
   },
   install: {
     category: 'Setup', title: 'Install Oculyr Live', description: 'Check hardware compatibility and add Oculyr Live using Meta’s supported web app setup.',
     toc: true,
     body: `${section('Check compatibility', `<p>${compatibility}</p><p>Pair your glasses in the Meta AI mobile app and follow its software-update prompts. Use an internet connection for initial loading, Studio sign-in and content transfer.</p>`)}
     ${section('Add Live to the glasses', `<p>Follow Meta’s current web app installation instructions for developer testing, including account verification and Developer Mode requirements. Public Explore listing status for Oculyr remains unverified. Menu labels can vary by Meta AI version.</p>${steps(['Follow the current <a href="' + meta.setup + '">Meta Web Apps documentation</a> to prepare your glasses and Meta AI app.', 'In Meta AI, open the web app connection controls and add a web app.', 'Enter <code>' + apps.live + '</code>. Review and confirm the addition, then open Live from the glasses’ app grid.'])}<p>The public installation QR adds the Live web app. It does not approve access to your Studio account or transfer private writing.</p><figure class="install-qr">${img('install-qr.png', 'Meta AI setup QR for Oculyr Live', 410, 410)}<figcaption>Installation link only. Use Meta’s supported QR workflow and review the Oculyr Live name and URL before confirming.</figcaption></figure><div class="button-row">${link(metaInstallLink, 'Add Live in Meta AI', 'primary')}${openLive()}${link(meta.help, 'Meta setup FAQ')}</div>`)}
-    ${section('Open Studio', `<p>Create or sign in to a verified Studio account to open the workspace.</p>${openStudio()}`)}
-    ${section('Prepare a text', '<p>Choose New text, give it a name, choose Song or Speech and paste or type your words. Use one line per cue. Set the available playback mode and choose Save text.</p>')}
-    ${section('Find the app listing', `<p>Oculyr Live is listed on MetaGlassApps, a third-party app directory. This listing is separate from Meta’s own review or store availability. Follow Meta’s current setup requirements for your device.</p>${link(liveListing, 'Oculyr Live on MetaGlassApps')}`)}
-    ${section('Connect Studio and Live', steps(connectionSteps) + '<p><a href="/guides/sharing">Review account linking and code troubleshooting</a>.</p>')}
-    ${section('Start a performance', '<p>After Live loads the text, choose the mode and confirm timing if prompted. In Manual, use Right on the focused cue to advance. Select on the cue pauses playback and opens controls. Choose Resume to continue. End the session when finished.</p><p><a href="/getting-started">Walk through your first performance</a> or <a href="/support">troubleshoot installation</a>.</p>')}`,
+    <p>Already see Live in your app grid? <a href="/getting-started#connect-your-glasses">Connect your glasses</a> or <a href="/getting-started">start with a practice text</a>.</p>
+    <p>For installation problems, visit <a href="/support">Support</a>.</p>`,
   },
   'getting-started': {
-    category: 'First performance', title: 'Getting started', description: 'Prepare a four-line practice text and take it from Studio to Live.',
-    toc: true,
-    body: `${appLinks()}
-    ${section('Know the two apps', '<p>Studio is your writing and timing workspace. Live connects with read-only access to your saved library, then loads one complete text for independent playback.</p>')}
-    ${section('Check and install your glasses', '<p>Pair Meta Ray-Ban Display in Meta AI and follow the <a href="/install">installation steps</a>. Open Live and choose Connect glasses, unless an existing connection has already restored your library.</p>')}
-    ${section('Create your first text', `<p>Sign in to Studio, select <strong>New text</strong>, name it First Light and choose Speech. Paste these four lines into the editor.</p>${practice}<p>Studio should show four cues. Choose Save text to store it in your library.</p>`)}
-    ${section('Choose timing', '<p>Choose Manual for the first run. For a paced run, choose Time and enter five seconds per cue. Save the text again. For a Song, choose BPM and set tempo and beats per cue.</p>')}
-    ${section('Connect and open your text', steps(connectionSteps) + '<p>Open First Light in Live and choose Manual for your first run.</p>')}
-    ${section('Navigate your first performance', '<p>Put focus on the displayed cue. With Neural Band, pinch index finger and thumb to select. With the glasses touchpad, use a single-finger tap to select. Select opens performance controls. Use the rightward band swipe or forward touchpad swipe to advance the focused Manual cue.</p><p>Open the <a href="/guides/gestures">gesture reference</a> for previous and next controls.</p>')}
-    ${section('Pause, restart or finish', '<p>To pause playback, select the focused cue. Choose Resume in performance controls to continue. After the last cue, choose Restart to return to the first cue. Home or End session clears the loaded text.</p>')}
-    ${section('Troubleshoot', '<p>If the connection code expires, start a fresh connection request in Live. If approval is uncertain, use Studio’s explicit status controls before trying again. If timing looks wrong, check the text type and mode, then review <a href="/guides/synchronization">timing</a> or <a href="/support">support</a>.</p>')}${appLinks()}`,
+    category: 'First performance', title: 'Getting started', description: 'Take a four-line speech from your browser to your glasses.',
+    body: `<ol class="first-run">
+      <li><h2>Write a practice speech</h2><p>Open <a href="/studio">Oculyr Studio</a> and sign in with a verified account. Choose <strong>New text</strong>, name it First Light and select <strong>Speech</strong>. Paste these four lines.</p>${practice}<p>Choose <strong>Manual</strong> and select <strong>Save text</strong>. Wait for the saved status.</p></li>
+      <li><h2>Add Live to your glasses</h2><p>Follow the <a href="/install">installation steps</a> for Meta Ray-Ban Display. Open <a href="/live">Oculyr Live</a> from the app grid.</p></li>
+      <li id="connect-your-glasses"><h2>Connect your glasses</h2><p>Choose <strong>Connect glasses</strong> in Live. Enter the nine-character code under <strong>Connect glasses</strong> in Studio. Review the request before approving read-only access to all saved files and folders. If you already see your library, skip this step.</p><a href="/guides/sharing">Help with account access</a></li>
+      <li><h2>Run through First Light</h2><p>Open First Light in Live and choose <strong>Manual</strong>. With the cue focused, swipe forward on the touchpad or right with Neural Band to advance. Choose <strong>End session</strong> when you finish.</p><a href="/guides/gestures">Explore playback gestures</a></li>
+    </ol>`,
   },
-  guides: { category: 'Resources', title: 'User guides', description: 'Learn Studio, Live, synchronization, wearable gestures and read-only account linking.', body: guideCards() },
   'guides/studio': {
-    category: 'User guide', title: 'Using Studio', description: 'Create and save texts, organize nested folders, configure timing and approve read-only glasses access.',
+    category: 'Reference', title: 'Using Studio', description: 'Create and save texts, organize nested folders, configure timing and approve read-only glasses access.',
     toc: true,
     body: `${openStudio()}
     ${section('Create or recover an account', '<p>On the Studio sign-in screen choose Create account, enter your email and password, then follow the confirmation email. Return to Sign in. Use Forgot password? if you lose access. The library opens after authentication.</p>')}
@@ -142,14 +129,14 @@ export const pages: Record<string, Page> = {
     ${section('Favourites and deletion', '<p>Use the star to mark a favourite, then Save text to persist it. Use the selected text’s delete action and confirm its title to remove it. Folder deletion is non-recursive: remove or move subfolders first. Deleting a leaf folder unfiles its direct texts without deleting their writing.</p>')}
     ${section('Set synchronization', '<p>In Oculyr Sync choose BPM or Manual for a Song, or Manual or Time for a Speech. Adjust BPM, beats per cue, optional count-in and start offset where shown. Tap to sync measures multiple taps. Confirm the measurement to use it, or reset and tap again. <a href="/guides/synchronization">See limits and examples</a>.</p>')}
     ${section('Save the selected text', '<p>Select Save text and wait for its saved status. Saving one text never saves other dirty texts. Newer edits made while a save is in flight remain unsaved until the next explicit Save. Confirmed text moves are the only move-triggered save exception; normal typing and navigation do not autosave writing.</p><p>If a save fails or there is a version conflict, keep the tab open and export your drafts before reloading. Resolve the account or version issue before retrying.</p>')}
-    ${section('Connect glasses', steps(connectionSteps) + '<p>Connecting, entering a code or approving access never saves writing. Live sees the acknowledged saved library only. Manage connected glasses from Settings; authorization is not the same as the device being online.</p><p><a href="/guides/sharing">Read the account-linking guide</a>.</p>')}
+    ${section('Connect glasses', '<p>Connecting, entering a code or approving access never saves writing. Live sees the acknowledged saved library only. Manage connected glasses from Settings; authorization is not the same as the device being online.</p><p><a href="/guides/sharing">Read the account-linking guide</a>.</p>')}
     ${section('Account and appearance', '<p>Use the Settings cog for account settings. Use the theme control to change the Studio appearance. Check your login before editing if the workspace reports an authentication or configuration problem.</p>')}${openStudio()}`,
   },
   'guides/live': {
-    category: 'User guide', title: 'Using Live', description: 'Connect to your saved library, load a complete text and control playback on a wearable display.',
+    category: 'Reference', title: 'Using Live', description: 'Connect to your saved library, load a complete text and control playback on a wearable display.',
     toc: true,
     body: `${openLive()}
-    ${section('Connect to your saved library', steps(connectionSteps) + '<p>If Live remembers an existing connection, it validates that connection online before showing the library. No separate account login is required on the glasses.</p>')}
+    ${section('Connect to your saved library', '<p>For a new connection, follow <a href="/guides/sharing">Connect glasses</a>. If Live remembers an existing connection, it validates that connection online before showing the library. No separate account login is required on the glasses.</p>')}
     ${section('Browse and load a text', '<p>Root shows root folders and unfiled texts. Each folder shows immediate subfolders and direct texts, with separate controls to load more items. Use Back for recent navigation or the named Parent folder destination to move up. An unavailable folder offers explicit recovery rather than silently showing unrelated items.</p><p>Open one saved text to download its complete snapshot. Use Refresh library for newly saved changes. Editing in Studio later does not rewrite a performance already loaded in Live.</p>')}
     ${section('Choose synchronization and timing', '<p>Select the available mode for the text type. Review the saved value on the timing dial. Move left or right to adjust. Open Options for Tap sync or Advanced, then select the circular checkmark to confirm and start playback. A configured count-in prepares you before the first cue.</p>' + timingGallery)}
     ${section('Control playback', `<p>After Manual starts, focus the cue. Right advances and Left reviews the previous cue. Select on the focused cue pauses playback and opens Performance controls in every mode. Choose Resume to continue, Adjust BPM or Adjust time to revisit automatic timing, or Use Manual or an available automatic mode to switch.</p><figure class="narrow-figure">${liveImage()}<figcaption>${liveNote}</figcaption></figure>`)}
@@ -159,7 +146,7 @@ export const pages: Record<string, Page> = {
     ${section('Before you go on', list(['Confirm the right text and first cue.', 'Check mode, timing and count-in.', 'Test Select and directional input.', 'Set a readable layout and text size.', 'Know where to find the performance controls and Home.']))}${openLive()}`,
   },
   'guides/synchronization': {
-    category: 'User guide', title: 'Synchronization', description: 'Calculate cue duration and choose BPM, Time or Manual timing.',
+    category: 'Reference', title: 'Synchronization', description: 'Calculate cue duration and choose BPM, Time or Manual timing.',
     toc: true,
     body: `${section('BPM mode', '<p>Set a tempo for the Song and choose how many beats to spend on each cue. The configured clock advances the cues. It does not listen to audio or detect the beat.</p><p><strong>Cue duration in seconds = 60 ÷ BPM × beats per cue.</strong> At 120 BPM, four beats take two seconds. BPM is 1–300, displayed as a whole number. Beats per cue can be fractional.</p>' + calculator())}
     ${section('Time mode', '<p>Choose an interval for Speech. Five seconds per cue advances every five seconds. The supported duration is 1–600 seconds. The standard dial offers 1–59 seconds and 1–10 whole minutes. Use Advanced for exact entry.</p>')}
@@ -169,7 +156,7 @@ export const pages: Record<string, Page> = {
     <a href="/#watch-demo">Watch Oculyr Demo</a>`,
   },
   'guides/gestures': {
-    category: 'User guide', title: 'Wearable gestures', description: 'Compare Neural Band and touchpad controls for Oculyr Live.',
+    category: 'Reference', title: 'Wearable gestures', description: 'Compare Neural Band and touchpad controls for Oculyr Live.',
     toc: true,
     body: `${section('Select and go back', `<div class="gesture-art"><figure><svg viewBox="0 0 220 110" role="img" aria-label="Two fingers meet at a pinch point"><path d="M22 86 Q48 90 86 57 Q103 40 110 51 M22 28 Q56 20 87 42 Q100 50 110 51" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><circle cx="118" cy="51" r="5" fill="currentColor"/></svg><figcaption>Neural Band · pinch to select</figcaption></figure><figure><svg viewBox="0 0 220 110" role="img" aria-label="A fingertip taps the glasses temple"><path d="M34 70 L185 54 Q196 54 200 69 L64 86 Z M116 14 L121 45" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="122" cy="56" r="4" fill="currentColor"/></svg><figcaption>Right-temple touchpad · tap to select</figcaption></figure></div>
     <table><thead><tr><th scope="col">Action</th><th scope="col">Neural Band</th><th scope="col">Glasses touchpad</th><th scope="col">In Live</th></tr></thead><tbody>
@@ -181,7 +168,7 @@ export const pages: Record<string, Page> = {
     ${section('Hardware verification', `<p>The default-input-mode change is a targeted mitigation, not proof that the reported physical Select/scroll issue is resolved. After updating, fully close Live and cold reopen, not just hide the display; this loses the in-memory performance. Retest index–thumb Select, thumb swipe and middle–thumb Back. The native shell owns Home and hide-display behavior. Browser tests do not certify gesture recognition or the touchpad-only journey. <a href="${meta.input}">Read Meta input and navigation documentation</a>.</p>`)}`,
   },
   'guides/sharing': {
-    category: 'User guide', title: 'Connect glasses to Studio', description: 'Explicitly approve revocable, read-only access to all saved texts and folders in your Studio account.',
+    category: 'Reference', title: 'Connect glasses to Studio', description: 'Explicitly approve revocable, read-only access to all saved texts and folders in your Studio account.',
     toc: true,
     body: `${section('Approve read-only library access', steps(connectionSteps))}
     ${section('Understand what you approve', '<p>Approval covers all saved files and folders in that verified account, not just the open text. It is read-only: Live cannot edit or save writing. Unsaved drafts are excluded, and code lookup or account approval never saves them. A device name is not proof of identity; verify the request you initiated.</p>')}
@@ -209,13 +196,14 @@ export const pages: Record<string, Page> = {
       ['I can’t sign in', 'Use Studio’s password reset flow with the address used for registration. Check for the confirmation or reset email before retrying.'],
       ['I want to delete my account', 'Read the <a href="/data-deletion">data deletion draft</a> for available self-service actions and request status.'],
     ]))}
+    ${section('Product reference', guideCards())}
     <p>If the issue persists, <a href="/contact">contact Oculyr</a>. Include device/software details, steps and visible error text, with private codes and script content removed.</p>`,
   },
   faq: { category: 'Resources', title: 'Frequently asked questions', description: 'Answers about installation, devices, accounts, pricing and playback.', body: details(faq) },
   contact: {
     category: 'Oculyr', title: 'Contact', description: 'Contact Oculyr for product questions, Studio and Live support, feedback, privacy and account requests.',
     body: `<section class="contact-card"><h2>Let’s talk Oculyr.</h2><p>Questions, feedback or something not working in Studio or Live? Email us.</p><a class="contact-email" href="mailto:${contactEmail}">${contactEmail}</a><p class="micro">Your email app opens when you choose this link. This website does not collect or submit a contact form.</p></section>
-    ${section('Support and feedback', '<p>Tell us whether you are using Studio or Live, your browser or glasses software version, what you expected and the steps that led to the issue. Screenshots with private details removed can help. You can also check the <a href="/support">support centre</a> and <a href="/guides">user guides</a>.</p>')}
+    ${section('Support and feedback', '<p>Tell us whether you are using Studio or Live, your browser or glasses software version, what you expected and the steps that led to the issue. Screenshots with private details removed can help. You can also check the <a href="/support">support centre</a>.</p>')}
     ${section('Privacy and account requests', '<p>Use the same address for privacy questions or an account-deletion request. Sending an email does not automatically delete an account; ownership verification and follow-up may be required. See the <a href="/data-deletion">data deletion draft</a> for current instructions.</p>')}
     ${section('Keep private information private', '<p>Do not send passwords, authentication links, pairing codes, credentials, private QR codes or private writing. Remove personal details from screenshots and recordings before attaching them. No response-time guarantee is offered.</p>')}`,
   },
