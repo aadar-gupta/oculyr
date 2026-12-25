@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions'
 import '@fontsource-variable/inter'
 import '../tailwind.css'
+import '../styles.css'
 import { site } from '../config'
 interface Props {
   title: string
@@ -25,7 +26,6 @@ const identity = { '@context': 'https://schema.org', '@type': 'WebSite', name: '
     <link rel="canonical" href={canonical}>
     <link rel="icon" type="image/png" href="/images/icon-dark.png" media="(prefers-color-scheme: dark)">
     <link rel="icon" type="image/png" href="/images/icon-light.png">
-    <link rel="stylesheet" href="/styles.css">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Oculyr">
     <meta property="og:title" content={title}>

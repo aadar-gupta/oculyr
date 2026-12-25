@@ -1803,3 +1803,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Replaced the sample Studio markup with seven redacted PNGs. The homepage shows the library, Studio shows the song editor, and the Studio and connection references show sign-in, speech editing, moving folders, approval and device settings. Each screenshot links to its full-resolution file. Creator credits remain visible.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 desktop/mobile browser checks) and `git diff --check`. Reviewed the homepage product cards in Chromium. No deployment.
+
+### Website stylesheet versioning and full-width product art
+
+- The public HTML required revalidation while /styles.css allowed four hours of caching. The fetched stylesheet matched dfca72f. The browser cache behind the reported screenshots was not inspected. Astro now bundles the CSS under a content-hashed URL. Studio fills its card and Live preserves the square screen over a full-width blurred background.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit and 14 browser checks) and `git diff --check`. Verified the emitted hashed stylesheet and reviewed desktop card rendering. No deployment or cache purge.

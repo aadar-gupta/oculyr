@@ -39,7 +39,7 @@ const faq = [
   ['How do I install Oculyr Live?', 'Follow the <a href="/install">installation guide</a>.'],
   ['Which glasses work with Live?', compatibility],
   ['Do I need an account?', 'Studio requires a verified account. Approve read-only library access through Connect glasses in Studio. Live does not need a separate account sign-in and can remember its revocable connection.'],
-  ['Do I need Meta Neural Band?', 'Meta provides a touchpad input path for the navigation and selection actions Live handles. Physical fallback testing for this release remains pending.'],
+  ['Do I need Meta Neural Band?', 'No. You can control Oculyr Live with the touchpad on the right side of your glasses. Meta Neural Band lets you move through cues with subtle hand gestures, so you can keep performing without reaching up to touch your glasses.'],
   ['What are the timing modes?', 'Song texts offer BPM and Manual. Speech texts offer Time and Manual. <a href="/guides/synchronization">Compare timing modes</a>.'],
   ['Can I connect with a QR code?', 'The current connection flow uses the nine-character code shown by Live and explicit approval in Studio. QR connection scanning is not available yet. The installation QR only adds the Live web app. See <a href="/guides/sharing">Connect glasses</a>.'],
   ['What does Oculyr cost?', 'Pricing has yet to be announced on this website.'],

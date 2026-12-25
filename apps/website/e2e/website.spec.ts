@@ -127,6 +127,14 @@ test('product previews and changelogs link to contact and the third-party listin
   await page.goto('/')
   await expect(page.locator('[data-demo]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'See what a cue feels like.', exact: true })).toHaveCount(0)
+  await expect(page.locator('link[href="/styles.css"]')).toHaveCount(0)
+  await expect(page.locator('.demo-feature')).toHaveCSS('display', 'grid')
+  await expect(page.locator('.hero-lens')).toHaveCSS('position', 'absolute')
+  for (const product of ['studio', 'live']) {
+    const card = page.locator(`#${product}`)
+    const width = await card.evaluate(element => element.clientWidth)
+    expect(await card.locator('.product-art img').evaluate(image => image.clientWidth)).toBe(width)
+  }
   await expect(page.locator('#studio img')).toHaveAttribute('src', '/images/studio/library.png')
   await expect(page.locator('#studio .studio-screen')).toHaveAttribute('href', '/images/studio/library.png')
   await expect(page.locator('#live img')).toHaveAttribute('src', '/images/live-song.webp')
