@@ -1813,3 +1813,15 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Confirmed the homepage and FAQ both explain that the side touchpad works independently and Neural Band offers subtle hands-down gestures. No new hardware testing was performed.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (12 unit and 14 browser checks) and `git diff --check`.
+
+### Studio self-service deletion, optional email consent and compatibility
+
+- Added Settings → Your account → Delete account with an irreversible-loss warning, export reminder, cancellation and current-password confirmation. An isolated in-memory Supabase login verifies the same user before dispatch. The database restricts deletion to the signed owner with a verified account and a live password session created within two minutes. Direct deletion of the Auth row cascades through account-owned data and glasses access. The UI only reports success on acknowledgement. Provider backups, operational logs, exports and already downloaded copies are outside this transaction.
+- Signup and Settings share one optional checkbox for notifications, promotions and product updates. The migration initializes existing accounts to false, defaults new accounts to false, and isolates changes from writing, profile and theme saves. No optional email sender was introduced. The private consent row is authoritative after signup. Verification and recovery are unaffected.
+- Added an on-demand compatibility dialog above both Studio headers. No Live frontend changes.
+- Passed `npm test` (714), `npm run typecheck:tests`, `npm run lint --workspaces --if-present`, `npm run build` (both apps, rerun separately after Vite lock contention), `npm run test:browser:studio` (24), `npm run test:browser:studio:auth` (36 safeguards, 98 browser checks including reauthentication, cancellation, deletion and both consent changes), and `git diff --check`. Passed `npm run test:db` (773 pgTAP checks plus concurrency tests) and `npm run db:stop`. Local database evidence covers cross-account isolation, nested writing, delivery records, devices, connections, settings and consent. Hosted migrations and publishing require separate approval.
+
+### Website account guidance, compatibility and card styling
+
+- Updated Support, Contact, privacy and deletion information to direct users to current-password deletion in Studio. Replaced the compatibility button and installation section with a site-wide compact banner and keyboard-accessible dialog. Extended the video glow to cards and added 26px above the homepage FAQ link.
+- Passed `npm run check:website` (typecheck, lint, 12 unit tests, build, 16 desktop/mobile browser checks). Reviewed homepage rendering. Publish the instructions with the Studio release after both database migrations are active.
