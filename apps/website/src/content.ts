@@ -1,7 +1,7 @@
 import { apps, contactEmail, demoVideo, liveListing, meta, metaInstallLink } from './config.ts'
 import { changeList, latestChanges } from './changelog.ts'
 import { calculator } from './components/calculator.ts'
-import { livePreview, studioPreview } from './components/previews.ts'
+import { studioPreview } from './components/previews.ts'
 import { details, guideCards, icon, img, install, link, list, openLive, openStudio, section, steps } from './components/fragments.ts'
 
 export interface Page {
@@ -14,7 +14,12 @@ export interface Page {
 }
 
 const appLinks = () => `<div class="button-row">${openStudio()}${openLive()}</div>`
-const liveImage = livePreview
+const liveImage = () => img('live-song.webp', 'Sample Live performance preview showing cue three of five and playback controls', 1280, 1280)
+const timingGallery = `<div class="live-gallery">
+  ${img('live-bpm.webp', 'Select BPM synchronization for a song', 1280, 1280)}
+  ${img('live-bpm-setup.webp', 'Choose Set BPM or Tap sync', 1280, 1280)}
+  ${img('live-set-bpm.webp', 'Adjust the tempo dial and confirm 120 BPM', 1280, 1280)}
+</div>`
 const studioImage = studioPreview
 const studioNote = 'Sample Studio library preview. Demo content, not a live account.'
 const liveNote = 'Sample Live performance preview. Demo content, not a device capture.'
@@ -56,6 +61,10 @@ export const home: Page = {
   description: 'Prepare lyrics, scripts and performance cues in Oculyr Studio. Bring them into your line of sight with Oculyr Live for Meta Ray-Ban Display.',
   body: `<section class="hero">
   <div class="wrap hero-inner"><div class="hero-copy"><p class="eyebrow"><span class="dot"></span> Studio to stage</p><h1>In sight.<br><span>In sync.</span></h1><p class="hero-description">Your words, your rhythm, your performance. Right in your line of sight.</p><div class="button-row">${install()}${openStudio()}</div></div>
+  <div class="hero-image" role="img" aria-label="Illustration of the Oculyr Live library in a glasses lens">
+    <img class="hero-frame" src="/images/glasses.webp" alt="">
+    <img class="hero-lens" src="/images/live-view.webp" alt="" fetchpriority="high">
+  </div>
   <div class="hero-note"><span>Designed for Meta Ray-Ban Display</span><span>Write. Organize. Perform.</span></div></div></section>
   <section class="wrap band" id="watch-demo" aria-labelledby="video-title"><div class="section-heading"><p class="eyebrow">Oculyr in action</p><h2 id="video-title">Watch Oculyr Demo.</h2><p>See Oculyr in action in the demo from the Oculyr YouTube channel. Explore the current Studio and Live guides below for today’s controls.</p></div>
     <div class="video-shell" data-video-shell><button type="button" class="video-consent" data-load-video data-video-url="${demoVideo.embed}" aria-describedby="video-privacy"><span class="video-play" aria-hidden="true">▶</span><span>Load Oculyr Demo from YouTube</span><small>No autoplay. You choose when to play.</small></button></div>
@@ -142,7 +151,7 @@ export const pages: Record<string, Page> = {
     body: `${openLive()}
     ${section('Connect to your saved library', steps(connectionSteps) + '<p>If Live remembers an existing connection, it validates that connection online before showing the library. No separate account login is required on the glasses.</p>')}
     ${section('Browse and load a text', '<p>Root shows root folders and unfiled texts. Each folder shows immediate subfolders and direct texts, with separate controls to load more items. Use Back for recent navigation or the named Parent folder destination to move up. An unavailable folder offers explicit recovery rather than silently showing unrelated items.</p><p>Open one saved text to download its complete snapshot. Use Refresh library for newly saved changes. Editing in Studio later does not rewrite a performance already loaded in Live.</p>')}
-    ${section('Choose synchronization and timing', '<p>Select the available mode for the text type. Review the saved value on the timing dial. Move left or right to adjust. Open Options for Tap sync or Advanced, then select the circular checkmark to confirm and start playback. A configured count-in prepares you before the first cue.</p>')}
+    ${section('Choose synchronization and timing', '<p>Select the available mode for the text type. Review the saved value on the timing dial. Move left or right to adjust. Open Options for Tap sync or Advanced, then select the circular checkmark to confirm and start playback. A configured count-in prepares you before the first cue.</p>' + timingGallery)}
     ${section('Control playback', `<p>After Manual starts, focus the cue. Right advances and Left reviews the previous cue. Select on the focused cue pauses playback and opens Performance controls in every mode. Choose Resume to continue, Adjust BPM or Adjust time to revisit automatic timing, or Use Manual or an available automatic mode to switch.</p><figure class="narrow-figure">${liveImage()}<figcaption>${liveNote}</figcaption></figure>`)}
     ${section('Tools and display', '<p>Tools groups Settings, contextual Help and light/dark surroundings. Settings offers Layout, Text size, Alignment, Text colour and visibility of Progress, Cue counter, Timing indicator and Playback status. Surroundings changes contrast, not physical display brightness. Opening settings or help pauses playback; return and explicitly resume when ready.</p><p>Current cues fit through supported readable sizes. Adjacent previews visually shorten after 80 Unicode characters. At the smallest readable size an exceptionally large current cue may be visually abbreviated, but the full saved writing remains unchanged.</p>')}
     ${section('Restart, exit and recover', '<p>After playback finishes, choose Restart to return to the beginning. Home or End session clears the current text and local adjustments, not the account connection. Once a complete snapshot has loaded, playback works offline while Live stays open. Reloading or closing loses that performance; go online to browse and load a text again.</p>')}
@@ -211,10 +220,12 @@ export const pages: Record<string, Page> = {
     ${section('Keep private information private', '<p>Do not send passwords, authentication links, pairing codes, credentials, private QR codes or private writing. Remove personal details from screenshots and recordings before attaching them. No response-time guarantee is offered.</p>')}`,
   },
   changelog: {
-    category: 'Resources', title: 'Changelog', description: 'Public release notes for Oculyr Studio and Oculyr Live.',
-    body: `<p>Curated development changes from the project’s commit history. Dates reflect source commits, not independently verified deployment dates. Deployed versions can differ, and browser testing does not establish physical-glasses verification.</p>
-      <nav class="changelog-nav" aria-label="Product changelogs"><a class="button" href="#studio">Studio updates</a><a class="button" href="#live">Live updates</a></nav>
-      <section id="studio" aria-labelledby="studio-changes"><h2 id="studio-changes">Oculyr Studio</h2><p>Writing, organization and explicit account approval.</p>${changeList('studio')}</section>
-      <section id="live" aria-labelledby="live-changes"><h2 id="live-changes">Oculyr Live</h2><p>Saved-library browsing and independent wearable playback.</p>${changeList('live')}</section>`,
+    category: 'Resources', title: 'Changelog', description: 'What’s new in Studio and Live.',
+    body: `<nav class="changelog-nav" aria-label="Product changelogs"><a class="button" href="#studio">Studio updates</a><a class="button" href="#live">Live updates</a></nav>
+      <div class="release-grid">
+        <section id="studio" aria-labelledby="studio-changes"><h2 id="studio-changes">Oculyr Studio</h2>${changeList('studio')}</section>
+        <section id="live" aria-labelledby="live-changes"><h2 id="live-changes">Oculyr Live</h2>${changeList('live')}</section>
+      </div>
+      <p class="micro">Dates reflect source commits, not independently verified deployment dates. Browser tests don’t verify behavior on glasses.</p>`,
   },
 }

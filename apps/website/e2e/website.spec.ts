@@ -122,10 +122,11 @@ test('product previews and changelogs link to contact and the third-party listin
   await page.goto('/')
   await expect(page.locator('[data-demo]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'See what a cue feels like.', exact: true })).toHaveCount(0)
-  for (const product of ['studio', 'live']) {
-    await expect(page.locator(`#${product} .app-preview`)).toHaveAttribute('role', 'img')
-    await expect(page.locator(`#${product} img`)).toHaveCount(0)
-  }
+  await expect(page.locator('#studio .app-preview')).toHaveAttribute('role', 'img')
+  await expect(page.locator('#studio img')).toHaveCount(0)
+  await expect(page.locator('#live img')).toHaveAttribute('src', '/images/live-song.webp')
+  await expect(page.locator('.hero-frame')).toBeVisible()
+  await expect(page.locator('.hero-lens')).toBeVisible()
   await page.locator('#studio').getByRole('link', { name: /What’s new in Studio/ }).click()
   await expect(page.locator('#studio .change-list>li')).toHaveCount(5)
   await expect(page.locator('#live .change-list>li')).toHaveCount(5)

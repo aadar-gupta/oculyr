@@ -1782,3 +1782,9 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - The protected cancellation regression expected a fresh waiting session to have no session status after the previous `Session ended.` message cleared. The copy action had introduced an empty element with the status role. Copy feedback now uses a polite, atomic live region dedicated to clipboard announcements. The existing protected assertion and artifact safeguards remain unchanged, and the synthetic copy test asserts there is no session status before activation.
 - `npm run test:browser:live:session` passed all 35 report safeguards and all 15 protected checks on a fresh stack. An earlier run failed separately at `fixtures.ts:156` in the shared session-start fixture, and the unchanged rerun passed. `node scripts/secret-redaction.mjs --scan-live-session-reports`, the synthetic Live browser suite (143), 460 unit tests, workspace lint, test typechecks, both production builds, the pinned Meta structure validator, and `git diff --check` passed. No GitHub Actions run or deployment was triggered.
 - Suggested commit: `fix(live): separate clipboard announcements from session status`.
+
+### Website Live imagery and changelog
+
+- Composited the supplied library preview into the existing glasses photo with responsive CSS. Used WebP copies of all five supplied screens across the homepage, Live page and guide. The lens is illustrative. Original PNGs remain local.
+- Grouped release notes by product with native disclosures, newest open, retaining source links and verification caveats.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 11 tests, build and 12 browser checks) and `git diff --check`. The browser preview required loopback permission. Inspected Chromium renders at 1320 and 390 pixels. No device verification or deployment.

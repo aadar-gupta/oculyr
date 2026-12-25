@@ -9,8 +9,8 @@ export interface ProductChange {
 export const changes: Record<'studio' | 'live', readonly ProductChange[]> = {
   studio: [
     {
-      date: '2026-12-24', title: 'Drag folders. Save a text when you move it.',
-      summary: 'Drag folders onto another folder or an ancestor breadcrumb on desktop. Move remains available for keyboard and touch. Confirming a text move saves that text’s pending edits and settings; other drafts stay unsaved. Folder moves never save writing.',
+      date: '2026-12-24', title: 'Folder dragging and text moves',
+      summary: 'Drag folders onto a folder or breadcrumb on desktop, or use Move with a keyboard or touchscreen. Moving a folder leaves drafts untouched. Moving a text saves its edits and settings when you confirm.',
       commits: ['8679b08'],
     },
     {
@@ -64,12 +64,13 @@ export const changes: Record<'studio' | 'live', readonly ProductChange[]> = {
 }
 
 export function changeList(product: keyof typeof changes) {
-  return `<ol class="change-list">${changes[product].map(change => `<li><article>
+  return `<ol class="change-list">${changes[product].map((change, index) => `<li><details${index === 0 ? ' open' : ''}>
+    <summary>
     <time datetime="${change.date}">${new Date(change.date + 'T12:00:00Z').toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })}</time>
-    <h3>${change.title}</h3><p>${change.summary}</p>
+    <span>${change.title}</span></summary><p>${change.summary}</p>
     <p class="micro">Source ${change.commits.length === 1 ? 'commit' : 'commits'}: ${change.commits.map(hash =>
       `<a href="https://github.com/aadar-gupta/oculyr/commit/${hash}" aria-label="View source commit ${hash}"><code>${hash}</code></a>`).join(', ')}</p>
-  </article></li>`).join('')}</ol>`
+  </details></li>`).join('')}</ol>`
 }
 
 export function latestChanges() {

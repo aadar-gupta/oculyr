@@ -66,7 +66,8 @@ test('demo and product previews do not load third parties or retired imagery in 
   assert.match(html, /Sample Live performance preview/)
   for (const key of Object.keys(routes)) {
     const page = renderPage(key).html
-    assert.doesNotMatch(page, /\/images\/(?:glasses(?:-small)?\.webp|stage\.webp|speaker\.webp|social\.jpg)/)
+    if (key) assert.doesNotMatch(page, /glasses(?:-small)?\.webp/)
+    assert.doesNotMatch(page, /\/images\/(?:stage\.webp|speaker\.webp|social\.jpg)/)
     assert.doesNotMatch(page, /(?:src|srcset)="https:\/\/(?:i\.ytimg|www\.youtube)/)
     assert.doesNotMatch(page, /Concept imagery|concept photograph|\/#demo"/i)
   }
