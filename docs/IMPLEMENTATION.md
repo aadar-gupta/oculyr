@@ -1835,3 +1835,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 ### Website Live card screenshot
 
 - Used the supplied 1676 × 1016 screenshot on the homepage Live card with edge-to-edge cover sizing. The side margins crop slightly to align with Studio. The hero lens and guide images are unchanged. Passed `npm run check:website` including 12 unit and 16 desktop/mobile browser checks. Reviewed the rendered cards.
+
+### Scoped CI report guard
+
+- Updated the shared preflight test to verify the Live session dependency and scoped JavaScript quality check. Both report scanners and upload restrictions remain unchanged.
+- GitHub Actions run 51722669502 on 0a0900d passed Studio Auth, Live Sessions and Connect. Local validation passed 60 deployment and guard tests, 714 unit tests, workspace lint, both production builds, Studio Auth (98), Live Sessions (18), both independent report scans and Connect.
