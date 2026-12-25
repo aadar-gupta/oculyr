@@ -104,7 +104,28 @@ test('square demo is local and only Getting started embeds YouTube', async ({ pa
   expect(external).toEqual([])
   const video = page.locator('#how-it-works video')
   await expect(video).toBeVisible()
-  await video.evaluate((element: HTMLVideoElement) => element.play())
+  await expect(video).toHaveJSProperty('controls', false)
+  await expect(video).toHaveJSProperty('loop', true)
+  await expect(video).toHaveJSProperty('defaultMuted', false)
+  await page.getByRole('link', { name: 'Watch demo', exact: true }).first().click()
+  await expect(video).toHaveJSProperty('paused', false)
+  await expect(video).toHaveJSProperty('muted', false)
+  const showFraction = async (fraction: number) => {
+    await video.evaluate((element, ratio) => {
+      const rect = element.getBoundingClientRect()
+      window.scrollBy({ top: rect.top - innerHeight + rect.height * ratio, behavior: 'instant' })
+    }, fraction)
+  }
+  await showFraction(0.55)
+  await expect(video).toHaveJSProperty('paused', false)
+  await showFraction(0.45)
+  await expect(video).toHaveJSProperty('paused', true)
+  await video.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(video).toHaveJSProperty('paused', false)
+  await page.getByRole('button', { name: 'Mute demo', exact: true }).click()
+  await expect(video).toHaveJSProperty('muted', true)
+  await page.getByRole('button', { name: 'Unmute demo' }).click()
+  await expect(video).toHaveJSProperty('muted', false)
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0)
   await page.goto('/getting-started')
   await expect(page.getByRole('link', { name: 'Watch on YouTube', exact: true }))
@@ -195,4 +216,25 @@ test('compatibility is available from the banner on every page', async ({ page }
     await expect(button).toBeFocused()
     await expect(page.getByText('Check compatibility', { exact: true })).toHaveCount(0)
   }
+})
+
+test('demo retries muted only when the browser blocks audible autoplay', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted && !this.dataset.blocked) {
+        this.dataset.blocked = 'true'
+        return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'))
+      }
+      return play.call(this)
+    }
+  })
+  await page.goto('/')
+  const video = page.locator('#watch-demo video')
+  await video.scrollIntoViewIfNeeded()
+  await expect(video).toHaveAttribute('data-blocked', 'true')
+  await expect(video).toHaveJSProperty('muted', true)
+  await expect(video).toHaveJSProperty('paused', false)
+  await page.getByRole('button', { name: 'Unmute demo' }).click()
+  await expect(video).toHaveJSProperty('muted', false)
 })

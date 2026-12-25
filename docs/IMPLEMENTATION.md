@@ -1846,3 +1846,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 - Added Mermaid diagrams for app communication, glasses approval and playback. Rendered all three locally with Mermaid 11 in Chromium. Unit tests, production builds and workspace lint passed.
 
 - Moved editable Mermaid sources into `docs/diagrams/` and embedded their 2× PNG exports in the README. Visually reviewed all three renders.
+
+### Homepage square demo playback
+
+- Loop with sound when at least half of each dimension is visible below the sticky header. Pause when hidden or below threshold. Only mute/unmute is shown. Browser autoplay denial triggers a muted retry. Getting started remains unchanged.
+- Passed 714 unit tests, workspace lint, production builds and check:website including 18 desktop/mobile Chromium checks with simulated autoplay denial. Physical browsers may enforce additional playback restrictions.

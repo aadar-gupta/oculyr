@@ -65,10 +65,17 @@ export const home: Page = {
   </div>
   <div class="hero-note"><span>Designed for Meta Ray-Ban Display</span><span>Write. Organize. Perform.</span></div></div></section>
   <section class="wrap band" id="how-it-works"><div class="demo-feature"><div class="section-heading"><p class="eyebrow">How it works</p><h2>From first draft to first cue.</h2><p>Watch Live open a song, set the tempo and advance through the cues in 57 seconds.</p><a class="text-link" href="/getting-started">Try your first performance →</a></div>
-    <video id="watch-demo" aria-label="Oculyr Live song and tap sync demo" width="720" height="720" controls playsinline preload="none" poster="/images/demo-poster.jpg" src="/oculyr-demo.mp4">
+    <div id="watch-demo"><video aria-label="Oculyr Live song and tap sync demo" width="720" height="720" loop playsinline preload="none" poster="/images/demo-poster.jpg" src="/oculyr-demo.mp4">
       <track kind="captions" src="/oculyr-demo.vtt" srclang="en" label="English">
       <a href="/oculyr-demo.mp4">Watch the square demo</a>
-    </video></div><ol class="journey">${journey.map(([name, text, href]) => `<li><a href="${href}"><h3>${name}</h3><p>${text}</p><span aria-hidden="true">↗</span></a></li>`).join('')}</ol></section>
+    </video>
+    <button type="button" class="demo-sound" aria-label="Mute demo" hidden>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+        <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+        <path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+      </svg>
+    </button></div></div><ol class="journey">${journey.map(([name, text, href]) => `<li><a href="${href}"><h3>${name}</h3><p>${text}</p><span aria-hidden="true">↗</span></a></li>`).join('')}</ol></section>
   <section class="wrap band"><div class="section-heading"><p class="eyebrow">The Oculyr ecosystem</p><h2>Write here.<br>Perform there.</h2><p>Studio is where your words take shape. Live puts the cues you choose in your line of sight.</p></div>
   <div class="product-grid"><article class="product-card" id="live"><div class="product-art live-art">${img('live-finished.png', 'Live showing the final cue, a complete progress bar and the Restart button', 1676, 1016)}</div><div class="product-copy"><p class="eyebrow">On your glasses</p><h3>Oculyr Live</h3><p class="micro">${liveNote}</p><p>Your saved library, in sight. Browse nested folders, load a complete text and perform with BPM, Time or Manual timing.</p><ul class="product-highlights"><li>Revocable, read-only account connection</li><li>Local playback after the full text loads</li><li>Tools for Help, Settings and surroundings</li></ul><div class="button-row">${link('/live', 'Discover Live')}${openLive()}</div><a class="text-link product-updates" href="/changelog#live">What’s new in Live →</a></div></article>
   <article class="product-card" id="studio"><div class="product-art studio-art">${studioPreview('library')}</div><div class="product-copy"><p class="eyebrow">On your screen</p><h3>Oculyr Studio</h3><p>A home for your words. Write Songs and Speeches, arrange nested folders and save exactly the text you choose.</p><ul class="product-highlights"><li>Inline titles and desktop folder dragging</li><li>Per-text Save; confirmed text moves save that text</li><li>Explicit glasses approval and device management</li></ul><div class="button-row">${link('/studio', 'Discover Studio')}${link(apps.studio, 'Launch Studio')}</div><a class="text-link product-updates" href="/changelog#studio">What’s new in Studio →</a></div></article></div></section>

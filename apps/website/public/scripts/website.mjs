@@ -1,3 +1,4 @@
+import { playWhenVisible } from './visible-video.mjs'
 import { cueSeconds } from './playback.mjs'
 
 function initCalculator(form, signal) {
@@ -13,6 +14,26 @@ function initCalculator(form, signal) {
   }, { signal })
 }
 
+function initDemo(container, signal) {
+  const video = container.querySelector('video')
+  const sound = container.querySelector('.demo-sound')
+  const header = document.querySelector('.top')
+  const retryPlayback = playWhenVisible(video, header, signal)
+
+  function updateSound() {
+    sound.classList.toggle('has-sound', !video.muted)
+    sound.setAttribute('aria-label', video.muted ? 'Unmute demo' : 'Mute demo')
+  }
+
+  updateSound()
+  sound.hidden = false
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted
+    retryPlayback()
+  }, { signal })
+  video.addEventListener('volumechange', updateSound, { signal })
+}
+
 let active
 let theme = 'dark'
 try {
@@ -25,6 +46,8 @@ function start() {
   active = new AbortController()
   const { signal } = active
   document.documentElement.dataset.theme = theme
+  const demo = document.querySelector('#watch-demo')
+  if (demo) initDemo(demo, signal)
   const themeButton = document.querySelector('.theme')
   if (themeButton) {
     themeButton.setAttribute('aria-pressed', String(theme === 'light'))
