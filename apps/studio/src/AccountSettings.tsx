@@ -1,3 +1,5 @@
+import { DeleteAccount } from './DeleteAccount'
+import { EmailConsent } from './EmailConsent'
 import { useState } from 'react'
 import { useStudio } from './context'
 import { useAuth } from './auth-context'
@@ -27,5 +29,7 @@ export function AccountSettings() {
       {message && <p role="status">{message}</p>}
     </form>
     <p className="muted">Use Forgot password on the sign-in screen to reset your password. Signing out clears the in-memory workspace; issued access tokens remain valid until server expiry.</p>
+    <EmailConsent key={`email-${auth.epoch}`} />
+    <DeleteAccount key={`delete-${auth.epoch}`} />
   </section>
 }

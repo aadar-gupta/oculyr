@@ -280,3 +280,12 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-app *, .studio-app *::before, .studio-app *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+.account-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.55; }
+.account-section .danger { color: var(--danger); }
+.account-section button.danger { white-space: normal; border-color: currentColor; }
+.email-choice { display: flex; align-items: flex-start; gap: 10px; margin-block: 16px; font-size: 14px; line-height: 1.5; }
+.studio-app .email-choice input { width: 17px; height: 17px; margin: 2px 0; flex: none; }
+.compatibility-banner { display: flex; justify-content: center; background: var(--mint-surface); }
+.studio-app .compatibility-banner > button { min-height: 34px; padding: 5px 8px; font-size: 12px; color: var(--focus); flex-wrap: wrap; gap: 4px; }
+.compatibility-banner .studio-dialog p + p { margin-top: 14px; }

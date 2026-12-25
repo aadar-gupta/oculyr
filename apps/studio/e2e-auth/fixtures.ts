@@ -134,11 +134,14 @@ export async function emailLink(email: string, recovery = false): Promise<string
   }
   throw new Error('Local verification email timed out')
 }
-export async function signupPending(page: Page) {
+export async function signupPending(page: Page, optIn = false) {
   const email = `writer-${randomUUID()}@example.invalid`
   await page.goto('/auth/sign-up')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await password(page,true)
+  const choice = page.getByRole('checkbox', { name: /notifications, promotions and product updates/ })
+  await expect(choice).not.toBeChecked()
+  if (optIn) await choice.check()
   await page.getByRole('button', { name: 'Create account', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Check your email', exact: true })).toBeVisible()
   return email

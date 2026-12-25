@@ -1,3 +1,4 @@
+import { Compatibility } from './Compatibility'
 import { useCallback, useRef, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Glasses, Settings, Plus, Moon, Sun, Download, RefreshCw } from 'lucide-react'
@@ -59,6 +60,7 @@ function Shell() {
     <div className="studio-app" data-theme={selectedTheme} data-view={editing ? 'editor' : 'workspace'} data-workspace={studio.store.kind} data-save-state={studio.status} style={brandStyle}>
       <a className="skip-link" href="#studio-main">Skip to content</a>
       <div className="studio-stage">
+        <Compatibility />
         <header className="studio-topbar">
           <Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
             <img src="/oculyr-wordmark.webp" alt={BRAND.name} width={384} height={75} />

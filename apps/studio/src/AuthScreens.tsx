@@ -1,3 +1,5 @@
+import { Compatibility } from './Compatibility'
+import { EmailChoice } from './EmailConsent'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -8,6 +10,7 @@ import { DeveloperFooter } from './DeveloperFooter'
 
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return <div className="studio-app auth-app" data-theme="dark" style={brandStyle}>
+    <Compatibility />
     <header className="studio-topbar"><Link to="/library" className="studio-brand" aria-label="Oculyr Studio library">
       <img src="/oculyr-wordmark.webp" alt="Oculyr" width={384} height={75} /><span>STUDIO</span>
     </Link></header>
@@ -22,6 +25,7 @@ export function AuthScreens() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [optIn, setOptIn] = useState(false)
   const [confirmation, setConfirmation] = useState('')
   const [pending, setPending] = useState(false)
   const [issue, setIssue] = useState('')
@@ -49,7 +53,7 @@ export function AuthScreens() {
       const redirect = `${window.location.origin}/auth/callback`
       if (signup) {
         if (password !== confirmation) { setIssue('Passwords do not match.'); return }
-        const { error } = await auth.client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirect } })
+        const { error } = await auth.client.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirect, data: { email_opt_in: optIn } } })
         if (error) { setIssue('Account creation could not be completed. Check your details and try again.'); return }
         setPassword(''); setConfirmation('')
         navigate('/auth/check-email', { state: { email: email.trim() } })
@@ -96,9 +100,12 @@ export function AuthScreens() {
         {(signup || update) && <label className="field">Confirm password<input type="password" autoComplete="new-password" required
           minLength={12} maxLength={128} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label>}
       </>}
+      {signup && <EmailChoice checked={optIn} onChange={setOptIn} disabled={pending} />}
       <button className="primary auth-submit" disabled={pending} type="submit">{pending ? 'Please wait…' : signup ? 'Create account' : forgot ? 'Send recovery link' : update ? 'Update password' : 'Sign in'}</button>
     </form>}
-    {(issue || auth.message) && <p className="error-copy" role="alert">{issue || auth.message}</p>}
+    {auth.message === 'Account permanently deleted.' && !issue
+      ? <p role="status">{auth.message}</p>
+      : (issue || auth.message) && <p className="error-copy" role="alert">{issue || auth.message}</p>}
     {notice && <p role="status">{notice}</p>}
     {auth.storageIssue && <p className="muted">Session storage is unavailable. This session may be memory-only; recovery links may need to be requested again.</p>}
     <div className="auth-links">

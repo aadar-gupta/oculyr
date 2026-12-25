@@ -102,3 +102,12 @@ test('configuration failure remains accessible, responsive and makes no database
   await expect(page.getByRole('heading', { name: 'Cloud connection unavailable' })).toBeVisible()
   expect(databaseRequests).toEqual([])
 })
+
+test('compatibility opens on demand and returns focus', async ({ page }) => {
+  await page.goto('/')
+  const button = page.getByRole('button', { name: /Compatibility/ })
+  await button.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Glasses compatibility' })).toContainText('Meta Neural Band is optional')
+  await page.keyboard.press('Escape')
+  await expect(button).toBeFocused()
+})
