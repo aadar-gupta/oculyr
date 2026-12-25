@@ -4,8 +4,13 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./pairing-qr": { "types": "./dist/pairing-qr.d.ts", "import": "./dist/pairing-qr.js" },
+    "./pairing-scan": { "types": "./dist/pairing-scan.d.ts", "import": "./dist/pairing-scan.js" }
+  },
   "files": ["dist"],
   "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" },
-  "dependencies": { "@oculyr/shared-types": "0.1.0" }
+  "dependencies": { "@oculyr/shared-types": "0.1.0", "jsqr": "1.4.0", "qrcode": "1.5.4" },
+  "devDependencies": { "@types/qrcode": "1.5.6" }
 }

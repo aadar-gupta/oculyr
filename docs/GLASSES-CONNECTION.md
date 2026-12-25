@@ -165,3 +165,11 @@ No private screenshots, traces, HTML diagnostics or new report channels are
 permitted. Concurrent Sports source is outside this checkpoint's isolated
 validation baseline; consult the implementation evidence before claiming a
 combined working-tree CI result.
+
+## Studio QR pairing (shared codec only)
+
+[Meta's web app overview](https://developers.meta.com/wearables/web-apps/) now lists camera capture. [Meta's installation guidance](https://www.meta.com/help/ai-glasses/1472020155098207/) excludes camera access for web apps added by URL. The earlier blanket assumption that all glasses web apps lack camera access is outdated. Oculyr's camera permissions and supported capture method still need device verification.
+
+The Studio QR format is `oculyr-glasses:1:<canonical UUIDv4>`. It identifies a pending request. Scanning it grants no access. Never include a credential, proof, private text or URL. Live decodes a bounded frame locally. Server registration, expiration, binding to one Live request, explicit verified Studio approval and proof exchange must be wired before use.
+
+Both screens should offer **Not working? Try a manual connection code**. In Studio this opens the existing input. In Live it shows the grouped nine-character code. Before a scan the devices have no common request, so each can switch independently.

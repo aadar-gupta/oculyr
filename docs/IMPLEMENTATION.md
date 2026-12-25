@@ -1851,3 +1851,9 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Loop with sound when at least half of each dimension is visible below the sticky header. Pause when hidden or below threshold. Only mute/unmute is shown. Browser autoplay denial triggers a muted retry. Getting started remains unchanged.
 - Passed 714 unit tests, workspace lint, production builds and check:website including 18 desktop/mobile Chromium checks with simulated autoplay denial. Physical browsers may enforce additional playback restrictions.
+
+### Studio QR pairing — shared codec checkpoint
+
+- Implemented separate API client exports for SVG generation and local RGBA decoding with strict versioned request IDs. No network calls or pairing grants. Existing manual pairing is unchanged.
+- Passed 717 tests with coverage, package and workspace lint, test typechecking and both builds. Chromium rendered synthetic SVGs at 180 and 320 pixels and both decoded correctly. No simulator, hardware or camera permission verification.
+- Pending separate backend, Studio and Live checkpoints. The shared codec alone cannot connect devices.
