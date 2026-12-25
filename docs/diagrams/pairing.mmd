@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor User
+    participant Live as Live on glasses
+    participant API as Supabase
+    participant Studio as Studio in browser
+
+    User->>Live: Select Connect glasses
+    Live->>Live: Generate a private pairing proof
+    Live->>API: Start pairing with the proof hash
+    API-->>Live: Return an expiring pairing code
+    Live-->>User: Display the nine-character code
+    User->>Studio: Enter the code while signed in
+    Studio->>API: Look up the pending request
+    API-->>Studio: Return glasses details for review
+    alt User approves read-only access
+        User->>Studio: Confirm access to the saved library
+        Studio->>API: Approve the pairing request
+        Live->>API: Check status with the private proof
+        API-->>Live: Approved
+        Live->>API: Exchange proof for access
+        API-->>Live: Issue a revocable read-only credential
+    else Code expires without approval
+        API-->>Live: Pairing expired, no access granted
+    end

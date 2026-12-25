@@ -1,0 +1,19 @@
+flowchart TD
+    subgraph Studio
+        Draft["Edit a song or speech"] --> Save["Select Save text"]
+    end
+    Save -->|Selected text and expected version| Check{"Version matches?"}
+    Check -->|No| Conflict["Keep draft and show conflict"]
+    Conflict --> Draft
+    Check -->|Yes| Library[("Saved library in Supabase")]
+    Library -->|Read-only access| Browse
+
+    subgraph Live
+        Browse["Browse folders and texts"] --> Load["Load one complete text into memory"]
+        Load --> Kind{"Text type"}
+        Kind -->|Song| Song["BPM or Manual"]
+        Kind -->|Speech| Speech["Time or Manual"]
+        Song --> Play["Advance cues locally without network requests"]
+        Speech --> Play
+        Play -->|Home or End| Clear["Clear performance and keep account connection"]
+    end

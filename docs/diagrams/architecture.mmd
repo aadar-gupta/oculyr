@@ -1,0 +1,23 @@
+flowchart TB
+    Web["Oculyr website"]
+    Studio["Studio · browser"]
+    Live["Live · glasses"]
+    Web -.->|Open Studio| Studio
+    Web -.->|Install Live| Live
+
+    subgraph Supabase
+        Auth["Supabase Auth"]
+        Data["Data API"]
+        Account["connect-account"]
+        Device["connect"]
+        DB[("PostgreSQL")]
+        Data -->|Owner-scoped reads and writes| DB
+        Account -->|Verify account| Auth
+        Account -->|Approve or revoke glasses| DB
+        Device -->|Pair and read saved texts| DB
+    end
+
+    Studio -->|Sign in| Auth
+    Studio -->|Manage library| Data
+    Studio -->|Manage glasses| Account
+    Live -->|Request access and browse| Device

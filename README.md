@@ -6,6 +6,24 @@ Stay focused on your performance, not your prompts.
 
 **In sight. In sync.**
 
+## How the apps connect
+
+![Studio manages the saved library in Supabase. Live reads it through the Connect function.](docs/diagrams/architecture.png)
+
+[Mermaid source](docs/diagrams/architecture.mmd)
+
+## Connecting glasses to an account
+
+![Live displays a code. The signed-in user approves the glasses in Studio before Live receives read-only access.](docs/diagrams/pairing.png)
+
+[Mermaid source](docs/diagrams/pairing.mmd)
+
+## From draft to performance
+
+<img src="docs/diagrams/performance.png" alt="Studio saves one versioned text. Live downloads the complete text and advances cues locally." width="480">
+
+[Mermaid source](docs/diagrams/performance.mmd)
+
 ## Organizing writing in Studio
 
 - Browse nested folders and move items with the **Move** dialog.
