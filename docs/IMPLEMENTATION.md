@@ -1808,3 +1808,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - The public HTML required revalidation while /styles.css allowed four hours of caching. The fetched stylesheet matched dfca72f. The browser cache behind the reported screenshots was not inspected. Astro now bundles the CSS under a content-hashed URL. Studio fills its card and Live preserves the square screen over a full-width blurred background.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit and 14 browser checks) and `git diff --check`. Verified the emitted hashed stylesheet and reviewed desktop card rendering. No deployment or cache purge.
+
+### Website Neural Band FAQ
+
+- Confirmed the homepage and FAQ both explain that the side touchpad works independently and Neural Band offers subtle hands-down gestures. No new hardware testing was performed.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (12 unit and 14 browser checks) and `git diff --check`.
