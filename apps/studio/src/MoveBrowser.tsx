@@ -80,7 +80,7 @@ export function MoveBrowser({ kind, name, currentFolderId, movingFolderId, onClo
         Destination: <strong>{destination.path}</strong>
       </p>
       {location === currentFolderId && destination.available && <p className="muted">This {kind} is already in this location. Open a folder or use the breadcrumb to choose another.</p>}
-      <p className="muted">{kind === 'text' ? 'This changes the draft location only. Save text afterward to update Supabase.'
+      <p className="muted">{kind === 'text' ? 'Moving saves this text, including its pending edits. Other drafts stay unsaved.'
         : 'This moves the folder and its contents. Unsaved writing is not saved.'}</p>
       {issue && <p className="error-copy" role="alert">{issue}</p>}
       <div className="form-actions">

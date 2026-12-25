@@ -5,10 +5,30 @@ import {
 } from '../src/model.js'
 import { createText, FIXTURE_OWNER, parseWorkspace, sampleWorkspace } from './workspace-fixtures.js'
 import { moveDestination } from '../src/move-destination.js'
+import { folderMoveAllowed } from '../src/library-moves.js'
 
 describe('Studio workspace model', () => {
   const folder = (id: string, parentId: string | null = null) => ({
     id, parentId, ownerId: FIXTURE_OWNER, name: id, createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z',
+  })
+  it('permits sibling and ancestor folder moves but rejects self, descendants and unchanged parents', () => {
+    const folders = [folder('parent'), folder('moving', 'parent'), folder('child', 'moving'), folder('sibling', 'parent')]
+    expect(folderMoveAllowed(folders, FIXTURE_OWNER, 'moving', 'sibling')).toBe(true)
+    expect(folderMoveAllowed(folders, FIXTURE_OWNER, 'moving', null)).toBe(true)
+    for (const target of ['parent', 'moving', 'child']) {
+      expect(folderMoveAllowed(folders, FIXTURE_OWNER, 'moving', target)).toBe(false)
+    }
+    expect(folderMoveAllowed(folders, FIXTURE_OWNER, 'parent', null)).toBe(false)
+  })
+  it('rejects missing and foreign folder move identities and unavailable ancestry', () => {
+    const folders = [folder('owned'), { ...folder('foreign'), ownerId: 'other' }, folder('dangling', 'missing'),
+      folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a')]
+    for (const target of ['foreign', 'missing', 'dangling', 'cycle-a']) {
+      expect(folderMoveAllowed(folders, FIXTURE_OWNER, 'owned', target)).toBe(false)
+    }
+    for (const source of ['foreign', 'missing', 'dangling', 'cycle-a']) {
+      expect(folderMoveAllowed(folders, FIXTURE_OWNER, source, 'owned')).toBe(false)
+    }
   })
   it('browses only owned immediate destination children, including legacy roots, in stable order', () => {
     const legacy: Omit<ReturnType<typeof folder>, 'parentId'> & { parentId?: string | null } = { ...folder('legacy') }

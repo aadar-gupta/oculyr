@@ -11,6 +11,7 @@ import type { StudioScript } from './model'
 import { TimingSettings } from './TimingSettings'
 import { LegacyDelivery } from './LegacyDelivery'
 import { MoveBrowser } from './MoveBrowser'
+import { moveTextAndSave } from './library-moves'
 
 export function Editor() {
   const { id } = useParams()
@@ -147,11 +148,8 @@ function EditorScreen({ script }: { script: StudioScript }) {
 export function MoveTextDialog({ script, onClose, returnFocus }: {
   script: StudioScript; onClose(): void; returnFocus: RefObject<HTMLElement | null>
 }) {
-  const { workspace, store } = useStudio()
-  return <MoveBrowser kind="text" name={script.title} currentFolderId={script.folderId} onClose={onClose}
-    returnFocus={returnFocus} move={folderId => {
-      if (folderId && !workspace.folders.some(folder => folder.id === folderId)) return 'This folder is no longer available. Choose another destination.'
-      return store.mutate(state => editText(state, script.id, () => ({ folderId })))
-        ? null : 'This text could not be moved. Your previous folder is unchanged.'
-    }} />
+  const { store } = useStudio()
+  const [currentFolderId] = useState(script.folderId)
+  return <MoveBrowser kind="text" name={script.title} currentFolderId={currentFolderId} onClose={onClose}
+    returnFocus={returnFocus} move={folderId => moveTextAndSave(store, script.id, folderId)} />
 }

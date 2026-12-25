@@ -13,6 +13,8 @@ import { AccountSettings } from './AccountSettings'
 import { ConnectedGlasses } from './GlassesControls'
 import { CardTitle } from './CardTitle'
 import { MoveBrowser } from './MoveBrowser'
+import { moveFolderConfirmed } from './library-moves'
+import { useFolderDrag } from './useFolderDrag'
 
 export function TextCard({ script, actions }: { script: StudioScript; actions: ReactNode }) {
   const { store, status } = useStudio()
@@ -63,6 +65,7 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
   const movingText = moving?.kind === 'text' ? workspace.scripts.find(script => script.id === moving.id) : null
   const movingFolder = moving?.kind === 'folder' ? workspace.folders.find(folder => folder.id === moving.id) : null
   const heading = useRef<HTMLHeadingElement>(null)
+  const folderDrag = useFolderDrag(store, Boolean(moving || creatingFolder), heading)
   useEffect(() => { heading.current?.focus() }, [])
   useEffect(() => {
     if (!moving && moveFocus.current && !moveFocus.current.isConnected) heading.current?.focus()
@@ -101,10 +104,10 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
   return (
     <>
       <nav className="library-breadcrumb" aria-label="Folder breadcrumb">
-        <ol><li>{folderId === null ? <span aria-current="page">Text library</span> : <Link to="/library">Text library</Link>}</li>
-          {trail.map((folder, index) => <li key={folder.id}><ChevronRight size={14} aria-hidden="true" />
+        <ol><li {...folderDrag.target(null)}>{folderId === null ? <span aria-current="page">Text library</span> : <Link to="/library" draggable={false}>Text library</Link>}</li>
+          {trail.map((folder, index) => <li key={folder.id} {...folderDrag.target(folder.id)}><ChevronRight size={14} aria-hidden="true" />
             {index === trail.length - 1 ? <span aria-current="page">{folder.name}</span>
-              : <Link to={libraryPath(folder.id)}>{folder.name}</Link>}</li>)}</ol>
+              : <Link to={libraryPath(folder.id)} draggable={false}>{folder.name}</Link>}</li>)}</ol>
       </nav>
       <div className="page-heading"><div><span className="eyebrow">ALL YOUR WORDS, ONE PLACE</span><h1 ref={heading} tabIndex={-1}>{currentFolder?.name ?? 'Text library'}</h1><p className="muted">{currentFolder ? 'Texts and folders in this folder.' : 'Write it once. Make it yours.'}</p></div>
         <button className="secondary" disabled={status === 'saving'} onClick={() => setCreatingFolder(true)}><Folder size={18} />New folder</button></div>
@@ -116,6 +119,9 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
         <button className={`secondary ${favourites ? 'selected' : ''}`} aria-pressed={favourites} onClick={() => setFavourites(!favourites)}><Star size={16} />Favourites</button>
       </div>
       <p className="library-search-scope muted">Search applies to this location. Text type and Favourites filter texts; folders remain available to open.</p>
+      <p className="folder-drag-help muted">Drag folders onto another folder or an ancestor breadcrumb to move them. Move also works with keyboard and touch.</p>
+      {folderDrag.feedback && <p className={folderDrag.feedback.error ? 'folder-drag-feedback error-copy' : 'folder-drag-feedback muted'}
+        role={folderDrag.feedback.error ? 'alert' : 'status'}>{folderDrag.feedback.text}</p>}
       <h2 className="sr-only">Library contents</h2>
       <div className="section-heading"><span className="muted" aria-live="polite">{folders.length} {folders.length === 1 ? 'folder' : 'folders'} · {scripts.length} {scripts.length === 1 ? 'text' : 'texts'}</span></div>
       {folders.length || scripts.length ? <div className="text-grid">{folders.map(item => {
@@ -123,10 +129,10 @@ function FolderLibrary({ folderId }: { folderId: string | null }) {
         const texts = workspace.scripts.filter(script => script.folderId === item.id).length
         const saveState = store.folderStatus(item.id)
         return <div key={item.id}>
-          <article className="folder-card">
+          <article className="folder-card" {...folderDrag.card(item.id)}>
             <div className="card-top">
               <Link to={libraryPath(item.id)} className="folder-card-link" aria-label={`Open folder ${item.name}`}
-                aria-describedby={`folder-count-${item.id}`} title={`Open folder ${item.name}`}>
+                aria-describedby={`folder-count-${item.id}`} title={`Open folder ${item.name}`} draggable={false}>
                 <span className="file-icon"><Folder size={22} aria-hidden="true" /></span><ChevronRight size={18} aria-hidden="true" />
               </Link>
               <div className="card-controls">
@@ -186,18 +192,8 @@ function MoveFolderDialog({ folder, onClose, returnFocus }: {
 }) {
   const { store } = useStudio()
   return <MoveBrowser kind="folder" name={folder.name} currentFolderId={folder.parentId ?? null}
-    movingFolderId={folder.id} onClose={onClose} returnFocus={returnFocus} move={async destination => {
-      const latest = store.getSnapshot().workspace
-      if (destination && (!latest.folders.some(item => item.id === destination)
-        || folderTrail(latest.folders, destination).some(item => item.id === folder.id))) {
-        return 'Choose an available folder outside this folder and its contents.'
-      }
-      await store.moveFolder(folder.id, destination)
-      const snapshot = store.getSnapshot()
-      const current = snapshot.workspace.folders.find(item => item.id === folder.id)
-      return current && (current.parentId ?? null) === destination ? null
-        : snapshot.error ?? 'The move could not be confirmed. Check the folder location before trying again.'
-    }} />
+    movingFolderId={folder.id} onClose={onClose} returnFocus={returnFocus}
+    move={destination => moveFolderConfirmed(store, folder.id, destination)} />
 }
 
 export function SettingsPage({ connectGlasses }: { connectGlasses(element: HTMLElement): void }) {

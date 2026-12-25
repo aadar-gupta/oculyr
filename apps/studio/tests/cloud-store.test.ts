@@ -4,6 +4,7 @@ import { RepositoryError } from '@oculyr/api-client'
 import { MemoryTransport, document, id, owner } from '../../../packages/api-client/tests/fixtures.js'
 import { CloudStore } from '../src/cloud-store.js'
 import { createText, editText, nowIso } from '../src/model.js'
+import { moveFolderConfirmed, moveTextAndSave } from '../src/library-moves.js'
 
 const stores: CloudStore[] = []
 beforeEach(() => vi.useFakeTimers())
@@ -18,6 +19,117 @@ async function fixture() {
   return { store, transport, repository, expired }
 }
 describe('cloud workspace queue', () => {
+  async function addFolder(store: CloudStore, number = 20) {
+    const now = nowIso()
+    store.mutate(state => ({ ...state, folders: [...state.folders, {
+      id: id(number), ownerId: owner, name: `Move folder ${number}`, parentId: null, createdAt: now, updatedAt: now,
+    }] }))
+    await store.saveFolder(id(number))
+  }
+  it('automatically saves only the moved text including pending writing and settings', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store)
+    store.mutate(state => ({ ...state, scripts: [...state.scripts, createText('Other', id(11), nowIso(), owner)] }))
+    await store.saveText(id(11))
+    store.mutate(state => editText(state, id(11), () => ({ title: 'Unrelated pending title' })))
+    store.mutate(state => editText(state, id(10), current => ({ title: 'Selected pending title', favourite: true,
+      cues: current.cues.map((cue, index) => index ? cue : { ...cue, text: 'Selected pending writing' }) })))
+    const save = vi.spyOn(repository, 'saveScript')
+    expect(await moveTextAndSave(store, id(10), id(20))).toBeNull()
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0]![0].id).toBe(id(10))
+    expect(store.savedScript(id(10))).toMatchObject({ title: 'Selected pending title', favourite: true, folderId: id(20) })
+    expect(store.savedScript(id(10))!.cues[0]!.text).toBe('Selected pending writing')
+    expect(store.textStatus(id(11))).toBe('dirty')
+    expect(store.hasUnsavedChanges()).toBe(true)
+  })
+  it('retains a failed move/save draft and retries the selected text only on explicit activation', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store)
+    const save = vi.spyOn(repository, 'saveScript').mockRejectedValueOnce(new RepositoryError('network', 'Move save unconfirmed'))
+    expect(await moveTextAndSave(store, id(10), id(20))).toBe('Move save unconfirmed')
+    const version = store.getSnapshot().workspace.scripts[0]!.version
+    expect(store.textStatus(id(10))).toBe('error')
+    expect(store.savedScript(id(10))).toBeNull()
+    expect(store.getSnapshot().workspace.scripts[0]!.folderId).toBe(id(20))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save).toHaveBeenCalledOnce()
+    expect(await moveTextAndSave(store, id(10), id(20))).toBeNull()
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls[1]![0].version).toBe(version)
+    expect(store.savedScript(id(10))!.folderId).toBe(id(20))
+  })
+  it('does not treat a resolved save promise as an acknowledged text move', async () => {
+    const { store } = await fixture()
+    await addFolder(store)
+    vi.spyOn(store, 'saveText').mockResolvedValueOnce()
+    expect(await moveTextAndSave(store, id(10), id(20))).toContain('could not be confirmed')
+    expect(store.savedScript(id(10))).toBeNull()
+  })
+  it('keeps newer in-flight writing dirty without replaying a move-triggered save', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store)
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    const original = repository.saveScript.bind(repository)
+    const save = vi.spyOn(repository, 'saveScript').mockImplementationOnce(async (...args) => {
+      await held; return original(...args)
+    })
+    const moving = moveTextAndSave(store, id(10), id(20))
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Newer pending writing' })))
+    release()
+    expect(await moving).not.toBeNull()
+    expect(store.getSnapshot().workspace.scripts[0]!.title).toBe('Newer pending writing')
+    expect(store.textStatus(id(10))).toBe('dirty')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save).toHaveBeenCalledOnce()
+  })
+  it('rejects a second concurrent move/save instead of changing the captured destination', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store); await addFolder(store, 21)
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    const original = repository.saveScript.bind(repository)
+    const save = vi.spyOn(repository, 'saveScript').mockImplementationOnce(async (...args) => {
+      await held; return original(...args)
+    })
+    const moving = moveTextAndSave(store, id(10), id(20))
+    expect(await moveTextAndSave(store, id(10), id(21))).toContain('Wait')
+    release()
+    expect(await moving).toBeNull()
+    expect(store.savedScript(id(10))!.folderId).toBe(id(20))
+    expect(save).toHaveBeenCalledOnce()
+  })
+  it('rejects missing text/destinations and late results after account disposal', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store)
+    const original = repository.saveScript.bind(repository)
+    const save = vi.spyOn(repository, 'saveScript')
+    expect(await moveTextAndSave(store, id(999), id(20))).toContain('no longer available')
+    expect(await moveTextAndSave(store, id(10), id(999))).toContain('no longer available')
+    expect(save).not.toHaveBeenCalled()
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    save.mockImplementationOnce(async (...args) => { await held; return original(...args) })
+    const moving = moveTextAndSave(store, id(10), id(20))
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+    store.dispose(); release()
+    expect(await moving).not.toBeNull()
+    expect(store.getSnapshot().workspace.scripts).toEqual([])
+  })
+  it('requires a folder acknowledgement and never saves writing for folder moves', async () => {
+    const { store, repository } = await fixture()
+    await addFolder(store); await addFolder(store, 21)
+    store.mutate(state => editText(state, id(10), () => ({ title: 'Keep pending' })))
+    const writing = vi.spyOn(repository, 'saveScript')
+    vi.spyOn(store, 'moveFolder').mockResolvedValueOnce()
+    expect(await moveFolderConfirmed(store, id(20), id(21))).toContain('could not be confirmed')
+    expect(await moveFolderConfirmed(store, id(20), id(21))).toBeNull()
+    expect(store.getSnapshot().workspace.folders[0]!.parentId).toBe(id(21))
+    expect(writing).not.toHaveBeenCalled()
+    expect(store.textStatus(id(10))).toBe('dirty')
+  })
   it('reports folder status from the selected folder acknowledgement, not unrelated dirty writing', async () => {
     const { store, repository } = await fixture()
     const now = nowIso()

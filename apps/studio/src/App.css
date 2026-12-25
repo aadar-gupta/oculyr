@@ -77,6 +77,14 @@
 .text-card, .folder-card { position: relative; background: var(--panel-soft); border: 1px solid var(--border); border-radius: 16px; padding: 21px; min-width: 0; }
 .text-card:hover, .text-card:focus-within, .folder-card:hover, .folder-card:focus-within { border-color: color-mix(in srgb, var(--brand-mint) 42%, var(--border)); }
 .folder-card-link { display: inline-flex; align-items: center; gap: 10px; border-radius: 4px; }
+.folder-card[draggable="true"] .folder-card-link::after { cursor: grab; }
+.folder-card[data-folder-dragging="true"] { opacity: .55; }
+.folder-card[data-folder-drop="ready"], .library-breadcrumb li[data-folder-drop="ready"] {
+  outline: 2px dashed var(--focus);
+  outline-offset: 3px;
+  background: var(--mint-surface);
+}
+.folder-drag-help, .folder-drag-feedback { font-size: 12px; margin-bottom: 16px !important; }
 .text-card-link::after, .folder-card-link::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
 .card-title-heading, .card-controls, .text-card button, .folder-card button { position: relative; z-index: 1; }
 .page-heading h1 { overflow-wrap: anywhere; }

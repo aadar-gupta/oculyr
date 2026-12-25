@@ -1,6 +1,197 @@
 import AxeBuilder from '@axe-core/playwright'
 import { accountRequest, create, emailLink, expect, library, moveToFolder, password, saved, signIn, signup, signupPending, test } from './fixtures.js'
 
+test('folder drag moves persist through folder and ancestor targets with a touch Move fallback', async ({ page, isMobile }) => {
+  await signup(page)
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'New folder', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await saved(page)
+  }
+  const card = (name: string) => page.locator('.folder-card').filter({
+    has: page.getByRole('textbox', { name: `Folder title ${name}`, exact: true }),
+  })
+  await add('Container')
+  await page.getByRole('link', { name: 'Open folder Container', exact: true }).click()
+  await add('Destination')
+  await library(page); await add('Moving')
+  let saves = 0, moves = 0
+  page.on('request', request => {
+    if (request.method() !== 'POST') return
+    if (request.url().endsWith('/rpc/save_script')) saves++
+    if (request.url().endsWith('/rpc/move_folder')) moves++
+  })
+  if (isMobile) {
+    await card('Moving').getByRole('button', { name: 'Move folder Moving', exact: true }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Move folder', exact: true })
+    await dialog.getByRole('button', { name: 'Open folder Container', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Move here', exact: true }).tap()
+    await expect(dialog).toHaveCount(0)
+  } else {
+    await card('Moving').dragTo(card('Container'), { sourcePosition: { x: 6, y: 40 }, targetPosition: { x: 6, y: 40 } })
+    await expect(page.getByText('Folder moved.', { exact: true })).toBeVisible()
+  }
+  await expect(card('Moving')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open folder Container', exact: true }).click()
+  if (isMobile) {
+    await card('Moving').getByRole('button', { name: 'Move folder Moving', exact: true }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Move folder', exact: true })
+    await dialog.getByRole('button', { name: 'Open folder Destination', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Move here', exact: true }).tap()
+    await expect(dialog).toHaveCount(0)
+  } else {
+    await card('Moving').dragTo(card('Destination'), { sourcePosition: { x: 6, y: 40 }, targetPosition: { x: 6, y: 40 } })
+    await expect(page.getByText('Folder moved.', { exact: true })).toBeVisible()
+  }
+  await expect(card('Moving')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open folder Destination', exact: true }).click()
+  const crumbs = page.getByRole('navigation', { name: 'Folder breadcrumb' })
+  for (const destination of ['Container', 'Text library']) {
+    if (isMobile) {
+      await card('Moving').getByRole('button', { name: 'Move folder Moving', exact: true }).tap()
+      const dialog = page.getByRole('dialog', { name: 'Move folder', exact: true })
+      await dialog.getByRole('navigation', { name: 'Destination breadcrumb' })
+        .getByRole('button', { name: destination, exact: true }).tap()
+      await dialog.getByRole('button', { name: 'Move here', exact: true }).tap()
+      await expect(dialog).toHaveCount(0)
+    } else {
+      await card('Moving').dragTo(crumbs.getByRole('link', { name: destination, exact: true }),
+        { sourcePosition: { x: 6, y: 40 } })
+      await expect(page.getByText('Folder moved.', { exact: true })).toBeVisible()
+    }
+    await expect(card('Moving')).toHaveCount(0)
+    await crumbs.getByRole('link', { name: destination, exact: true }).click()
+    await expect(card('Moving')).toBeVisible()
+  }
+  expect(moves).toBe(4); expect(saves).toBe(0)
+  expect((await accountRequest(page, 'folders?name=eq.Moving&select=parent_id')).data).toEqual([{ parent_id: null }])
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.reload(); await saved(page)
+  await expect(card('Moving')).toBeVisible()
+})
+
+test('folder drag rejects external forged cancelled stale and interactive drops and dispatches once while held', async ({ page }) => {
+  await signup(page)
+  for (const name of ['Drag source', 'Drag target']) {
+    await page.getByRole('button', { name: 'New folder', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await saved(page)
+  }
+  const source = page.locator('.folder-card').filter({ has: page.getByLabel('Folder title Drag source', { exact: true }) })
+  const target = page.locator('.folder-card').filter({ has: page.getByLabel('Folder title Drag target', { exact: true }) })
+  const data = await page.evaluateHandle(() => new DataTransfer())
+  let moves = 0
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/rpc/move_folder')) moves++ })
+  await data.evaluate(value => value.setData('application/x-oculyr-folder-move', 'external'))
+  await target.dispatchEvent('drop', { dataTransfer: data })
+  for (const invalid of ['self', 'forged', 'files', 'escape', 'hidden', 'stale', 'interactive', 'control-origin']) {
+    if (invalid === 'control-origin') await source.getByRole('textbox').dispatchEvent('pointerdown')
+    else await source.dispatchEvent('pointerdown')
+    await source.dispatchEvent('dragstart', { dataTransfer: data })
+    if (invalid === 'forged') await data.evaluate(value => value.setData('application/x-oculyr-folder-move', 'forged'))
+    if (invalid === 'files') await data.evaluate(value => value.items.add(new File([''], 'external.txt')))
+    if (invalid === 'escape') await page.keyboard.press('Escape')
+    if (invalid === 'hidden') await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    if (invalid === 'stale') {
+      await page.getByRole('button', { name: 'New folder', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Workspace changed')
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await saved(page)
+    }
+    const drop = invalid === 'self' ? source : invalid === 'interactive' ? target.getByRole('textbox') : target
+    await drop.dispatchEvent('drop', { dataTransfer: data })
+    await source.dispatchEvent('dragend', { dataTransfer: data })
+    await data.evaluate(value => value.items.clear())
+  }
+  expect(moves).toBe(0)
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/rest/v1/rpc/move_folder', async route => { await held; await route.continue() })
+  try {
+    await source.dispatchEvent('pointerdown')
+    await source.dispatchEvent('dragstart', { dataTransfer: data })
+    await target.dispatchEvent('dragover', { dataTransfer: data })
+    await expect(target).toHaveAttribute('data-folder-drop', 'ready')
+    await target.dispatchEvent('drop', { dataTransfer: data })
+    await target.dispatchEvent('drop', { dataTransfer: data })
+    await expect(page.getByText('Moving folder…', { exact: true })).toBeVisible()
+    expect(moves).toBe(1)
+    release()
+    await expect(page.getByText('Folder moved.', { exact: true })).toBeVisible()
+    await expect(source).toHaveCount(0)
+    expect(moves).toBe(1)
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await data.dispose() }
+})
+
+test('text move saves only its selected draft after explicit failure recovery and database acknowledgement', async ({ page }) => {
+  await signup(page)
+  await page.getByRole('button', { name: 'New folder', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Save destination')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await saved(page)
+  const other = await create(page, 'Other text', 'Other saved body')
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('Other pending body')
+  await library(page)
+  await page.getByRole('button', { name: 'New text', exact: true }).click()
+  await expect(page.getByLabel('Text title', { exact: true })).toHaveValue('Untitled text')
+  await page.getByLabel('Text title', { exact: true }).fill('Move selected')
+  await page.getByLabel('Text title', { exact: true }).press('Tab')
+  await page.getByLabel('Lyrics or script', { exact: true }).fill('Selected pending body')
+  const id = new URL(page.url()).pathname.split('/').at(-1)!
+  await page.getByLabel('Text description', { exact: true }).fill('Selected pending description')
+  let attempts = 0, saves = 0
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/rpc/save_script')) saves++ })
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/rest/v1/rpc/save_script', async route => {
+    attempts++
+    await held
+    await route.fulfill({ status: 503, headers: { 'access-control-allow-origin': 'http://127.0.0.1:4176' },
+      json: { code: 'unavailable', message: 'Synthetic selected save failure' } })
+  })
+  try {
+    await page.getByRole('button', { name: 'Move to folder', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Move text', exact: true })
+    await expect(dialog).toContainText('Moving saves this text, including its pending edits. Other drafts stay unsaved.')
+    await dialog.getByRole('button', { name: 'Open folder Save destination', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Move here', exact: true }).click()
+    await expect(dialog.getByRole('button', { name: 'Moving…', exact: true })).toBeDisabled()
+    expect((await accountRequest(page, `scripts?id=eq.${id}&select=id`)).data).toEqual([])
+    release()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Move here', exact: true })).toBeEnabled()
+    await page.clock.install(); await page.clock.runFor(10_000)
+    expect(attempts).toBe(1); expect(saves).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+    await dialog.getByRole('button', { name: 'Move here', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('This text is saved to Supabase', { exact: true })).toBeVisible()
+    expect(saves).toBe(2)
+    await expect(page.locator('.studio-app')).toHaveAttribute('data-save-state', 'dirty')
+    const rows = (await accountRequest(page, `scripts?id=eq.${id}&select=folder_id,description`)).data as { folder_id: string | null; description: string }[]
+    expect(rows[0]?.folder_id !== null && rows[0]?.description === 'Selected pending description').toBe(true)
+    expect((await accountRequest(page, `script_lines?script_id=eq.${id}&select=text`)).data).toEqual([{ text: 'Selected pending body' }])
+    expect((await accountRequest(page, `script_lines?script_id=eq.${other.split('/').at(-1)}&select=text`)).data).toEqual([{ text: 'Other saved body' }])
+    await library(page)
+    await page.getByRole('link', { name: 'Other text', exact: true }).click()
+    await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Other pending body')
+    await page.getByRole('button', { name: 'Save text', exact: true }).click()
+    await expect(page.locator('.studio-app')).toHaveAttribute('data-save-state', 'saved')
+    await page.reload(); await saved(page); await library(page)
+    await page.getByRole('link', { name: 'Open folder Save destination', exact: true }).click()
+    await page.getByRole('link', { name: 'Move selected', exact: true }).click()
+    await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Selected pending body')
+    await expect(page.getByLabel('Text description', { exact: true })).toHaveValue('Selected pending description')
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }) }
+})
+
 test('real confirmation, cloud editing, reload, account settings and logout work', async ({ page }) => {
   await page.goto('/library')
   await expect(page.getByRole('heading', { name: 'Sign in to Studio' })).toBeVisible()
@@ -197,7 +388,7 @@ test('editor type and description live under the project title without a Text de
   await expect(heading.getByLabel('Text description', { exact: true })).toHaveValue('A short project description.')
 })
 
-test('Move picker supports keyboard cancellation and changes only the draft until Save text', async ({ page }) => {
+test('Move picker supports keyboard cancellation and saves the text only after confirmation', async ({ page }) => {
   await signup(page)
   await page.getByRole('button', { name: 'New folder', exact: true }).click()
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Performance notes')
@@ -205,6 +396,10 @@ test('Move picker supports keyboard cancellation and changes only the draft unti
   await saved(page)
   const path = await create(page, 'Move this text')
   const id = path.split('/').at(-1)!
+  let writes = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/rpc/save_script')) writes++
+  })
   const folder = async () => ((await accountRequest(page, `scripts?id=eq.${id}&select=folder_id`)).data as { folder_id: string | null }[])[0]!.folder_id
   const trigger = page.getByRole('button', { name: 'Move to folder', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Move text', exact: true })
@@ -212,6 +407,7 @@ test('Move picker supports keyboard cancellation and changes only the draft unti
   await trigger.focus(); await page.keyboard.press('Enter')
   await expect(dialog.getByRole('heading', { name: 'Text library', exact: true })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Move here', exact: true })).toBeDisabled()
+  await expect(dialog.getByText('Moving saves this text, including its pending edits. Other drafts stay unsaved.', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Open folder Performance notes', exact: true }).click()
   await expect(dialog.getByRole('heading', { name: 'Performance notes', exact: true })).toBeFocused()
   await expect(dialog.getByRole('status', { name: 'Chosen destination' })).toHaveText('Destination: Text library / Performance notes')
@@ -221,6 +417,7 @@ test('Move picker supports keyboard cancellation and changes only the draft unti
   await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused()
   await expect(page.locator('.editor-folder-name')).toHaveCount(0)
   expect(await folder()).toBeNull()
+  expect(writes).toBe(0)
   await trigger.click()
   await dialog.getByRole('button', { name: 'Open folder Performance notes', exact: true }).click()
   await page.keyboard.press('Escape')
@@ -229,17 +426,15 @@ test('Move picker supports keyboard cancellation and changes only the draft unti
   await moveToFolder(page, 'Performance notes')
   await expect(trigger).toBeFocused()
   await expect(page.locator('.editor-folder-name')).toHaveText('Performance notes')
-  await expect(page.getByText('Unsaved changes to this text', { exact: true })).toBeVisible()
-  expect(await folder()).toBeNull()
-  await saved(page)
+  await expect(page.getByText('This text is saved to Supabase', { exact: true })).toBeVisible()
+  expect(writes).toBe(1)
   expect(await folder() !== null).toBe(true)
   await page.reload(); await saved(page)
   await expect(page.locator('.editor-folder-name')).toHaveText('Performance notes')
   await moveToFolder(page, 'No folder')
   await expect(page.locator('.editor-folder-name')).toHaveCount(0)
-  expect(await folder() !== null).toBe(true)
-  await saved(page)
   expect(await folder()).toBeNull()
+  expect(writes).toBe(2)
   await page.reload(); await saved(page)
   await expect(page.locator('.editor-folder-name')).toHaveCount(0)
   await expect(page.getByText('Unfiled', { exact: true })).toHaveCount(0)
@@ -946,7 +1141,7 @@ test('unavailable folder routes show a safe return rather than another folder co
   await expect(page.getByRole('link', { name: /^Root only/ })).toBeVisible()
 })
 
-test('folder trees and text cards move between locations without implicitly saving writing', async ({ page }) => {
+test('folder moves keep writing unsaved and text-card moves save their selected text', async ({ page }) => {
   await signup(page)
   const addFolder = async (name: string) => {
     await page.getByRole('button', { name: 'New folder', exact: true }).click()
@@ -995,16 +1190,19 @@ test('folder trees and text cards move between locations without implicitly savi
   await textMove.getByRole('navigation', { name: 'Destination breadcrumb' }).getByRole('button', { name: 'Second', exact: true }).click()
   await textMove.getByRole('button', { name: 'Open folder Notes', exact: true }).click()
   await textMove.getByRole('button', { name: 'Move here', exact: true }).click()
+  await expect(textMove).toHaveCount(0)
   await expect(page.locator('.text-card')).toHaveCount(0)
-  expect(writes).toBe(0)
-  expect((await accountRequest(page, `scripts?id=eq.${id}&select=folder_id`)).data).toEqual([{ folder_id: null }])
+  expect(writes).toBe(1)
+  const moved = (await accountRequest(page, `scripts?id=eq.${id}&select=folder_id`)).data as { folder_id: string | null }[]
+  expect(moved[0]!.folder_id).not.toBeNull()
+  expect((await accountRequest(page, `script_lines?script_id=eq.${id}&order=position&select=text`)).data).toEqual([{ text: 'Pending writing' }])
   await page.getByRole('link', { name: 'Open folder Second', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Open folder First', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Open folder Notes', exact: true }).click()
   await page.getByRole('link', { name: /^Move draft from card/ }).click()
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Pending writing')
   await expect(page.locator('.editor-folder-name')).toHaveText('Second / Notes')
-  await saved(page)
+  await expect(page.getByText('This text is saved to Supabase', { exact: true })).toBeVisible()
   expect(writes).toBe(1)
   await page.reload(); await saved(page)
   await expect(page.getByLabel('Lyrics or script', { exact: true })).toHaveValue('Pending writing')

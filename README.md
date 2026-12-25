@@ -6,6 +6,13 @@ Stay focused on your performance, not your prompts.
 
 **In sight. In sync.**
 
+## Organizing writing in Studio
+
+- Browse nested folders and move items with the **Move** dialog.
+- On desktop, drag a folder from its card background onto another folder or an ancestor/root breadcrumb. Use **Move** with keyboard or touch; native touch dragging is not required.
+- Confirming a text move saves **that text**, including its pending writing and settings. Other drafts remain unsaved. Normal editing still requires **Save text**.
+- Folder moves synchronize independently and never save writing. Failed operations show recovery feedback rather than retrying automatically.
+
 ## Technology stack
 
 | Component | Technology |
