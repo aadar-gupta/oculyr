@@ -77,7 +77,10 @@ test('demo and product previews do not load third parties or retired imagery in 
   assert.ok(start.includes(`href="${demoVideo.url}"`))
   assert.doesNotMatch(start, /data-load-video|<video /)
   assert.doesNotMatch(html, /<iframe|data-demo|See what a cue feels like|rel="preconnect"/)
-  assert.match(html, /Sample Studio library preview/)
+  assert.match(html, /src="\/images\/studio\/library.png"/)
+  const screens = Object.values(routes).flatMap(page =>
+    [...page.body.matchAll(/src="\/images\/studio\/([a-z-]+)\.png"/g)].map(match => match[1]))
+  assert.deepEqual(screens.sort(), ['connect', 'library', 'move', 'settings', 'sign-in', 'song-edit', 'speech-edit'])
   assert.match(html, /Sample Live performance preview/)
   for (const key of Object.keys(routes)) {
     const page = renderPage(key).html
@@ -106,7 +109,7 @@ test('navigation destinations, fragments and images resolve locally', () => {
     const { html } = renderPage(key)
     for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
       if (!href.startsWith('/') && !href.startsWith('#')) continue
-      if (href.endsWith('.mp4')) {
+      if (href.endsWith('.mp4') || href.startsWith('/images/studio/')) {
         assert.ok(statSync(new URL(href.slice(1), root)).isFile(), href)
         continue
       }

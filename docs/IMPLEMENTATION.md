@@ -1798,3 +1798,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - The homepage lens shows Live Song. Watch demo links to the local square 57-second recording in How it works. Encoded the supplied MOV as 720p H.264/AAC with poster and music caption. Getting started alone embeds YouTube directly without autoplay. Updated the privacy draft accordingly.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 browser checks) and `git diff --check`. Desktop and mobile Chromium played the local video. YouTube requests used a fixture to verify iframe placement and navigation. External playback and deployment remain unverified.
+
+### Website Studio screenshots
+
+- Replaced the sample Studio markup with seven redacted PNGs. The homepage shows the library, Studio shows the song editor, and the Studio and connection references show sign-in, speech editing, moving folders, approval and device settings. Each screenshot links to its full-resolution file. Creator credits remain visible.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 desktop/mobile browser checks) and `git diff --check`. Reviewed the homepage product cards in Chromium. No deployment.

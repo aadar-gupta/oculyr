@@ -464,15 +464,31 @@ h3 {
 }
 
 .studio-art {
-  background: #202c38;
-  place-items: center;
-  padding: 24px;
+  background: linear-gradient(135deg,#182639,#243d42);
+  padding: clamp(12px,2vw,24px);
 }
 
-.studio-art img {
-  width: 55%;
-  border-radius: 13px;
+.studio-screen {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  cursor: zoom-in;
+}
+
+.studio-screen img {
+  width: 100%;
+  border-radius: inherit;
+  border: 1px solid var(--line);
+}
+
+.studio-art .studio-screen {
+  max-width: 494px;
   box-shadow: 0 16px 50px #0005;
+}
+
+.with-toc .studio-screen {
+  margin-block: 20px;
+  max-width: 760px;
 }
 
 .product-copy {
@@ -1401,99 +1417,6 @@ td {
   .updates-grid {
     grid-template-columns: 1fr;
   }
-}
-
-.app-preview {
-  width: 100%;
-  max-width: 540px;
-  color: #f5f7fa;
-  background: #10161d;
-  border: 1px solid #35414e;
-  border-radius: 14px;
-  overflow: hidden;
-  text-align: left;
-  font-size: .8rem;
-}
-
-.app-preview p,.app-preview small,.app-preview strong {
-  color: inherit;
-}
-
-.preview-top,.preview-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  font-size: .75rem;
-}
-
-.preview-top {
-  border-bottom: 1px solid #35414e;
-}
-
-.preview-top b {
-  color: #b4f6d8;
-}
-
-.preview-tag,.preview-breadcrumb,.preview-bottom {
-  color: #b9c5d1;
-}
-
-.preview-body {
-  padding: 18px;
-}
-
-.preview-breadcrumb {
-  font-size: .7rem;
-}
-
-.preview-heading {
-  font-size: clamp(.95rem,2.5vw,1.25rem);
-  font-weight: 600;
-  margin: 8px 0 14px;
-  letter-spacing: -.04em;
-}
-
-.preview-search {
-  border: 1px solid #35414e;
-  border-radius: 6px;
-  padding: 8px;
-  color: #b9c5d1;
-  font-size: .7rem;
-}
-
-.preview-library {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.preview-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid #35414e;
-  border-radius: 9px;
-  min-width: 0;
-}
-
-.preview-item strong {
-  font-size: .75rem;
-  overflow-wrap: anywhere;
-}
-
-.preview-item small {
-  font-size: .65rem;
-  color: #b9c5d1;
-}
-
-.preview-folder,.preview-note {
-  font-size: 1.5rem;
-  color: #b4f6d8;
-  line-height: 1;
 }
 
 .live-art {

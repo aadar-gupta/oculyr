@@ -1,13 +1,17 @@
-// Static, local sample UI: no live account, embedded app, writing or pairing calls.
-export function studioPreview() {
-  return `<div class="app-preview studio-preview" role="img" aria-label="Sample Studio library preview: Rehearsals and Speeches folders, First Light and Opening notes texts">
-    <div aria-hidden="true"><div class="preview-top"><span>Oculyr <b>Studio</b></span><span class="preview-tag">Your workspace</span></div>
-    <div class="preview-body"><div class="preview-breadcrumb">Text library</div><div class="preview-heading">A home for your words.</div>
-    <div class="preview-search">Search this folder…</div><div class="preview-library">
-    <div class="preview-item"><span class="preview-folder">▱</span><strong>Rehearsals</strong><small>2 folders · 3 texts</small></div>
-    <div class="preview-item"><span class="preview-folder">▱</span><strong>Speeches</strong><small>1 folder · 2 texts</small></div>
-    <div class="preview-item"><span class="preview-note">♪</span><strong>First Light</strong><small>Song · 120 BPM</small></div>
-    <div class="preview-item"><span class="preview-note">≡</span><strong>Opening notes</strong><small>Speech · Manual</small></div>
-    </div></div><div class="preview-bottom">Write. Organize. Save your next performance.</div></div>
-  </div>`
+import { img } from './fragments.ts'
+
+const screens = {
+  library: [1726, 1116, 'Studio library with a Songs folder and two demo texts'],
+  'song-edit': [1728, 1112, 'Song editor with BPM timing and four beats per cue'],
+  'speech-edit': [1736, 1110, 'Speech editor with three cues and four seconds per cue'],
+  'sign-in': [1736, 1112, 'Studio sign-in form with email and password fields'],
+  move: [1728, 1114, 'Move folder dialog showing the current location and destination'],
+  connect: [1728, 1108, 'Studio waiting for glasses to finish connecting after approval'],
+  settings: [1728, 1108, 'Connected glasses settings with rename and revoke controls'],
+} as const
+
+export function studioPreview(screen: keyof typeof screens) {
+  const [width, height, description] = screens[screen]
+  const file = `studio/${screen}.png`
+  return `<a class="studio-screen" href="/images/${file}" aria-label="View full size: ${description}">${img(file, description, width, height)}</a>`
 }
