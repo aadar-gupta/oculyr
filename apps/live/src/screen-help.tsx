@@ -26,7 +26,10 @@ export function useScreenHelp(returnTo?: RefObject<ButtonHandle | null>) {
     title = 'Account library'
     body = 'Choose Connect glasses, then enter its code in Studio and approve read-only access to all saved files and folders. This browser remembers the connection, so later visits need no new code. Unsaved drafts stay in Studio. Home or End session clears the performance, not the account connection. Disconnect here or revoke in Studio to stop future reads; downloaded offline text cannot be recalled.'
   }
-  if (path === '/settings') {
+  if (path === '/privacy' || path === '/terms') {
+    title = path === '/privacy' ? 'Privacy Policy' : 'Terms of Service'
+    body = 'Scroll down to read the document. Use Back to return to the previous screen.'
+  } else if (path === '/settings') {
     title = 'Display settings'
     body = 'Choose how your cues appear: arrangement, size, alignment, colour and indicators. Changes last for this session and do not change your saved tracks.'
   } else if (script && path.endsWith('/timing')) {

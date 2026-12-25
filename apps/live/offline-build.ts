@@ -120,7 +120,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== scope.origin || !url.href.startsWith(scope.href)) return;
   const route = url.pathname.slice(scope.pathname.length);
   const navigation = request.mode === 'navigate'
-    && (route === '' || route === 'index.html' || route === 'settings' || route === 'receive'
+    && (route === '' || route === 'index.html' || route === 'settings' || route === 'privacy' || route === 'terms' || route === 'receive'
       || /^folders\\/[a-f0-9-]{36}$/.test(route) || route.startsWith('scripts/'));
   if (!navigation && !URLS.includes(url.href)) return;
   event.respondWith((async () => {

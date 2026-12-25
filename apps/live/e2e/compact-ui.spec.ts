@@ -109,14 +109,14 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
-test('settings scroll within their menu and expose all eight unique controls', async ({ page }, info) => {
+test('settings scroll within their menu and expose all ten settings entries', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))
-  await expect(rows).toHaveCount(8)
+  await expect(rows).toHaveCount(10)
   await expect(page.getByRole('button', { name: /settings page$/ })).toHaveCount(0)
-  for (const index of [0, 7]) {
+  for (const index of [0, 9]) {
     await rows.nth(index).focus()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
     await noOverflow(page)

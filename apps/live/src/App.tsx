@@ -22,6 +22,7 @@ import {
 } from './screen-loaders'
 import './App.css'
 
+const LegalPage = lazy(() => loadSettings().then(module => ({ default: module.LegalPage })))
 const SettingsPage = lazy(() => loadSettings().then(module => ({ default: module.SettingsPage })))
 const BpmPage = lazy(() => loadBpm().then(module => ({ default: module.BpmPage })))
 const TimingPage = lazy(() => loadTiming().then(module => ({ default: module.TimingPage })))
@@ -77,6 +78,8 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
                               <Route path="/" element={<LibraryPage />} />
                               <Route path="/folders/:folderId" element={<LibraryPage />} />
                               <Route path="/receive" element={<ReceivePage />} />
+                              <Route path="/privacy" element={<LegalPage name="privacy" />} />
+                              <Route path="/terms" element={<LegalPage name="terms" />} />
                               <Route path="/settings" element={<SettingsPage />} />
                               <Route path="/scripts/:id" element={<SessionScreen><SetupPage focusTarget={syncFocus} /></SessionScreen>} />
                               <Route path="/scripts/:id/bpm" element={<SessionScreen><BpmPage /></SessionScreen>} />

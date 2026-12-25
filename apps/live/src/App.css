@@ -525,3 +525,17 @@
 
 .tap-action-groups { display: grid; gap: var(--uit-spacing-xsmall); }
 .timing-presentation-tap .timing-focus { gap: var(--uit-spacing-2xs); }
+
+.legal-copy {
+  padding: var(--uit-spacing-large);
+  overflow-wrap: anywhere;
+}
+
+.legal-copy h2 {
+  margin-block: var(--uit-spacing-large) var(--uit-spacing-medium);
+}
+
+.legal-copy a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -1851,3 +1851,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Loop with sound when at least half of each dimension is visible below the sticky header. Pause when hidden or below threshold. Only mute/unmute is shown. Browser autoplay denial triggers a muted retry. Getting started remains unchanged.
 - Passed 714 unit tests, workspace lint, production builds and check:website including 18 desktop/mobile Chromium checks with simulated autoplay denial. Physical browsers may enforce additional playback restrictions.
+
+### Live legal pages
+
+- Added /privacy and /terms to Live and its offline navigation list. The last two Settings entries open these pages in the app. Live bundles the website's legal drafts at build time, so later website-only changes require a Live rebuild to appear there.
+- Passed 714 unit tests and the Live build on main. Earlier checks on the QR branch passed 717 unit tests, workspace lint, test typechecking, both production builds, the Meta structure validator and all 198 synthetic Live browser checks. Compared all 23 source headings and paragraphs to rendered content, and checked scrolling at 600 × 600 in Chromium. No hardware testing or deployment.

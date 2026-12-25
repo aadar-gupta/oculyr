@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom'
+import { boundedNavigation } from './live-navigation'
 import { useCallback } from 'react'
 import { LivePage as Page } from './live-theme'
 import { ListItem, TextColor, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
@@ -5,13 +7,15 @@ import { useLiveMaterials, useLiveShape } from './live-material'
 import type { DisplayPreferences } from '@oculyr/shared-types'
 import { useLive } from './context'
 import { usePageHeaderMeasurement } from './page-layout'
+export { LegalPage } from './LegalPage'
 
 export function SettingsPage() {
   const focusPrimary = useCallback((element: HTMLDivElement | null) => {
     element?.focus({ preventScroll: true })
   }, [])
   const { pageRef, headerHeight } = usePageHeaderMeasurement()
-  const materials = useLiveMaterials(8)
+  const navigate = useNavigate()
+  const materials = useLiveMaterials(10)
   const shape = useLiveShape()
   const live = useLive()
   const display = live.display
@@ -37,6 +41,10 @@ export function SettingsPage() {
           onActivate={() => update({ showTiming: !display.showTiming })} />
         <ListItem material={materials[7]} shapeProvider={shape} title="Playback status" showSwitch checked={live.showPlaybackStatus}
           onActivate={() => live.setShowPlaybackStatus(!live.showPlaybackStatus)} />
+        <ListItem material={materials[8]} shapeProvider={shape} title="Privacy Policy"
+          onActivate={() => navigate('/privacy', boundedNavigation())} />
+        <ListItem material={materials[9]} shapeProvider={shape} title="Terms of Service"
+          onActivate={() => navigate('/terms', boundedNavigation())} />
       </VerticalList>
       <div className="live-action-dock">
         <div className="settings-status" role="status">

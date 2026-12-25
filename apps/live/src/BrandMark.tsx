@@ -76,6 +76,7 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
     ? live.library?.folderId === location.pathname.split('/')[2] ? live.library.currentFolder?.name : null : null
   const context = location.pathname === '/' ? ''
     : location.pathname.startsWith('/folders/') ? folder ?? 'Library'
+    : location.pathname === '/privacy' || location.pathname === '/terms' ? 'LEGAL'
     : location.pathname === '/settings' ? 'DISPLAY · SESSION ONLY'
       : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
         : location.pathname.endsWith('/perform') ? ''

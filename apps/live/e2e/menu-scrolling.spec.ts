@@ -5,7 +5,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))
-  await expect(rows).toHaveCount(8)
+  await expect(rows).toHaveCount(10)
   await expect(rows.first()).toBeFocused()
   const firstY = (await rows.first().boundingBox())!.y
   const historyLength = await page.evaluate(() => history.length)
@@ -19,7 +19,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
     }).toBe(true)
   }
   await insideMenu(0)
-  for (let index = 1; index < 8; index++) {
+  for (let index = 1; index < 10; index++) {
     await page.keyboard.press('ArrowDown')
     await expect(rows.nth(index)).toBeFocused()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
@@ -28,7 +28,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
   await expect.poll(async () => (await rows.first().boundingBox())!.y).toBeLessThan(firstY)
   await expect.poll(() => menu.evaluate(element => element.scrollTop + element.clientHeight >= element.scrollHeight - 1)).toBe(true)
   expect(await menu.getByRole('switch').evaluateAll(elements => elements.map(element => element.getAttribute('aria-checked')))).toEqual(switches)
-  for (let index = 6; index >= 0; index--) {
+  for (let index = 8; index >= 0; index--) {
     await page.keyboard.press('ArrowUp')
     await expect(rows.nth(index)).toBeFocused()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
@@ -58,3 +58,29 @@ test('Timing Options has four directly reachable rows and no side-page buttons',
   await expect(page.getByRole('slider')).toBeFocused()
   await noOverflow(page)
 })
+
+for (const [title, path, lastHeading] of [
+  ['Privacy Policy', '/privacy', 'Retention, access and correction'],
+  ['Terms of Service', '/terms', 'Availability and rights'],
+] as const) {
+  test(`Settings opens ${title} and supports direct access and Back`, async ({ page }) => {
+    await page.goto('/settings')
+    const row = page.getByRole('button', { name: title, exact: true })
+    await row.focus()
+    await expect(row).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(path)
+    await expect(page.getByRole('heading', { name: title })).toBeInViewport()
+    await expect(page.getByText('Legal review draft')).toBeVisible()
+    const end = page.getByRole('heading', { name: lastHeading })
+    await expect(end).not.toBeInViewport()
+    await end.scrollIntoViewIfNeeded()
+    await expect(end).toBeInViewport()
+    await noOverflow(page)
+    await page.goBack()
+    await expect(page).toHaveURL('/settings')
+    await expect(row).toBeVisible()
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: title })).toBeInViewport()
+  })
+}
