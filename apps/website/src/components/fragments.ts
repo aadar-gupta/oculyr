@@ -18,7 +18,15 @@ export const guideCards = () => `<div class="guide-grid">${guides.map(([label, h
 
 const logo = () => '<a class="brand" href="/"><img src="/images/eye.png" alt="" width="36" height="30">Oculyr</a>'
 export function header() {
-  return `<a href="#main" class="skip">Skip to content</a><header class="top"><div class="wrap top-inner">
+  return `<a href="#main" class="skip">Skip to content</a>
+  <aside class="compatibility-banner"><button type="button" aria-haspopup="dialog" data-compatibility>Live requires Meta Ray-Ban Display · <u>Compatibility</u></button></aside>
+  <dialog id="compatibility" aria-labelledby="compat-title">
+    <h2 id="compat-title">Glasses compatibility</h2>
+    <p>Studio runs in your browser. To see your cues in Oculyr Live, you need Meta Ray-Ban Display. Ray-Ban Meta glasses without a display cannot show cues.</p>
+    <p>Use the touchpad on the right side of the glasses to navigate and select. Meta Neural Band is optional and lets you control Live with subtle hand gestures.</p>
+    <form method="dialog"><button class="button primary">Close</button></form>
+  </dialog>
+  <header class="top"><div class="wrap top-inner">
   ${logo()}<nav aria-label="Main navigation" class="desktop-nav">
   <details class="products-menu"><summary>Products<svg class="menu-caret" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="dropdown">${products.map(p => `<a href="${p.href}"><strong>${p.name}</strong><small>${p.description}</small></a>`).join('')}</div></details>
   <a href="/getting-started">Getting started</a><a href="/changelog">Changelog</a><a href="/contact">Contact</a>

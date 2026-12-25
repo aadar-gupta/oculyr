@@ -183,3 +183,16 @@ test('old guide bookmarks reach support and installation returns to the connecti
   await page.getByRole('link', { name: 'Connect your glasses', exact: true }).click()
   await expect(page.locator('#connect-your-glasses')).toBeInViewport()
 })
+
+test('compatibility is available from the banner on every page', async ({ page }) => {
+  for (const path of ['/', '/install']) {
+    await page.goto(path)
+    const button = page.getByRole('button', { name: /Compatibility/ })
+    await button.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Glasses compatibility' })
+    await expect(dialog).toContainText('Meta Neural Band is optional')
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(button).toBeFocused()
+    await expect(page.getByText('Check compatibility', { exact: true })).toHaveCount(0)
+  }
+})

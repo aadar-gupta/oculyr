@@ -76,7 +76,7 @@ export const home: Page = {
   <section class="tech-band"><div class="wrap band"><div class="section-heading"><p class="eyebrow">Oculyr Sync</p><h2>Find your timing.</h2></div><div class="mode-grid">${timingModes.map(([name, text]) => `<article>${icon(name === 'BPM' ? 'audio-lines' : name === 'Time' ? 'timer' : 'move-right')}<h3>${name}</h3><p>${text}</p></article>`).join('')}</div><a class="text-link" href="/guides/synchronization">Explore synchronization →</a></div></section>
 
   <section class="feature-band"><div class="wrap band"><p class="eyebrow">For your next performance</p><h2>Stay with the moment.</h2><p>Keep the next lyric, line or speaking cue close through rehearsals and live events.</p><ul class="chips">${['Singers', 'Rappers', 'Musicians', 'Public speakers', 'Presenters', 'Content creators', 'Rehearsals', 'Live events'].map(item => `<li>${item}</li>`).join('')}</ul></div></section>
-  <section class="wrap band split"><div><p class="eyebrow">Wearable controls</p><h2>Move through your cues.</h2><p>Use a Neural Band pinch or touchpad tap for Select. Directional input moves focus or adjusts a timing control.</p>${link('/guides/gestures', 'See the gesture guide')}</div><div class="compat"><h3>Built for a display.</h3><p>${compatibility}</p>${link('/install', 'Check compatibility')}</div></section>
+  <section class="wrap band split"><div><p class="eyebrow">Wearable controls</p><h2>Move through your cues.</h2></div><div><p>Tap the right temple to select, or use a subtle pinch with Meta Neural Band. Swipe to move between cues or adjust timing.</p>${link('/guides/gestures', 'See the gesture guide')}</div></section>
   <section class="wrap band faq-home"><div class="section-heading"><h2>Good to know.</h2></div>${details(faq.slice(0, 5))}<p><a class="text-link" href="/faq">All frequently asked questions →</a></p></section>
   <section class="closing"><div class="wrap"><h2>Ready when you are.</h2><div class="button-row">${install()}${openStudio()}${openLive()}</div><a class="text-link" href="/getting-started">Getting started guide →</a></div></section>`,
 }
@@ -101,9 +101,9 @@ export const pages: Record<string, Page> = {
     <div class="button-row">${link('/getting-started', 'Getting started')}${link('/guides/studio', 'Editing and library controls')}${link('/changelog#studio', 'Studio changelog')}</div>`,
   },
   install: {
-    category: 'Setup', title: 'Install Oculyr Live', description: 'Check hardware compatibility and add Oculyr Live using Meta’s supported web app setup.',
+    category: 'Setup', title: 'Install Oculyr Live', description: 'Pair your glasses in Meta AI and add Oculyr Live.',
     toc: true,
-    body: `${section('Check compatibility', `<p>${compatibility}</p><p>Pair your glasses in the Meta AI mobile app and follow its software-update prompts. Use an internet connection for initial loading, Studio sign-in and content transfer.</p>`)}
+    body: `<p>Pair your glasses in the Meta AI mobile app and follow its software-update prompts. Use an internet connection for initial loading, Studio sign-in and content transfer.</p>
     ${section('Add Live to the glasses', `<p>Follow Meta’s current web app installation instructions for developer testing, including account verification and Developer Mode requirements. Public Explore listing status for Oculyr remains unverified. Menu labels can vary by Meta AI version.</p>${steps(['Follow the current <a href="' + meta.setup + '">Meta Web Apps documentation</a> to prepare your glasses and Meta AI app.', 'In Meta AI, open the web app connection controls and add a web app.', 'Enter <code>' + apps.live + '</code>. Review and confirm the addition, then open Live from the glasses’ app grid.'])}<p>The public installation QR adds the Live web app. It does not approve access to your Studio account or transfer private writing.</p><figure class="install-qr">${img('install-qr.png', 'Meta AI setup QR for Oculyr Live', 410, 410)}<figcaption>Installation link only. Use Meta’s supported QR workflow and review the Oculyr Live name and URL before confirming.</figcaption></figure><div class="button-row">${link(metaInstallLink, 'Add Live in Meta AI', 'primary')}${openLive()}${link(meta.help, 'Meta setup FAQ')}</div>`)}
     <p>Already see Live in your app grid? <a href="/getting-started#connect-your-glasses">Connect your glasses</a> or <a href="/getting-started">start with a practice text</a>.</p>
     <p>For installation problems, visit <a href="/support">Support</a>.</p>`,
@@ -132,7 +132,7 @@ export const pages: Record<string, Page> = {
     ${section('Set synchronization', '<p>In Oculyr Sync choose BPM or Manual for a Song, or Manual or Time for a Speech. Adjust BPM, beats per cue, optional count-in and start offset where shown. Tap to sync measures multiple taps. Confirm the measurement to use it, or reset and tap again. <a href="/guides/synchronization">See limits and examples</a>.</p>')}
     ${section('Save the selected text', '<p>Select Save text and wait for its saved status. Saving one text never saves other dirty texts. Newer edits made while a save is in flight remain unsaved until the next explicit Save. Confirmed text moves are the only move-triggered save exception; normal typing and navigation do not autosave writing.</p><p>If a save fails or there is a version conflict, keep the tab open and export your drafts before reloading. Resolve the account or version issue before retrying.</p>')}
     ${section('Connect glasses', '<p>Connecting, entering a code or approving access never saves writing. Live sees the acknowledged saved library only. Manage connected glasses from Settings; authorization is not the same as the device being online.</p><p><a href="/guides/sharing">Read the account-linking guide</a>.</p>')}
-    ${section('Account and appearance', '<p>Use the Settings cog for account settings. Use the theme control to change the Studio appearance. Check your login before editing if the workspace reports an authentication or configuration problem.</p>')}${openStudio()}`,
+    ${section('Account and appearance', '<p>Open Settings to change your account details. Under Email preferences, select or clear the single checkbox for notifications, promotions and product updates, then choose Save email preference. Use the theme control to change the Studio appearance. Check your login before editing if the workspace reports an authentication or configuration problem.</p>')}${openStudio()}`,
   },
   'guides/live': {
     category: 'Reference', title: 'Using Live', description: 'Connect to your saved library, load a complete text and control playback on a wearable display.',
@@ -196,17 +196,17 @@ export const pages: Record<string, Page> = {
     ]))}
     ${section('Account and privacy', details([
       ['I can’t sign in', 'Use Studio’s password reset flow with the address used for registration. Check for the confirmation or reset email before retrying.'],
-      ['I want to delete my account', 'Read the <a href="/data-deletion">data deletion draft</a> for available self-service actions and request status.'],
+      ['I want to delete my account', 'In Studio, open Settings → Your account → Delete account. Enter your current password and confirm permanent deletion. <a href="/data-deletion">See what you will lose</a>.'],
     ]))}
     ${section('Product reference', guideCards())}
     <p>If the issue persists, <a href="/contact">contact Oculyr</a>. Include device/software details, steps and visible error text, with private codes and script content removed.</p>`,
   },
   faq: { category: 'Resources', title: 'Frequently asked questions', description: 'Answers about installation, devices, accounts, pricing and playback.', body: details(faq) },
   contact: {
-    category: 'Oculyr', title: 'Contact', description: 'Contact Oculyr for product questions, Studio and Live support, feedback, privacy and account requests.',
+    category: 'Oculyr', title: 'Contact', description: 'Contact Oculyr for product questions, Studio and Live support, feedback and privacy questions.',
     body: `<section class="contact-card"><h2>Let’s talk Oculyr.</h2><p>Questions, feedback or something not working in Studio or Live? Email us.</p><a class="contact-email" href="mailto:${contactEmail}">${contactEmail}</a><p class="micro">Your email app opens when you choose this link. This website does not collect or submit a contact form.</p></section>
     ${section('Support and feedback', '<p>Tell us whether you are using Studio or Live, your browser or glasses software version, what you expected and the steps that led to the issue. Screenshots with private details removed can help. You can also check the <a href="/support">support centre</a>.</p>')}
-    ${section('Privacy and account requests', '<p>Use the same address for privacy questions or an account-deletion request. Sending an email does not automatically delete an account; ownership verification and follow-up may be required. See the <a href="/data-deletion">data deletion draft</a> for current instructions.</p>')}
+    ${section('Account deletion', '<p>We do not process account deletions by email. <a href="/data-deletion">Delete your account in Studio Settings</a>.</p>')}
     ${section('Keep private information private', '<p>Do not send passwords, authentication links, pairing codes, credentials, private QR codes or private writing. Remove personal details from screenshots and recordings before attaching them. No response-time guarantee is offered.</p>')}`,
   },
   changelog: {

@@ -96,10 +96,12 @@ test('demo and product previews do not load third parties or retired imagery in 
 })
 
 test('contact and legal drafts provide the requested email without collecting a form', () => {
-  for (const key of ['contact', 'privacy', 'data-deletion']) {
+  for (const key of ['contact', 'privacy']) {
     assert.ok(renderPage(key).html.includes(`href="mailto:${contactEmail}"`))
   }
-  assert.doesNotMatch(renderPage('contact').html, /<form/)
+  assert.doesNotMatch(routes.contact.body, /<form/)
+  assert.doesNotMatch(routes['data-deletion'].body, /mailto:/)
+  assert.match(routes['data-deletion'].body, /Permanently delete account/)
   assert.match(renderPage('contact').html, /Do not send passwords/)
   assert.match(renderPage('privacy').html, /not a promise of anonymous or tracking-free viewing/)
 })

@@ -36,6 +36,13 @@ const identity = { '@context': 'https://schema.org', '@type': 'WebSite', name: '
     <meta name="twitter:card" content="summary_large_image">
     {canonical === site + '/' && <script type="application/ld+json" set:html={JSON.stringify(identity)} />}
     <ClientRouter />
+    <script>
+      document.addEventListener('click', event => {
+        if (event.target instanceof Element && event.target.closest('[data-compatibility]')) {
+          document.querySelector<HTMLDialogElement>('#compatibility')?.showModal()
+        }
+      })
+    </script>
     <script type="module" src="/scripts/website.mjs" is:inline></script>
   </head>
   <body><Fragment set:html={html} /></body>

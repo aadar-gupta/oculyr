@@ -597,7 +597,7 @@ h3 {
   gap: 42px;
 }
 
-.compat,.guide-card {
+.guide-card {
   padding: 26px;
   background: var(--surface);
   border-radius: 12px;
@@ -1395,6 +1395,9 @@ td {
   height: auto;
   border-radius: 24px;
   background: #09070d;
+}
+
+#watch-demo,.product-card,.mode-grid article,.guide-card,.update-card,.contact-card,.release-grid section,.video-shell {
   box-shadow: 0 12px 50px #5ecba11a;
 }
 
@@ -1453,4 +1456,42 @@ td {
 .first-run h2 {
   color: var(--ink);
   font-size: clamp(1.3rem,3vw,1.85rem);
+}
+
+.faq-home > p:last-child {
+  margin: 26px 0 0;
+}
+
+.compatibility-banner {
+  background: color-mix(in srgb,var(--accent) 9%,var(--bg));
+  text-align: center;
+}
+
+.compatibility-banner button {
+  min-height: 34px;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+  cursor: pointer;
+  font-weight: 550;
+  font-size: .75rem;
+}
+
+#compatibility {
+  width: min(460px,92vw);
+  padding: clamp(20px,4vw,32px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+}
+
+#compatibility h2 {
+  font-size: 1.65rem;
+  letter-spacing: -.04em;
+}
+
+#compatibility::backdrop {
+  background: #05080ccc;
 }
