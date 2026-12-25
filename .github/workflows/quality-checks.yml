@@ -14,7 +14,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Select affected applications
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      studio: ${{ steps.scope.outputs.studio }}
+      live: ${{ steps.scope.outputs.live }}
+      website: ${{ steps.scope.outputs.website }}
+      clients: ${{ steps.scope.outputs.clients }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        run: node scripts/ci-scope.mjs
+
   typecheck:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: TypeScript - Shared Packages and Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -36,6 +56,8 @@ jobs:
         run: npm run typecheck
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: ESLint - Packages, Tests, Studio and Live
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,6 +79,8 @@ jobs:
         run: npm run lint
 
   unit_tests:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true' || needs.changes.outputs.live == 'true'
     name: Vitest - Unit Tests and Coverage (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -75,9 +99,19 @@ jobs:
       - name: Install exact dependencies from package-lock.json
         run: npm ci
       - name: Test deployment restrictions and production configuration guards
+        if: needs.changes.outputs.full == 'true'
         run: npm run test:deployment
       - name: Run all unit tests and enforce V8 coverage thresholds
+        if: needs.changes.outputs.full == 'true'
         run: npm run test:coverage
+      - name: Run only affected app tests
+        if: needs.changes.outputs.full == 'false'
+        env:
+          CLIENTS: ${{ needs.changes.outputs.clients }}
+        run: |
+          mapfile -t paths < <(jq -r '.[] | "apps/" + . + "/"' <<< "$CLIENTS")
+          test "${#paths[@]}" -gt 0
+          npm test -- "${paths[@]}"
       - name: Upload JUnit test results and LCOV coverage reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,13 +124,15 @@ jobs:
           retention-days: 14
 
   production_builds:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true' || needs.changes.outputs.live == 'true'
     name: Vite - ${{ matrix.app }} Typecheck and Production Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        app: [studio, live]
+        app: ${{ fromJSON(needs.changes.outputs.clients) }}
     steps:
       - name: Check out source code
         uses: actions/checkout@v4
@@ -107,8 +143,14 @@ jobs:
           cache: npm
       - name: Install exact dependencies from package-lock.json
         run: npm ci
+      - name: Lint the selected application
+        if: needs.changes.outputs.full == 'false'
+        run: npm run lint -w apps/${{ matrix.app }}
       - name: Build shared packages and typecheck and bundle Oculyr ${{ matrix.app }}
         run: npm run build:${{ matrix.app }}
+      - name: Check the selected application's test types
+        if: needs.changes.outputs.full == 'false'
+        run: npm exec -- tsc -p apps/${{ matrix.app }}/tsconfig.tests.json
       - name: Upload Oculyr ${{ matrix.app }} production files for review
         uses: actions/upload-artifact@v4
         with:
@@ -119,6 +161,8 @@ jobs:
           retention-days: 14
 
   live_browser:
+    needs: changes
+    if: needs.changes.outputs.live == 'true'
     name: Playwright - Live Focus, Playback and Accessibility
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -160,6 +204,8 @@ jobs:
           retention-days: 14
 
   studio_browser:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true'
     name: Playwright - Studio Configuration Boundaries and Accessibility
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -192,6 +238,8 @@ jobs:
           retention-days: 14
 
   database:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: Supabase - Migrations, RLS and Concurrent Saves
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -226,6 +274,8 @@ jobs:
         run: npm run db:stop
 
   studio_auth:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true'
     name: Playwright - Studio Auth, Cloud Isolation and Session Sending
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -247,6 +297,7 @@ jobs:
         run: npm run test:browser:studio:auth
         env:
           PLAYWRIGHT_WORKERS: '5'
+          OCULYR_STUDIO_ONLY: ${{ needs.changes.outputs.live == 'false' }}
       - name: Validate metadata-only Auth JUnit after success or failure
         id: auth_artifacts
         if: always()
@@ -264,6 +315,8 @@ jobs:
         run: npm run db:stop
 
   live_sessions:
+    needs: changes
+    if: needs.changes.outputs.live == 'true'
     name: Playwright - Private Live Sessions and One-time Claims
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -300,6 +353,8 @@ jobs:
         run: npm run db:stop
 
   connect:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: Connect - Studio QR Offers and Transitional Authorization
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -334,6 +389,8 @@ jobs:
         run: npm run db:stop
 
   website_checks:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
     name: Website - Typecheck, Lint, Tests and Build
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -371,40 +428,45 @@ jobs:
   required_quality_checks:
     name: Required Quality Checks
     if: always()
-    needs: [typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect, website_checks]
+    needs: [changes, typecheck, lint, unit_tests, production_builds, live_browser, studio_browser, database, studio_auth, live_sessions, connect, website_checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      studio: ${{ needs.changes.outputs.studio }}
+      live: ${{ needs.changes.outputs.live }}
+      website: ${{ needs.changes.outputs.website }}
     steps:
-      - name: Require every typecheck, lint, test and build job to succeed
+      - name: Require selected checks and verify every intentional skip
         env:
-          TYPECHECK_RESULT: ${{ needs.typecheck.result }}
-          LINT_RESULT: ${{ needs.lint.result }}
-          UNIT_TESTS_RESULT: ${{ needs.unit_tests.result }}
-          BUILDS_RESULT: ${{ needs.production_builds.result }}
-          LIVE_BROWSER_RESULT: ${{ needs.live_browser.result }}
-          STUDIO_BROWSER_RESULT: ${{ needs.studio_browser.result }}
-          DATABASE_RESULT: ${{ needs.database.result }}
-          STUDIO_AUTH_RESULT: ${{ needs.studio_auth.result }}
-          LIVE_SESSIONS_RESULT: ${{ needs.live_sessions.result }}
-          CONNECT_RESULT: ${{ needs.connect.result }}
-          WEBSITE_RESULT: ${{ needs.website_checks.result }}
+          RESULTS: ${{ toJSON(needs) }}
+        shell: node {0}
         run: |
-          test "$TYPECHECK_RESULT" = "success"
-          test "$LINT_RESULT" = "success"
-          test "$UNIT_TESTS_RESULT" = "success"
-          test "$BUILDS_RESULT" = "success"
-          test "$LIVE_BROWSER_RESULT" = "success"
-          test "$STUDIO_BROWSER_RESULT" = "success"
-          test "$DATABASE_RESULT" = "success"
-          test "$STUDIO_AUTH_RESULT" = "success"
-          test "$LIVE_SESSIONS_RESULT" = "success"
-          test "$CONNECT_RESULT" = "success"
-          test "$WEBSITE_RESULT" = "success"
+          const jobs = JSON.parse(process.env.RESULTS)
+          function check(selected, ...names) {
+            const expected = selected ? 'success' : 'skipped'
+            for (const name of names) {
+              const result = jobs[name]?.result
+              if (result !== expected) throw new Error(name + ' was ' + result + ', expected ' + expected)
+            }
+          }
+          check(true, 'changes')
+          const scope = jobs.changes.outputs
+          const { full, studio, live, website } = scope
+          const apps = [studio, live, website]
+          const clients = ['studio', 'live'].filter(app => scope[app] === 'true')
+          if (![full, ...apps].every(value => ['true', 'false'].includes(value)) ||
+              !apps.includes('true') || (full === 'true' && apps.includes('false')) ||
+              scope.clients !== JSON.stringify(clients)) throw new Error('Invalid workflow scope')
+          check(full === 'true', 'typecheck', 'lint', 'database', 'connect')
+          check(clients.length > 0, 'unit_tests', 'production_builds')
+          check(studio === 'true', 'studio_browser', 'studio_auth')
+          check(live === 'true', 'live_browser', 'live_sessions')
+          check(website === 'true', 'website_checks')
 
   studio_release_build:
     name: Studio - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.required_quality_checks.result == 'success' && needs.required_quality_checks.outputs.studio == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -437,7 +499,7 @@ jobs:
   studio_pages_deploy:
     name: Studio - Publish to Cloudflare Pages
     needs: [required_quality_checks, studio_release_build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.required_quality_checks.result == 'success' && needs.required_quality_checks.outputs.studio == 'true' && needs.studio_release_build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -487,7 +549,7 @@ jobs:
   live_release_build:
     name: Live - Configured Production Release Build
     needs: required_quality_checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.required_quality_checks.result == 'success' && needs.required_quality_checks.outputs.live == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -521,7 +583,7 @@ jobs:
   live_pages_deploy:
     name: Live - Publish to Cloudflare Pages
     needs: [required_quality_checks, live_release_build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.required_quality_checks.result == 'success' && needs.required_quality_checks.outputs.live == 'true' && needs.live_release_build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -571,7 +633,7 @@ jobs:
   website_pages_deploy:
     name: Website - Publish to Cloudflare Pages
     needs: [required_quality_checks, website_checks]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled() && needs.required_quality_checks.result == 'success' && needs.required_quality_checks.outputs.website == 'true' && needs.website_checks.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

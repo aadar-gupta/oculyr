@@ -137,7 +137,7 @@ test('product previews and changelogs link to contact and the third-party listin
   }
   await expect(page.locator('#studio img')).toHaveAttribute('src', '/images/studio/library.png')
   await expect(page.locator('#studio .studio-screen')).toHaveAttribute('href', '/images/studio/library.png')
-  await expect(page.locator('#live img')).toHaveAttribute('src', '/images/live-song.webp')
+  await expect(page.locator('#live img')).toHaveAttribute('src', '/images/live-finished.png')
   await expect(page.locator('.hero-frame')).toBeVisible()
   await expect(page.locator('.hero-lens')).toBeVisible()
   await expect(page.locator('.hero-lens')).toHaveAttribute('src', '/images/live-song.webp')

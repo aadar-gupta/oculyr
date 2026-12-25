@@ -1825,3 +1825,13 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Updated Support, Contact, privacy and deletion information to direct users to current-password deletion in Studio. Replaced the compatibility button and installation section with a site-wide compact banner and keyboard-accessible dialog. Extended the video glow to cards and added 26px above the homepage FAQ link.
 - Passed `npm run check:website` (typecheck, lint, 12 unit tests, build, 16 desktop/mobile browser checks). Reviewed homepage rendering. Publish the instructions with the Studio release after both database migrations are active.
+
+### Path-scoped GitHub quality checks and publishing
+
+- The user requested app-specific checks and releases for app-only changes, superseding the prior all-suites-on-every-push rule. Pushes compare both endpoints, pull requests use the merge base, and new feature branches compare against origin/main. Renames account for both paths. Changes limited to Studio, Live or Website select the affected apps together. Any other path (including this log), empty or unavailable comparisons and manual runs select the full gate. Local npm run ci remains comprehensive.
+- The required aggregate validates the expected result of every job, including intentional skips. Only selected apps can publish on successful pushes to main. Same-run artifacts, isolated credentials and stale-main rejection remain in place. Studio-only Auth omits the single cross-app browser case and Live build. Runs selecting Studio and Live retain the integration case.
+- Passed actionlint 1.7.12, `npm run test:deployment` (20), real local Git comparisons, `npm test -- apps/studio/` (134), `npm test -- apps/live/` (187), `npm test` (714), both app-specific test typechecks, workspace lint, `npm run build`, `OCULYR_STUDIO_ONLY=true npm run test:browser:studio:auth` (96), and `git diff --check`. GitHub Actions and production publication were not exercised. A newer main push still prevents an older release from publishing, even if the two pushes affected different apps.
+
+### Website Live card screenshot
+
+- Used the supplied 1676 × 1016 screenshot on the homepage Live card with edge-to-edge cover sizing. The side margins crop slightly to align with Studio. The hero lens and guide images are unchanged. Passed `npm run check:website` including 12 unit and 16 desktop/mobile browser checks. Reviewed the rendered cards.

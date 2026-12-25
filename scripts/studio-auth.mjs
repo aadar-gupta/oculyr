@@ -30,6 +30,8 @@ function run(binary, args, capture = false) {
     })
   })
 }
+const studioOnly = process.env.OCULYR_STUDIO_ONLY === 'true'
+if (studioOnly) env.OCULYR_STUDIO_ONLY = 'true'
 const preview = await studioTestLock()
 // Match Live's preview-before-database ordering to avoid lock inversion.
 const livePreview = await databaseLock(join(tmpdir(), `oculyr-live-preview-${process.getuid?.() ?? 'user'}.lock`), null)
@@ -71,8 +73,8 @@ try {
   await run(process.execPath, ['scripts/database.mjs','verify'])
   await run('npm', ['run','build:packages'])
   await run('npm', ['run','build','-w','apps/studio','--','--outDir','dist-auth'])
-  await run('npm', ['run','build','-w','apps/live'])
-  for (const app of ['studio/dist-auth','live/dist']) {
+  if (!studioOnly) await run('npm', ['run','build','-w','apps/live'])
+  for (const app of studioOnly ? ['studio/dist-auth'] : ['studio/dist-auth','live/dist']) {
     for (const name of await readdir(`${root}/apps/${app}/assets`)) {
       if (!/\.(js|css)$/.test(name)) continue
       const content = await readFile(`${root}/apps/${app}/assets/${name}`,'utf8')

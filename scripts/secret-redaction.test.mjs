@@ -168,8 +168,10 @@ test('Live fixed sources and CI require protected metadata-only gate', async () 
     assert.ok(fixture.includes(guard))
   }
   const workflow = await readFile(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8')
-  assert.match(workflow, /needs: \[[^\n]*live_sessions[^\n]*\]/)
-  assert.match(workflow, /test "\$LIVE_SESSIONS_RESULT" = "success"/)
+  const gate = workflow.split('\n  required_quality_checks:\n')[1]?.split(/\n  \w+:/)[0]
+  assert.ok(gate, 'Missing required quality checks')
+  assert.match(gate, /needs: \[[^\n]*\blive_sessions\b[^\n]*\]/)
+  assert.match(gate, /^ +check\(live === 'true', 'live_browser', 'live_sessions'\)$/m)
   const job = workflow.slice(workflow.indexOf('  live_sessions:'), workflow.indexOf('  connect:'))
   assert.match(job, /if: always\(\)\n        run: node scripts\/secret-redaction\.mjs --scan-live-session-reports/)
   assert.match(job, /path: test-results\/live-session\.xml/)

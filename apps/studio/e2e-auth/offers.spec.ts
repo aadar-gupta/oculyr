@@ -354,7 +354,7 @@ test('renaming or revoking with a lost response never claims an unacknowledged r
   await expect(row.getByText('Revoked', { exact: true })).toHaveCount(0)
 })
 
-test('real Studio approval connects Live to saved library and Studio revocation removes future access', async ({ page, context }) => {
+test('real Studio approval connects Live to saved library and Studio revocation removes future access', { tag: '@cross-app' }, async ({ page, context }) => {
   await signup(page); const path = await create(page, 'Cross-app saved text', 'First\n\nLast')
   const live = await context.newPage()
   try {
