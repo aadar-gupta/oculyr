@@ -1,22 +1,5 @@
 import { cueSeconds } from './playback.mjs'
 
-function initVideo(button, signal) {
-  button.addEventListener('click', () => {
-    const shell = button.closest('[data-video-shell]')
-    if (!shell) return
-    const frame = document.createElement('iframe')
-    frame.title = 'Oculyr Demo on YouTube'
-    frame.src = button.dataset.videoUrl
-    frame.allow = 'encrypted-media; picture-in-picture; fullscreen'
-    frame.allowFullscreen = true
-    frame.referrerPolicy = 'strict-origin-when-cross-origin'
-    shell.replaceChildren(frame)
-    frame.focus()
-    // Stop the player when Astro leaves the page; don't retain playback off-screen.
-    signal.addEventListener('abort', () => frame.remove(), { once: true })
-  }, { signal, once: true })
-}
-
 function initCalculator(form, signal) {
   const output = form.querySelector('output')
   form.addEventListener('submit', (event) => event.preventDefault(), { signal })
@@ -64,7 +47,6 @@ function start() {
     }, { signal })
   }
   document.querySelectorAll('[data-calculator]').forEach((node) => initCalculator(node, signal))
-  document.querySelectorAll('[data-load-video]').forEach((node) => initVideo(node, signal))
 }
 
 document.addEventListener('astro:page-load', start)

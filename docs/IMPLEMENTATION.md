@@ -1793,3 +1793,8 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Product pages describe capabilities and link to setup. Getting started walks through one manual speech. Installation covers adding Live and links back to connection. Support hosts topic references and the former /guides index redirects there.
 - Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 browser checks) and `git diff --check`. Desktop and mobile Chromium verified the redirect and return to the connection step. Hosted behavior and device installation remain unverified.
+
+### Website video placement and song preview
+
+- The homepage lens shows Live Song. Watch demo links to the local square 57-second recording in How it works. Encoded the supplied MOV as 720p H.264/AAC with poster and music caption. Getting started alone embeds YouTube directly without autoplay. Updated the privacy draft accordingly.
+- Passed `npm test` (714), `npm run lint --workspaces --if-present`, `npm run build`, `npm run check:website` (typecheck, lint, 12 unit tests, build and 14 browser checks) and `git diff --check`. Desktop and mobile Chromium played the local video. YouTube requests used a fixture to verify iframe placement and navigation. External playback and deployment remain unverified.

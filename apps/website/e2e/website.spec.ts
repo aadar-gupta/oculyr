@@ -87,11 +87,14 @@ test('public routes, loaded assets, accessible navigation and responsive layout'
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
 })
 
-test('YouTube loads only after keyboard consent and clears on client navigation', async ({ page }) => {
-  const external: string[] = []
+test.beforeEach(async ({ page }) => {
   await page.route('https://www.youtube-nocookie.com/**', async route => {
     await route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Player fixture</title><body>Player fixture</body></html>' })
   })
+})
+
+test('square demo is local and only Getting started embeds YouTube', async ({ page }) => {
+  const external: string[] = []
   page.on('request', request => {
     const hostname = new URL(request.url()).hostname
     if (/youtube|ytimg|googlevideo|google\.com/.test(hostname)) external.push(request.url())
@@ -99,21 +102,23 @@ test('YouTube loads only after keyboard consent and clears on client navigation'
   await page.goto('/')
   await expect(page.locator('iframe')).toHaveCount(0)
   expect(external).toEqual([])
+  const video = page.locator('#how-it-works video')
+  await expect(video).toBeVisible()
+  await video.evaluate((element: HTMLVideoElement) => element.play())
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0)
+  await page.goto('/getting-started')
   await expect(page.getByRole('link', { name: 'Watch on YouTube', exact: true }))
     .toHaveAttribute('href', 'https://www.youtube.com/watch?v=4IFDHNcSiZo')
-  const load = page.getByRole('button', { name: /Load Oculyr Demo from YouTube/ })
-  await load.focus(); await load.press('Enter')
   const frame = page.getByTitle('Oculyr Demo on YouTube', { exact: true })
   await expect(frame).toHaveCount(1)
   await expect(frame).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/4IFDHNcSiZo?autoplay=0&playsinline=1&rel=0')
   await expect(frame).not.toHaveAttribute('allow', /autoplay|camera|microphone/)
-  await expect(frame).toBeFocused()
   await expect.poll(() => external.length).toBe(1)
   await page.getByRole('contentinfo').getByRole('link', { name: 'Contact', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Contact', exact: true })).toBeVisible()
   await expect(frame).toHaveCount(0)
   await page.getByRole('contentinfo').getByRole('link', { name: 'Oculyr', exact: true }).click()
-  await expect(load).toBeVisible()
+  await expect(video).toBeVisible()
   await expect(frame).toHaveCount(0)
   expect(external).toHaveLength(1)
 })
@@ -127,6 +132,7 @@ test('product previews and changelogs link to contact and the third-party listin
   await expect(page.locator('#live img')).toHaveAttribute('src', '/images/live-song.webp')
   await expect(page.locator('.hero-frame')).toBeVisible()
   await expect(page.locator('.hero-lens')).toBeVisible()
+  await expect(page.locator('.hero-lens')).toHaveAttribute('src', '/images/live-song.webp')
   await page.locator('#studio').getByRole('link', { name: /What’s new in Studio/ }).click()
   await expect(page.locator('#studio .change-list>li')).toHaveCount(5)
   await expect(page.locator('#live .change-list>li')).toHaveCount(5)

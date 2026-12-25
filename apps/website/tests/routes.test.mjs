@@ -71,9 +71,11 @@ test('current guides explain account authority, selected saves and memory-only w
 
 test('demo and product previews do not load third parties or retired imagery in initial markup', () => {
   const { html } = renderPage('')
-  assert.match(html, /data-load-video/)
-  assert.ok(html.includes(`data-video-url="${demoVideo.embed}"`))
-  assert.ok(html.includes(`href="${demoVideo.url}"`))
+  const start = routes['getting-started'].body
+  assert.match(html, /<video [^>]*src="\/oculyr-demo.mp4"/)
+  assert.ok(start.includes(`src="${demoVideo.embed}"`))
+  assert.ok(start.includes(`href="${demoVideo.url}"`))
+  assert.doesNotMatch(start, /data-load-video|<video /)
   assert.doesNotMatch(html, /<iframe|data-demo|See what a cue feels like|rel="preconnect"/)
   assert.match(html, /Sample Studio library preview/)
   assert.match(html, /Sample Live performance preview/)
@@ -81,7 +83,7 @@ test('demo and product previews do not load third parties or retired imagery in 
     const page = renderPage(key).html
     if (key) assert.doesNotMatch(page, /glasses(?:-small)?\.webp/)
     assert.doesNotMatch(page, /\/images\/(?:stage\.webp|speaker\.webp|social\.jpg)/)
-    assert.doesNotMatch(page, /(?:src|srcset)="https:\/\/(?:i\.ytimg|www\.youtube)/)
+    if (key !== 'getting-started') assert.doesNotMatch(page, /(?:src|srcset)="https:\/\/(?:i\.ytimg|www\.youtube)/)
     assert.doesNotMatch(page, /Concept imagery|concept photograph|\/#demo"/i)
   }
   const live = renderPage('live').html
@@ -104,12 +106,16 @@ test('navigation destinations, fragments and images resolve locally', () => {
     const { html } = renderPage(key)
     for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
       if (!href.startsWith('/') && !href.startsWith('#')) continue
+      if (href.endsWith('.mp4')) {
+        assert.ok(statSync(new URL(href.slice(1), root)).isFile(), href)
+        continue
+      }
       const [target, anchor] = href.split('#')
       const destination = target.startsWith('/') ? target.slice(1) : key
       assert.ok(Object.hasOwn(routes, destination), key + ' → ' + href)
       if (anchor) assert.ok(renderPage(destination).html.includes('id="' + anchor + '"'), href)
     }
-    for (const [, image] of html.matchAll(/(?:src="|srcset="|, )(\/images\/[^" ,]+)/g)) {
+    for (const [, image] of html.matchAll(/(?:src="|srcset="|poster="|, )(\/(?:images\/|oculyr-demo\.)[^" ,]+)/g)) {
       assert.ok(statSync(new URL(image.slice(1), root)).isFile(), image)
     }
   }
