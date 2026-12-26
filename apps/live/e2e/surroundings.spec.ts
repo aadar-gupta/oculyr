@@ -37,6 +37,8 @@ for (const surroundings of ['light', 'dark'] as const) {
     await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', surroundings)
     const before = await layout.innerText()
     await layout.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).press('Enter')
     await expect(layout).not.toHaveText(before)
     await expect(layout).toBeFocused()
     await capture(page, info.outputPath(`${surroundings}-settings.png`))

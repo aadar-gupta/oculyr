@@ -115,7 +115,7 @@ test('account help distinguishes remembered access from ending a performance', a
   const body = await helpContent(page)
   expect(body).toContain('approve read-only access to all saved files and folders')
   expect(body).toContain('later visits need no new code')
-  expect(body).toContain('Home or End session clears the performance, not the account connection')
+  expect(body).toContain('Home and End performance close the project and keep your glasses connected')
   expect(body).toContain('downloaded offline text cannot be recalled')
   await page.getByRole('button', { name: 'Close help', exact: true }).press('Enter')
   await expect(help).toBeFocused()

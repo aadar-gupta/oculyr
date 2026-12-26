@@ -8,10 +8,10 @@ export function MissingPage() {
     <Page showHeader={false} headerText="Unavailable" enableSystemBarInset={false}>
       <div className="live-action-shell">
         <div className="live-copy compact-message">
-          <TextView as="p" textStyle={TextStyle.BODY2}>No active text. Start a fresh session.</TextView>
+          <TextView as="p" textStyle={TextStyle.BODY2}>This page is unavailable.</TextView>
         </div>
         <div className="live-action-dock"><ButtonGroup>
-          <LiveButton title="New session" data-oculyr-primary="" onActivate={live.endSession} />
+          <LiveButton title="Home" data-oculyr-primary="" onActivate={live.goHome} />
         </ButtonGroup></div>
       </div>
     </Page>

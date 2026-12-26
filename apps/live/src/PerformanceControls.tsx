@@ -1,3 +1,5 @@
+import { Confirmation } from './Confirmation'
+import { useState } from 'react'
 import playIcon from '@wearables-ui-toolkit/icons/svg/circleplay__filled.svg'
 import restartIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
 import stopIcon from '@wearables-ui-toolkit/icons/svg/mediastop__filled.svg'
@@ -36,6 +38,7 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
   const shape = useLiveShape()
   const navigate = useNavigate()
   const location = useLocation()
+  const [ending, setEnding] = useState(false)
   const live = useLive()
   const state = useSyncExternalStore(engine.subscribe.bind(engine), engine.getSnapshot.bind(engine))
   const focusPrimary = useCallback((element: HTMLDivElement | null) => {
@@ -58,17 +61,18 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
     <LivePage ref={pageRef} showHeader={false} headerText="Performance controls" headerMetadata={script.title} enableSystemBarInset={false}>
       <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Performance controls">
-        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" icon={ended ? restartIcon : playIcon} title={ended ? 'Restart ' : 'Resume '}
+        <ListItem className="glass-row" ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" icon={ended ? restartIcon : playIcon} title={ended ? 'Restart ' : 'Resume '}
           subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onActivate={() => {
           if (ended) restart()
           else { engine.resume(); closeControls() }
         }} />
-        <ListItem material={materials[3]} shapeProvider={shape} icon={stopIcon} title="End session" onActivate={live.endSession} />
-        {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} icon={state.mode === 'bpm' ? bpmIcon : timeIcon} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
+        <ListItem className="glass-row" material={materials[3]} shapeProvider={shape} icon={stopIcon} title={live.library?.script ? 'End performance' : 'End session'}
+          onActivate={() => { if (live.library?.script) live.endSession(); else setEnding(true) }} />
+        {state.mode !== 'manual' && <ListItem className="glass-row" material={materials[1]} shapeProvider={shape} icon={state.mode === 'bpm' ? bpmIcon : timeIcon} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
           subtitle={state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : `${state.presets.time.durationMs / 1000} seconds`}
           onActivate={() => adjust(`/scripts/${script.id}/timing`)} />}
         {modesForContent(script).filter(mode => mode !== state.mode).map(mode =>
-          <ListItem key={mode} material={materials[2]} shapeProvider={shape}
+          <ListItem className="glass-row" key={mode} material={materials[2]} shapeProvider={shape}
             icon={mode === 'bpm' ? bpmIcon : mode === 'time' ? timeIcon : manualIcon}
             title={`Use ${mode === 'bpm' ? 'BPM' : mode === 'time' ? 'Time' : 'Manual'}`}
             onActivate={() => {
@@ -76,6 +80,8 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
               adjust(`/scripts/${script.id}`)
             }} />)}
       </VerticalList>
+      {ending && <Confirmation title="End session?" description="This clears the current performance and its timing changes."
+        cancel={() => setEnding(false)} confirm={live.endSession} />}
       </div>
     </LivePage>
   )

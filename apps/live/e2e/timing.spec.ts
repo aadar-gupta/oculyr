@@ -124,12 +124,23 @@ test('tap average displays whole BPM, requires four taps and Confirm opens lyric
   await page.clock.runFor(508)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: '118 BPM', exact: true })).toBeVisible()
-  await expect(page.getByText('4 taps measured', { exact: true })).toBeVisible()
-  await expect(page.getByTestId('tap-stability')).toHaveText('stable')
   await railAction(page, 'Confirm')
   await page.clock.runFor(1000)
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByTestId('performance-surface')).toBeVisible()
+})
+
+test('Tap Sync starts with the manual BPM and restores it on reset', async ({ page }) => {
+  await openTiming(page, 'bpm')
+  await page.getByRole('slider').press('ArrowRight')
+  await pressButton(page, 'Tap sync')
+  const preset = page.getByRole('heading', { name: '121 BPM', exact: true })
+  await expect(preset).toBeVisible()
+  await expect(page.getByText(/Measuring|taps? measured/i)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tap', exact: true }).press('Enter')
+  await expect(preset).toBeVisible()
+  await railAction(page, 'Reset')
+  await expect(preset).toBeVisible()
 })
 
 test('tap measurement can be fine-tuned manually before continuing', async ({ page }) => {
@@ -194,7 +205,8 @@ test('offline shell cold-loads receive but cannot restore a lost private session
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open text', exact: true })).toHaveCount(0)
   await page.goto('/scripts/11111111-1111-4111-8111-111111111111')
-  await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'New session' })).toHaveCount(0)
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
 })
 

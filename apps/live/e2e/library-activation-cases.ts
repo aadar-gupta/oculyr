@@ -152,29 +152,27 @@ export function libraryActivationCases() {
       await expect(page).toHaveURL('/')
       await expect(page.getByRole('region', { name: 'Saved library', exact: true })).toBeVisible()
     })
-    test('directional input reaches bottom Refresh and Disconnect without opening a neighboring text', async ({ page }) => {
+    test('directional input reaches Refresh and Settings disconnect without opening a neighboring text', async ({ page }) => {
       const list = await library(page, surroundings)
       for (let index = 1; index < 12; index++) await directionalFocus(page, list.getByRole('button').nth(index), 'ArrowDown')
       await expect(list.getByRole('button').last()).toBeFocused()
       const refresh = page.getByRole('button', { name: 'Refresh library', exact: true })
       const disconnect = page.getByRole('button', { name: 'Disconnect glasses', exact: true })
-      await expect.poll(async () => {
-        if (await refresh.evaluate(element => element === document.activeElement) ||
-          await disconnect.evaluate(element => element === document.activeElement)) return true
-        await page.keyboard.press('ArrowDown')
-        return await refresh.evaluate(element => element === document.activeElement) ||
-          await disconnect.evaluate(element => element === document.activeElement)
-      }).toBe(true)
-      if (await disconnect.evaluate(element => element === document.activeElement)) await page.keyboard.press('ArrowLeft')
+      await expect(disconnect).toHaveCount(0)
+      await directionalFocus(page, refresh, 'ArrowDown')
       await expect(refresh).toBeFocused()
       const reply = page.waitForResponse(response => new URL(response.url()).pathname === '/functions/v1/connect/glasses/library')
       await page.keyboard.press('Enter')
       expect((await reply).status()).toBe(200)
       await expect(refresh).toBeEnabled()
       await expect(page).toHaveURL('/')
-      await page.keyboard.press('ArrowRight')
-      await expect(page.getByRole('button', { name: 'Disconnect glasses', exact: true })).toBeFocused()
+      await toolAction(page, 'Settings')
+      const rows = page.getByRole('region', { name: 'Display preferences' }).getByRole('button').or(page.getByRole('switch'))
+      await expect(rows.first()).toBeFocused()
+      for (let index = 1; index <= 10; index++) await directionalFocus(page, rows.nth(index), 'ArrowDown')
+      await expect(disconnect).toBeFocused()
       await page.keyboard.press('Enter')
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).press('Enter')
       await expect(page.getByRole('button', { name: 'Connect glasses', exact: true })).toBeVisible()
     })
   })

@@ -16,5 +16,6 @@ test('a first-visit session can open unvisited playback controls and timing scre
   await expect(page.getByRole('slider', { name: 'Duration dial' })).toBeFocused()
   await page.getByRole('button', { name: 'Options', exact: true }).click()
   await page.getByRole('button', { name: 'Advanced', exact: true }).click()
+  await page.getByRole('button', { name: /^Exact / }).press('Enter')
   await expect(page.getByRole('textbox', { name: 'Exact seconds', exact: true })).toBeFocused()
 })

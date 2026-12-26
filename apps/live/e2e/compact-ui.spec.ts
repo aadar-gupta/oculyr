@@ -83,6 +83,8 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
       await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowLeft')
       await headerAction(page, 'Settings')
       await page.getByRole('button', { name: /^Layout\b/ }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('Enter')
+      await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).press('Enter')
       await page.goBack()
     }
     for (let cue = 0; cue < 3; cue++) {
@@ -109,14 +111,14 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
-test('settings scroll within their menu and expose all eleven settings entries', async ({ page }, info) => {
+test('settings scroll within their menu and expose all twelve settings entries', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))
-  await expect(rows).toHaveCount(11)
+  await expect(rows).toHaveCount(12)
   await expect(page.getByRole('button', { name: /settings page$/ })).toHaveCount(0)
-  for (const index of [0, 10]) {
+  for (const index of [0, 11]) {
     await rows.nth(index).focus()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
     await noOverflow(page)

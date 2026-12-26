@@ -44,7 +44,7 @@ for (const reducedMotion of [false, true]) {
       await page.goto('/')
       await page.getByRole('button', { name: 'Connect glasses', exact: true }).press('Enter')
       const loading = page.locator('.live-loading')
-      await expect(loading).toHaveText('Creating a connection code…')
+      await expect(loading).toHaveText('Connecting…')
       await expect(loading.locator('span[aria-hidden="true"]')).toHaveCount(reducedMotion ? 0 : 1)
       await expect(page.getByRole('banner')).toBeVisible()
       await capture(page, info.outputPath(`loading-${reducedMotion ? 'static' : 'animated'}.png`))

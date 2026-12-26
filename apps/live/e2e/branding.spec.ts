@@ -66,6 +66,8 @@ test('performance keeps the original branding and the previous/current/upcoming 
   await receiveSample(page)
   await headerAction(page, 'Settings')
   await page.getByRole('button', { name: /^Layout/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('Enter')
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).press('Enter')
   await page.goBack()
   await selectSyncMode(page, 'Manual')
   const text = page.locator('.live-action-dock [data-oculyr-primary]')
@@ -84,4 +86,47 @@ test('performance keeps the original branding and the previous/current/upcoming 
     getComputedStyle(element).getPropertyValue('--uit-color-text-primary').trim())).toBe(BRAND.palette.neuralMint)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await capture(page, info.outputPath('branded-three-cue-performance.png'))
+})
+
+test('Connect and Tap pulse only when motion is allowed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const pulse = page.locator('.ready-pulse')
+  await expect(pulse).toHaveCSS('animation-name', 'ready-pulse')
+  await expect.poll(() => pulse.evaluate(el => {
+    const ring = el.getBoundingClientRect()
+    const button = el.parentElement!.getBoundingClientRect()
+    return ring.width > button.width && ring.height > button.height
+  })).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(pulse).toHaveCSS('animation-name', 'none')
+  await openTiming(page, 'bpm', true)
+  await expect(pulse).toHaveCSS('animation-name', 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(pulse).toHaveCSS('animation-name', 'ready-pulse')
+  await expect.poll(() => pulse.evaluate(el => {
+    const ring = el.getBoundingClientRect()
+    const button = el.parentElement!.getBoundingClientRect()
+    return ring.width > button.width && ring.height > button.height
+  })).toBe(true)
+  await expect(pulse).toHaveCSS('animation-duration', '0.5s')
+  await page.getByRole('button', { name: 'Tap', exact: true }).press('Enter')
+  await expect(pulse).toHaveCount(0)
+})
+
+test('one Up gesture skips the welcome copy and highlights the transparent Tools icon', async ({ page }) => {
+  await page.goto('/')
+  const connect = page.getByRole('button', { name: 'Connect glasses', exact: true })
+  const tools = page.getByRole('button', { name: 'Tools', exact: true })
+  await connect.press('ArrowUp')
+  await expect(tools).toBeFocused()
+  const highlighted = () => tools.evaluate(element => {
+    const icon = getComputedStyle(element, '::after')
+    return new DOMMatrixReadOnly(icon.transform).a > 1.2 && icon.filter.includes('drop-shadow')
+  })
+  await expect.poll(highlighted).toBe(true)
+  await expect(tools).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await connect.focus()
+  await tools.hover()
+  await expect.poll(highlighted).toBe(true)
 })

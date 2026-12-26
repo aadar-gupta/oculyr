@@ -1,3 +1,4 @@
+import { ScreenHeading } from './ScreenHeading'
 import { LivePage as Page } from './live-theme'
 import { useContext, useEffect, useState } from 'react'
 import {
@@ -17,7 +18,7 @@ import { MissingPage } from './MissingPage'
 import { decimalInput, timingInput, timingProblem } from './timing-values'
 import { AdvancedActions, DialActions, TapActions, TapTarget } from './TimingActions'
 import { TimingDial } from './TimingDial'
-import { TimingOptions } from './TimingOptions'
+import { TimingFields, TimingOptions } from './TimingOptions'
 import { HelpContext } from './help-context'
 import { TapFeedback, TimingReadout } from './TimingReadout'
 import { StepNavigation } from './StepNavigation'
@@ -59,7 +60,8 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   }, [active, stage, live.activePath, setHelpTiming])
   const minimum = mode === 'bpm' ? MIN_BPM : MIN_DURATION_MS
   const maximum = mode === 'bpm' ? MAX_BPM : MAX_DURATION_MS
-  const readoutTitle = stage === 'tap' ? 'TAP SYNC' : mode === 'bpm' ? 'TEMPO' : 'CUE DURATION'
+  const tapValue = tap.measuredValue ?? (mode === 'bpm' ? value : null)
+  const readoutTitle = stage === 'tap' ? 'Tap Sync' : mode === 'bpm' ? 'Tempo' : 'Cue duration'
 
   function setStage(next: 'dial' | 'tap' | 'advanced' | 'options') {
     const parent = location.state?.timingParentDepth
@@ -102,7 +104,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
   function openAdvanced() {
     setAdvancedBackup({ value, exact, beats, offset, countdown })
     setIssue(null)
-    setAdvancedField(0)
+    setAdvancedField(-1)
     setStage('advanced')
   }
 
@@ -154,8 +156,15 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
     }
   }
 
+  if (stage === 'advanced' && advancedField < 0) {
+    const fields: [string, string][] = mode === 'bpm'
+      ? [['Exact BPM', exact], ['Beats per cue', beats]] : [['Exact seconds', exact]]
+    fields.push(['Start offset', offset + ' s'], ['Count in', countdown + (mode === 'bpm' ? ' beats' : ' s')])
+    return <TimingFields values={fields} choose={setAdvancedField} />
+  }
+
   if (stage === 'options') return <TimingOptions title={script.title}
-    confirm={review} tap={() => { setIssue(null); setStage('tap') }}
+    confirm={review} tap={() => { setTap(measurement.reset()); setIssue(null); setStage('tap') }}
     advanced={openAdvanced} done={() => setStage('dial')} />
 
   return (
@@ -166,11 +175,19 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
           <div className={stage === 'advanced' ? 'live-copy timing-content'
             : `live-copy timing-presentation${stage === 'tap' ? ' timing-presentation-tap' : ''}`}
             data-testid={stage === 'advanced' ? undefined : 'timing-presentation'}>
-            <TextView as="h1" className="timing-screen-title" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
-              {stage === 'advanced' ? 'TIMING OPTIONS' : readoutTitle}
-            </TextView>
+            <ScreenHeading title={stage === 'advanced' ? 'Timing options' : readoutTitle}
+              back={() => {
+                if (stage === 'advanced') {
+                  setAdvancedField(-1); return
+                }
+                if (stage === 'tap' && !location.search.includes('input=tap')) { setStage('dial'); return }
+                if (navigationDepth()) navigate(-1)
+                else navigate(`/scripts/${script.id}`, { replace: true })
+              }} />
             <div className={stage === 'advanced' ? 'timing-content' : 'timing-focus'}>
-            {stage !== 'advanced' && (stage !== 'tap' || tap.measuredValue !== null) && <TimingReadout mode={mode} value={stage === 'tap' ? tap.measuredValue : value} size={stage === 'tap' ? 'medium' : 'large'} />}
+            {stage !== 'advanced' && (stage !== 'tap' || !tap.boundary) &&
+              <TimingReadout mode={mode} value={stage === 'tap' ? tapValue : value}
+                size={stage === 'tap' ? 'medium' : 'large'} />}
             {stage === 'dial' && (
               <>
                 <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
@@ -217,8 +234,8 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             )}
             {stage === 'tap' && (
               <>
-                <TapFeedback count={tap.tapCount} stability={tap.stability} />
-                <TapTarget tap={() => {
+                <TapFeedback count={tap.tapCount} uneven={tap.stability === 'variable' && !tap.boundary} />
+                <TapTarget pulseMs={mode === 'bpm' ? 60_000 / value : 1800} count={tap.tapCount} tap={() => {
                   const result = measurement.tap()
                   setTap(result.snapshot)
                   setIssue(result.resetByInactivity ? 'Start tapping again.'

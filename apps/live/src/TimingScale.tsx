@@ -13,9 +13,9 @@ export function TimingScale({ mode, value }: { mode: TapMode; value: number }) {
         const stop = choices[stopIndex]
         const current = offset === 0
         const major = stop !== undefined && (mode === 'bpm' ? stop % 5 === 0 : stopIndex % 5 === 0)
-        return <span key={offset}
+        return <span key={current ? 'indicator' : stopIndex}
           className={`timing-tick${current ? ' timing-tick-current' : major ? ' timing-tick-major' : ''}`}
-          style={{ visibility: !current && stop === undefined ? 'hidden' : 'visible' }}
+          style={{ transform: `translateX(${offset * 100}%)`, visibility: !current && stop === undefined ? 'hidden' : 'visible' }}
           data-value={current ? value : stop} data-current={current} data-offset={offset} />
       })}
     </div>

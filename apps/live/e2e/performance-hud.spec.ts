@@ -31,6 +31,8 @@ test('performance follows all three HUD layouts with persistent eye and global a
     if (layout !== 'single-cue') {
       await headerAction(page, 'Settings')
       await page.getByRole('button', { name: /^Layout\b/ }).press('Enter')
+      await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('Enter')
+      await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).press('Enter')
       await page.goBack()
       await expect(counter).toBeVisible()
     }
@@ -223,6 +225,7 @@ test('End session stops and clears the old text before receiving a new one', asy
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('button', { name: 'End session', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).press('Enter')
   await expect(page).toHaveURL('/receive')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByTestId('current-cue')).toHaveCount(0)

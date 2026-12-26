@@ -5,7 +5,12 @@ import { bpmBeat } from '../src/bpm-beat.js'
 
 const base = { mode: 'bpm', status: 'playing', positionMs: 0, countdownRemainingMs: 0,
   presets: createDefaultPresets() } satisfies Pick<PlaybackSnapshot, 'mode' | 'status' | 'positionMs' | 'countdownRemainingMs' | 'presets'>
-describe('timeline-derived four-beat BPM display', () => {
+describe('timeline-derived BPM display', () => {
+  it.each([3, 6, 12])('wraps after %i configured beats', beatsPerCue => {
+    const presets = { ...base.presets, bpm: { ...base.presets.bpm, beatsPerCue } }
+    expect(bpmBeat({ ...base, presets, positionMs: (beatsPerCue - 1) * 500 })).toBe(beatsPerCue)
+    expect(bpmBeat({ ...base, presets, positionMs: beatsPerCue * 500 })).toBe(1)
+  })
   it.each([[0, 1], [499.9, 1], [500, 2], [1000, 3], [1500, 4], [2000, 1], [4350, 1], [5500, 4]])('maps %s ms to beat %s', (positionMs, beat) => {
     expect(bpmBeat({ ...base, positionMs })).toBe(beat)
   })

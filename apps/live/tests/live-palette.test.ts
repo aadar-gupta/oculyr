@@ -12,6 +12,15 @@ function luminance(hex: string) {
 describe('Live surroundings palettes', () => {
   for (const mode of ['light', 'dark'] as const) {
     const palette = LIVE_PALETTES[mode]
+    it(`${mode} keeps the heading and cue legible with simulated ambient light`, () => {
+      // Linear additive model only. Actual optical transmission needs device testing.
+      for (const ambient of [0, 0.04, 0.10]) {
+        for (const colour of [palette.foreground, palette.accent]) {
+          const emitted = Math.min(1, luminance(colour) + ambient)
+          expect((emitted + 0.05) / (ambient + 0.05)).toBeGreaterThanOrEqual(3)
+        }
+      }
+    })
     it(`${mode} has a monotonically falling material focus ramp`, () => {
       const levels = [palette.material.gradientStep1, palette.material.gradientStep2,
         palette.material.gradientStep3, palette.material.gradientStep4].map(luminance)

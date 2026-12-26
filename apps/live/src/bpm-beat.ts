@@ -1,7 +1,12 @@
 import type { PlaybackSnapshot } from '@oculyr/sync'
 import { MAX_BPM, MIN_BPM } from '@oculyr/shared-types'
 
-export const BPM_BEAT_CYCLE = 4
+// Fractional cues do not define a whole beat group. Keep a four-beat
+// reference for them, and use a compact counter for large whole groups.
+export function beatGroup(presets: PlaybackSnapshot['presets']) {
+  const beats = presets.bpm.beatsPerCue
+  return Number.isSafeInteger(beats) && beats > 0 ? beats : 4
+}
 
 export function bpmBeat(snapshot: Pick<PlaybackSnapshot, 'mode' | 'status' | 'positionMs' | 'countdownRemainingMs' | 'presets'>): number | null {
   if (snapshot.mode !== 'bpm' || snapshot.status !== 'playing' && snapshot.status !== 'paused' ||
@@ -13,5 +18,5 @@ export function bpmBeat(snapshot: Pick<PlaybackSnapshot, 'mode' | 'status' | 'po
   const nearest = Math.round(elapsedBeats)
   const tolerance = Number.EPSILON * 4 * Math.max(1, elapsedBeats)
   const whole = Math.floor(Math.abs(elapsedBeats - nearest) <= tolerance ? nearest : elapsedBeats)
-  return whole % BPM_BEAT_CYCLE + 1
+  return whole % beatGroup(snapshot.presets) + 1
 }

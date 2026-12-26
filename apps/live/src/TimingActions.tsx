@@ -1,3 +1,6 @@
+import { Container, CornerRadius, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { FeatureIcon } from './ScreenHeading'
+import { useLiveMaterial, useLiveShape } from './live-material'
 import tapIcon from '@wearables-ui-toolkit/icons/svg/handindexpoint__filled.svg'
 import resetIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
 import adjustIcon from '@wearables-ui-toolkit/icons/svg/sliders2horizontal__filled.svg'
@@ -38,13 +41,22 @@ export function TapActions(props: {
   )
 }
 
-export function TapTarget({ tap }: { tap: () => void }) {
-  const focusTap = useCallback((control: { getElement(): HTMLElement | null } | null) => {
-    control?.getElement()?.focus({ preventScroll: true })
+export function TapTarget({ tap, count, pulseMs }: { pulseMs: number; tap: () => void; count: number }) {
+  const material = useLiveMaterial()
+  const shape = useLiveShape(CornerRadius.XXLARGE)
+  const focusTap = useCallback((control: HTMLDivElement | null) => {
+    control?.focus({ preventScroll: true })
   }, [])
   return (
     <div className="tap-target">
-      <Button ref={focusTap} icon={tapIcon} alwaysShowText data-oculyr-primary="" title="Tap" onActivate={tap} />
+      {count > 0 ? <span className="tap-pulse" key={count} aria-hidden="true" />
+        : <span className="ready-pulse" aria-hidden="true" style={{ animationDuration: `${pulseMs}ms` }} />}
+      <Container ref={focusTap} material={material} shapeProvider={shape} data-oculyr-primary="" onActivate={tap}>
+        <div className="tap-face">
+          <FeatureIcon source={tapIcon} />
+          <TextView textStyle={TextStyle.BODY2_EMPHASIZED}>Tap</TextView>
+        </div>
+      </Container>
     </div>
   )
 }

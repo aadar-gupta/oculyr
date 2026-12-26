@@ -132,6 +132,8 @@ test('Live settings apply the three-cue layout to the received text', async ({ p
   await receiveSample(page)
   await headerAction(page, 'Settings')
   await page.getByRole('button', { name: /^Layout\b/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('Enter')
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).press('Enter')
   await page.goBack()
   await selectSyncMode(page, 'Manual')
   await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
@@ -180,7 +182,8 @@ test('Back pauses playback while leaving the document clears the session', async
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   await page.clock.fastForward(60_000)
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
-  await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'New session' })).toHaveCount(0)
 })
 
 test('optional advanced count-in does not add a mandatory launch screen', async ({ page }) => {

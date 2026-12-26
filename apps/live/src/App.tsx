@@ -4,7 +4,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   ReactRouterNavigationProvider, ReactRouterPageTransition,
 } from '@wearables-ui-toolkit/mrbd/react-router'
-import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { LiveProvider } from './LiveProvider'
 import { ReceivePage } from './ReceivePage'
 import { LibraryPage } from './LibraryPage'
@@ -33,7 +33,10 @@ const PerformanceControls = lazy(() => loadPerformanceControls().then(module => 
 function SessionScreen({ children }: { children: ReactNode }) {
   const { id } = useParams()
   const live = useLive()
-  return live.scriptFor(id) ? children : <MissingPage />
+  const { pathname } = useLocation()
+  if (live.scriptFor(id)) return children
+  // Never redirect from an outgoing transition after its project is cleared.
+  return live.activePath === pathname ? <Navigate to="/" replace /> : null
 }
 
 function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: () => void }) {
@@ -57,7 +60,7 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
   return (
     <BrowserRouter>
       <ReactRouterNavigationProvider>
-        <div className="live-display" data-compact={displaySize < 384} data-surroundings={surroundings} style={{
+        <div className="live-display" data-compact={displaySize < 430} data-surroundings={surroundings} style={{
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
           <DisplaySizeContext value={displaySize}><SurroundingsContext value={surroundings}>

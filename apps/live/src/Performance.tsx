@@ -152,7 +152,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   return (
-    <Page showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
+    <Page showHeader={false} headerText={countingIn ? 'Get ready' : script.title} enableSystemBarInset={false}>
       <div className="live-action-shell">
         <div role="region" aria-label="Performance cues" className="reading-surface" data-testid="performance-surface">
           <div className="cue-stack" style={{ textAlign: display.alignment }}>
@@ -191,7 +191,7 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
         </div>
         <div className="live-action-dock" onKeyDownCapture={navigateCue}>
           <div className="performance-footer">
-            {!countingIn && <BpmBeatIndicator engine={engine} />}
+            {!countingIn && live.showBeats && <BpmBeatIndicator engine={engine} />}
             {display.showProgress && <ScriptProgress engine={engine} />}
             <div role="status" aria-live="polite"
                 className={live.showPlaybackStatus || ended ? 'performance-meta' : 'performance-status-announcement'}>

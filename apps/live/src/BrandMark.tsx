@@ -1,21 +1,22 @@
+import homeIcon from '@wearables-ui-toolkit/icons/svg/house__outline.svg'
 import settingsIcon from './assets/settings-cog.svg'
 import {
   ButtonGroup, ButtonRail, getVerticalMenuAnchorProps, InteractableBase, TextColor, TextStyle, TextView,
   TooltipMode, VerticalMenu, VerticalMenuButton, VerticalMenuCorner,
 } from '@wearables-ui-toolkit/mrbd'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { BRAND } from '@oculyr/shared-types'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LIVE_WORDMARK } from './brand-assets'
-import { useLive } from './context'
+import { DisplaySizeContext, useLive } from './context'
 import { LiveButton } from './live-theme'
 import { boundedNavigation } from './live-navigation'
 import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
-import toolsIcon from '@wearables-ui-toolkit/icons/svg/circleellipsis__filled.svg'
+import toolsIcon from '@wearables-ui-toolkit/icons/svg/ellipsis__outline.svg'
 
 function ToolsMenu({ afterExit, ...props }: ComponentProps<typeof VerticalMenu> & { afterExit(): void }) {
   const exited = useRef(afterExit)
@@ -33,6 +34,8 @@ export function BrandMark() {
   const live = useLive()
   const location = useLocation()
   const compact = /\/(perform|controls)$/.test(location.pathname)
+  const showHome = live.library?.phase === 'connected' && location.pathname !== '/' && location.pathname !== '/receive'
+  const inlineHome = useContext(DisplaySizeContext) >= 560
   const libraryHeader = location.pathname === '/' || location.pathname.startsWith('/folders/')
   const menu = useRef<ButtonHandle>(null)
   const tools = useRef<ButtonHandle>(null)
@@ -71,17 +74,15 @@ export function BrandMark() {
   }
   const navigate = useNavigate()
   const artwork = LIVE_WORDMARK
-  const folder = location.pathname.startsWith('/folders/')
-    ? live.library?.folderId === location.pathname.split('/')[2] ? live.library.currentFolder?.name : null : null
   const context = location.pathname === '/' ? ''
-    : location.pathname.startsWith('/folders/') ? folder ?? 'Library'
+    : location.pathname.startsWith('/folders/') ? ''
     : location.pathname === '/privacy' || location.pathname === '/terms' ? 'LEGAL'
-    : location.pathname === '/settings' ? 'DISPLAY · SESSION ONLY'
-      : location.pathname.endsWith('/controls') ? 'PERFORMANCE CONTROLS'
+    : location.pathname === '/settings' ? 'Settings'
+      : location.pathname.endsWith('/controls') ? 'Performance menu'
         : location.pathname.endsWith('/perform') ? ''
           : /^\/scripts\/[^/]+$/.test(location.pathname) ? ''
           : location.pathname.endsWith('/timing') ? ''
-            : location.pathname.endsWith('/bpm') ? 'BPM SETUP' : 'SYNCHRONIZATION'
+            : ''
   return (
     <div className={libraryHeader ? 'live-brand live-brand-library' : 'live-brand'} role="banner" aria-label={BRAND.live}>
       <div className="live-identity">
@@ -106,6 +107,8 @@ export function BrandMark() {
       {location.pathname === '/' && <TextView as="h1" className="live-screen-title" textStyle={TextStyle.META1}>Saved library</TextView>}
       <div className="live-brand-actions">
         <HeaderActions library={libraryHeader}>
+          {showHome && inlineHome && <LiveButton icon={homeIcon} aria-label="Home" initialFocusEligible={false}
+            aria-description="Close this project and return to the library" onActivate={live.goHome} />}
           <LiveButton ref={tools} icon={toolsIcon} aria-label="Tools" aria-haspopup="menu"
             aria-expanded={toolsOpen || helpOpen} initialFocusEligible={false}
             {...getVerticalMenuAnchorProps(VerticalMenuCorner.BELOW_RIGHT)}
@@ -116,12 +119,14 @@ export function BrandMark() {
                 restoreTools.current = true; setToolsFor(null)
                 tools.current?.getElement()?.focus({ preventScroll: true })
               }}>
-              <VerticalMenuButton text="Settings" icon={settingsIcon} disabled={location.pathname === '/settings'}
+              {[<VerticalMenuButton key="settings" text="Settings" icon={settingsIcon} disabled={location.pathname === '/settings'}
                 onActivate={event => choose(event, () => {
                   live.session?.engine.pause(); live.interruptReceive()
                   navigate('/settings', boundedNavigation())
-                }, true)} />
-              <VerticalMenuButton text="Help" icon={helpIcon} onActivate={event => choose(event, toggleHelp)} />
+                }, true)} />,
+              ...(showHome && !inlineHome ? [<VerticalMenuButton key="home" text="Home" icon={homeIcon}
+                onActivate={event => choose(event, live.goHome, true)} />] : []),
+              <VerticalMenuButton key="help" text="Help" icon={helpIcon} onActivate={event => choose(event, toggleHelp)} />]}
             </ToolsMenu>}
             onActivate={() => {
               if (toolsOpen) { restoreTools.current = true; setToolsFor(null) }

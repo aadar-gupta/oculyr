@@ -1,16 +1,14 @@
-import { useContext, useEffect, useRef, useState } from 'react'
-import { ButtonRail, IconTintColor, ListItem, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
-import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { ButtonRail, IconTintColor, ListItem, TextColor, TextStyle, TextView, VerticalList } from '@wearables-ui-toolkit/mrbd'
+import type { ButtonHandle, PageHandle } from '@wearables-ui-toolkit/mrbd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { DisplaySizeContext, useLive } from './context'
 import { LiveButton as Button, LivePage } from './live-theme'
 import { useLiveRowMaterials, useLiveShape } from './live-material'
-import { usePageHeaderMeasurement } from './page-layout'
 import { boundedNavigation } from './live-navigation'
 import { LibraryState } from './LibraryState'
 import { ConnectionState, EmptyLibrary, StorageNotice } from './LibraryNotices'
 import refreshIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
-import glassesIcon from '@wearables-ui-toolkit/icons/svg/eyeglasses__outline.svg'
 import folderIcon from '@wearables-ui-toolkit/icons/svg/folder__filled.svg'
 import speechIcon from '@wearables-ui-toolkit/icons/svg/speechbubble__filled.svg'
 import songIcon from './assets/song-note.svg'
@@ -32,7 +30,11 @@ export function LibraryPage() {
   const [now, setNow] = useState(Date.now)
   const moreAction = useRef<ButtonHandle>(null)
   const refreshAction = useRef<ButtonHandle>(null)
-  const { pageRef, headerHeight } = usePageHeaderMeasurement()
+  // The list mounts after connection, independently of this route.
+  const [headerHeight, setHeaderHeight] = useState<number>()
+  const pageRef = useCallback((page: PageHandle | null) => {
+    if (page) setHeaderHeight(page.getHeaderHeight())
+  }, [])
   const rowMaterials = useLiveRowMaterials([
     ...(view?.folders.map(item => `folder:${item.id}`) ?? []),
     ...(view?.texts.map(item => `text:${item.id}`) ?? []),
@@ -77,17 +79,18 @@ export function LibraryPage() {
   }
   return <LivePage ref={pageRef} headerText={view.currentFolder?.name ?? 'Library'} enableSystemBarInset={false}>
     <div className="live-action-shell library-shell">
-      <TextView as="p" className="library-position" textStyle={TextStyle.META1}>
-        {position} / {rows.length}{hasMore ? '+' : ''}
-      </TextView>
+      <div className="library-position screen-heading">
+        <TextView as="h1" className="sync-track-title" textStyle={TextStyle.META1}>{view.currentFolder?.name ?? 'Library'}</TextView>
+        <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{position} / {rows.length}{hasMore ? '+' : ''}</TextView>
+      </div>
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel={folder ? 'Folder contents' : 'Saved library'}>
-        {folders.map((item, index) => <ListItem key={item.id} onFocus={() => setFocusedId(item.id)}
+        {folders.map((item, index) => <ListItem className="glass-row" key={item.id} onFocus={() => setFocusedId(item.id)}
           iconTintColor={item.id === rows[position - 1]?.id ? IconTintColor.ACCENT : IconTintColor.PRIMARY}
           title={item.name} icon={folderIcon} titleContentDescription={`${item.name} Folder`}
           material={rowMaterials.get(`folder:${item.id}`)} shapeProvider={shape}
           data-oculyr-primary={index === 0 ? '' : undefined} disabled={view.busy}
           onActivate={() => navigate(`/folders/${item.id}`, boundedNavigation())} />)}
-        {view.texts.map((item, index) => <ListItem key={item.id} onFocus={() => setFocusedId(item.id)}
+        {view.texts.map((item, index) => <ListItem className="glass-row" key={item.id} onFocus={() => setFocusedId(item.id)}
           iconTintColor={item.id === rows[position - 1]?.id ? IconTintColor.ACCENT : IconTintColor.PRIMARY}
           title={item.title} titleContentDescription={`${item.title} ${item.textType === 'song' ? 'Song' : 'Speech'}`}
           icon={item.textType === 'song' ? songIcon : speechIcon}
@@ -103,7 +106,6 @@ export function LibraryPage() {
         {hasMore && <Button ref={moreAction} title="More items" disabled={view.busy || limited}
           onActivate={() => { void more() }} />}
         <Button alwaysShowText={showLabels} ref={refreshAction} title="Refresh library" icon={refreshIcon} disabled={view.busy || limited} onActivate={() => { void store.browse(folder) }} />
-        <Button alwaysShowText={showLabels} title="Disconnect glasses" icon={glassesIcon} onActivate={() => { void store.disconnect() }} />
       </ButtonRail></div>
     </div>
   </LivePage>

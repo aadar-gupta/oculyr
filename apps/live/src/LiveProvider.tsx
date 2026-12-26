@@ -37,6 +37,7 @@ export function LiveProvider({ children, runtime, onMounted }: {
   const focusHeader = useCallback((target: keyof HeaderTargets) => { headerTargets.current?.[target]?.focus() }, [])
   const [modes, setModes] = useState<Record<string, SyncMode>>({})
   const [display, setDisplay] = useState<DisplayPreferences>(defaultDisplay)
+  const [showBeats, setShowBeats] = useState(true)
   const [showPlaybackStatus, setShowPlaybackStatus] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, SyncPresets>>({})
   const [presetIssue, setPresetIssue] = useState<string | null>(null)
@@ -56,7 +57,7 @@ export function LiveProvider({ children, runtime, onMounted }: {
     sessionRef.current?.engine.stop(); sessionRef.current = null
     pendingStarts.current = new WeakSet()
     setSession(null); setDrafts({}); setModes({}); setPresetIssue(null)
-    setDisplay(defaultDisplay()); setShowPlaybackStatus(false)
+    setDisplay(defaultDisplay()); setShowPlaybackStatus(false); setShowBeats(true)
     libraryStore?.clearScript()
     receiver.end(); setReceiveInterrupt(previous => previous + 1); setPreparationId(previous => previous + 1)
   }, [receiver, libraryStore])
@@ -64,8 +65,11 @@ export function LiveProvider({ children, runtime, onMounted }: {
   useLayoutEffect(() => {
     if (location.pathname === '/receive') homePath.current = '/receive'
     else if (location.pathname === '/') homePath.current = '/'
-    if ((location.pathname === '/' || location.pathname === '/receive' || location.pathname.startsWith('/folders/')) &&
-      previousPath.current.startsWith('/scripts/') && receive.script) clearSession()
+    const atLibrary = location.pathname === '/' || location.pathname.startsWith('/folders/')
+    const returned = previousPath.current !== location.pathname
+    // Loading a selection publishes the script before its route changes.
+    if (returned && (atLibrary || location.pathname === '/receive') && receive.script &&
+        (library?.script || previousPath.current.startsWith('/scripts/'))) clearSession()
     if (sessionRef.current && !receive.script) clearSession()
     previousPath.current = location.pathname
     const depth = recordNavigation(navigationType)
@@ -73,7 +77,7 @@ export function LiveProvider({ children, runtime, onMounted }: {
       returningHome.current = false
       if (location.pathname !== homePath.current) navigate(homePath.current, { replace: true })
     }
-  }, [location.key, location.pathname, navigationType, navigate, receive.script, clearSession])
+  }, [location.key, location.pathname, navigationType, navigate, receive.script, library?.script, clearSession])
 
   useEffect(() => {
     receiver.start()
@@ -150,7 +154,7 @@ export function LiveProvider({ children, runtime, onMounted }: {
       setDrafts(previous => ({ ...previous, [script.id]: presets }))
       setPresetIssue(null); return true
     } catch {
-      setPresetIssue('Invalid timing configuration for this session.'); return false
+      setPresetIssue('Check the timing settings for this text.'); return false
     }
   }
   function begin(script: Script, selectedMode?: SyncMode, selectedPresets?: SyncPresets) {
@@ -176,12 +180,18 @@ export function LiveProvider({ children, runtime, onMounted }: {
   }, [receiver, libraryStore])
   function returnHome() {
     if (library?.phase === 'connected') {
-      navigate(library.folderId ? `/folders/${library.folderId}` : '/', { replace: true })
+      navigate('/', { replace: true })
       return
     }
     const depth = navigationDepth()
     if (depth > 0) { returningHome.current = true; navigate(-depth) }
     else navigate(homePath.current, { replace: true })
+  }
+  function disconnectGlasses() {
+    if (!libraryStore || (library?.phase !== 'connected' && library?.phase !== 'error')) return
+    if (library.script) clearSession()
+    void libraryStore.disconnect()
+    navigate('/', { replace: true })
   }
   function goHome() {
     if (receive.script || sessionRef.current || ['starting', 'waiting', 'loading'].includes(receive.phase)) endSession()
@@ -203,8 +213,8 @@ export function LiveProvider({ children, runtime, onMounted }: {
       const script = scriptFor(id)
       if (script) setModes(previous => ({ ...previous, [id]: modeForContent(script, mode) }))
     },
-    display, showPlaybackStatus, setShowPlaybackStatus,
+    display, showBeats, setShowBeats, showPlaybackStatus, setShowPlaybackStatus,
     setDisplay: patch => setDisplay(previous => parseDisplayPreferences({ ...previous, ...patch })),
-    begin, endSession, goHome,
+    begin, endSession, goHome, disconnectGlasses,
   }}>{children}</LiveContext.Provider>
 }

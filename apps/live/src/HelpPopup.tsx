@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Panel, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { LiveButton } from './live-theme'
 import { StepNavigation } from './StepNavigation'
@@ -35,7 +35,7 @@ export function HelpPopup({ open, title, body, close }: {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
       }}
       onCancel={event => { event.preventDefault(); close() }}>
-      <Panel width="100%" focusable={false}>
+
         <div className="live-help-copy">
           <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT}>{title}</TextView>
           <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{pages[page] ?? pages[0]}</TextView>
@@ -43,7 +43,7 @@ export function HelpPopup({ open, title, body, close }: {
             <LiveButton ref={closeButton} title="Close" aria-label="Close help" onActivate={close} />
           </StepNavigation>
         </div>
-      </Panel>
+
     </dialog>
   )
 }

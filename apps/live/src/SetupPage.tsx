@@ -1,3 +1,4 @@
+import { ScreenHeading } from './ScreenHeading'
 import { useLiveMaterial, useLiveShape } from './live-material'
 import { useCallback } from 'react'
 import type { RefObject } from 'react'
@@ -30,8 +31,7 @@ export function SetupPage({ focusTarget: focusTargetRef }: { focusTarget?: RefOb
       <div className="sync-layout">
         <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
           className="sync-track-title">{script.title.toUpperCase()}</TextView>
-        <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}
-          textColor={TextColor.ACCENT} className="sync-heading">Synchronization</TextView>
+        <ScreenHeading title="Synchronization" accent />
         <Pager orientation={PagerOrientation.HORIZONTAL} currentPageIndex={index}
           onPageChange={next => {
             const mode = modes[next]
@@ -65,7 +65,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
   const title = mode === 'bpm' ? 'BPM' : mode === 'time' ? 'Time' : 'Manual'
   const subtitle = mode === 'bpm' ? `${Math.round(presets.bpm.bpm)} beats per minute`
     : mode === 'time' ? `${timingText(presets.time.durationMs, 'time')} per cue`
-      : 'Advance cues yourself'
+      : 'Advance at your own pace'
   const icon = mode === 'bpm' ? audioIcon : mode === 'time' ? timeIcon : manualIcon
   const focusSelected = useCallback((element: HTMLDivElement | null) => {
     if (!active) return
@@ -89,7 +89,7 @@ function ModePage({ script, mode, index, count, active, focusTarget: focusTarget
 
   return (
     <Container ref={focusSelected} width="100%" material={material} shapeProvider={shape}
-      data-sync-mode={title}
+      className="glass-card" data-sync-mode={title}
       data-oculyr-primary={active ? '' : undefined} onActivate={confirm}>
       <div className="sync-mode">
         <span className="sync-direction" aria-hidden="true">

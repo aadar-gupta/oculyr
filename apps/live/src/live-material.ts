@@ -1,14 +1,15 @@
 import { useContext, useMemo, useState } from 'react'
 import {
-  CornerRadius, MaterialLibrary, RoundedRectangleShapeProvider,
+  ContainerMaterial, CornerRadius, MaterialLibrary, RoundedRectangleShapeProvider,
 } from '@wearables-ui-toolkit/mrbd'
 import { LIVE_PALETTES } from './live-palette'
-import type { ContainerMaterial } from '@wearables-ui-toolkit/mrbd'
 import { SurroundingsContext } from './surroundings-context'
 
-export function useLiveMaterial() {
+export function useLiveMaterial(iconOnly = false) {
   const surroundings = useContext(SurroundingsContext)
-  return useMemo(() => MaterialLibrary.themedPrimary(LIVE_PALETTES[surroundings].material), [surroundings])
+  return useMemo(() => iconOnly ? new ContainerMaterial({ layers: [] })
+    : MaterialLibrary.themedPrimary({ ...LIVE_PALETTES[surroundings].material, idleFill: 'transparent' }),
+  [surroundings, iconOnly])
 }
 
 export function useLiveMaterials(count: number) {

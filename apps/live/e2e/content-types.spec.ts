@@ -31,7 +31,8 @@ test('received speech switches manual to time without losing the current cue', a
 
 test('direct text URLs without a received session cannot reveal content or a disallowed mode', async ({ page }) => {
   await page.goto(`/scripts/${SPEECH_ID}/bpm`)
-  await expect(page.getByRole('main', { name: 'Unavailable', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'New session' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Set BPM', exact: true })).toHaveCount(0)
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
   await receiveSample(page, SPEECH_ID)

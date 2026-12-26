@@ -7,18 +7,18 @@ export type Surroundings = 'light' | 'dark'
 // Keep raw colors at this theme boundary; components consume named semantic roles.
 export const LIVE_PALETTES = {
   light: {
-    foreground: '#f6fff9',
-    secondary: '#c6d8ce',
+    foreground: '#F5F7FA',
+    secondary: '#BFC5CE',
     accent: BRAND.palette.neuralMint,
-    border: '#728b7e',
-    pressed: '#3b594b',
+    border: '#8994A5',
+    pressed: '#355047',
     artworkOpacity: '1',
     material: {
-      idleFill: '#26272a',
-      gradientStep1: '#355349',
-      gradientStep2: '#293e39',
-      gradientStep3: '#20312e',
-      gradientStep4: '#18221f',
+      idleFill: '#1D302B',
+      gradientStep1: '#305045',
+      gradientStep2: '#283f39',
+      gradientStep3: '#273834',
+      gradientStep4: '#161D27',
       glowTint: BRAND.palette.neuralMint,
     },
   },
@@ -30,7 +30,7 @@ export const LIVE_PALETTES = {
     pressed: '#293f32',
     artworkOpacity: '0.72',
     material: {
-      idleFill: '#18191b',
+      idleFill: '#12211D',
       gradientStep1: '#243730',
       gradientStep2: '#1d2c28',
       gradientStep3: '#17211e',

@@ -250,6 +250,7 @@ export async function end(page: Page) {
     await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
   }
   await page.getByRole('button', { name: 'End session', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).press('Enter')
   await expect.poll(() => new URL(page.url()).pathname).toBe('/receive')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
 }

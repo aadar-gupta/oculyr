@@ -1873,3 +1873,24 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Reproduced a 503 with a missing entrypoint inside the running development container. Repeat startup now copies reviewed function files into the existing bind-mounted directory. The automated test project still stages a fresh directory.
 - Restarted the local stack without resetting the database, ran startup again, verified both entrypoints inside Docker and confirmed a local browser received HTTP 200 and displayed a pairing code. Canceled the test pairing. Passed both builds, workspace lint, test typechecking, 714 unit tests and 56 guard checks. No hosted changes or hardware testing.
+
+### Live wearable redesign on main
+
+- Live uses the Toolkit optical window without a scene or app frame. Shared materials and semantic colours cover both surroundings presets. Headings provide contextual information with focus return. The connection screen keeps the read-only and browser credential warning visible before pairing. Disconnect and session ending use confirmation views.
+- The library uses typed rows, position and grouped actions. Synchronization uses content-specific cards, labelled setup rows, a fixed selection mark with sliding stops, measured tap feedback and an advanced field picker. Manual starts directly from its card. Playback keeps cues and track details out of focus navigation, uses the existing timeline for clocks and derives beat groups from whole beats per cue. Fractional presets retain a four-beat reference.
+- Display settings preview cue layout, alignment, size and colour. Preferences remain local to Live's existing session lifetime. No Studio, credential, database, QR, or playback engine changes.
+- Local verification passed 719 unit tests, workspace lint, test TypeScript checks, both production builds and Meta’s structure validator. The ambient-light test models additive luminance for headings and active mint cues at three levels. It does not establish readability on physical glasses.
+- Final local browser validation passed all 200 synthetic checks, 35 session guards, 18 protected local sessions with no skips and the independent report redaction scan. Reviewed synthetic 600 × 600 captures. Toolkit geometry and optical black are retained. Physical glasses, official simulator, power use and hosted deployment remain unverified.
+
+### Live focus and connection refinements
+
+- Removed inline information buttons. Tools retains contextual Help including remembered access, JavaScript exposure and revocation details. The welcome screen now uses the brand tagline. Pairing centers the live grouped code with Studio instructions and expiry. Settings owns confirmed disconnection, including recovery from failed restoration.
+- Static library views no longer take a navigation stop. Up from their dock goes to Tools. Small windows retain a non-tabbable overflow view. Action lists, the timing dial, linked legal documents and the legacy copy-code control remain interactive.
+- Labelled controls retain glass styling at rest. Icon controls use an empty Toolkit material with isolated mint glyph emphasis on focus, hover and activation. Connect and Tap pulse outward with reduced-motion support. Tap starts at the manual BPM, replaces the readout with a measurement and retains warning feedback without a count banner.
+- Local checks passed 719 unit tests, test typechecking, workspace lint, Studio build and the Meta structure validator. The local protected run passed 35 guards, 18 session checks and redaction scanning before the final icon and focus refinements. No hosted changes or device testing.
+- Final Live production build and all 204 synthetic browser checks passed with three workers. The prior five-worker run had two timing failures and two header destination failures. The latter prompted explicit Tools targeting.
+
+### Live project navigation
+
+- Selecting a saved project opens synchronization directly. Home in the header (Tools on small displays), the logo and End performance clear playback and return to the root library without another prompt. The glasses connection remains authorized. Stale project routes return to the library. Unknown pages offer Home. The explicit legacy /receive route retains its separate handoff controls.
+- Local verification passed 719 unit tests, workspace lint, test types, both production builds, the Meta structure validator, 205 synthetic browser checks, 35 guards, 18 protected local integration checks and the report safety scan. No device or hosted verification.

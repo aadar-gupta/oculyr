@@ -20,7 +20,7 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
     return <LivePage headerText="Unavailable" enableSystemBarInset={false}>
       <div className="live-copy compact-message" role="alert">
         <TextView textStyle={TextStyle.BODY2}>
-          This screen could not load. Reconnect and reload to start a fresh session.
+          This screen could not load. Check your connection and reload Live.
         </TextView>
       </div>
     </LivePage>
