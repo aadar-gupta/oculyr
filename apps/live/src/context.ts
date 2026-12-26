@@ -4,6 +4,7 @@ import type { PlaybackEngine } from '@oculyr/sync'
 import type { ReceiverSnapshot } from './receiver-store'
 import type { LibrarySnapshot, LibraryStore } from './library-store'
 
+export const DisplaySizeContext = createContext(600)
 export interface LiveSession {
   readonly scriptId: string
   readonly engine: PlaybackEngine
@@ -11,6 +12,7 @@ export interface LiveSession {
 
 export interface HeaderTargets {
   readonly home: HTMLElement | null
+  readonly performance: HTMLElement | null
   readonly settings: HTMLElement | null
 }
 

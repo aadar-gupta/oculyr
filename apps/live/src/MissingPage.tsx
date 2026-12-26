@@ -11,7 +11,7 @@ export function MissingPage() {
           <TextView as="p" textStyle={TextStyle.BODY2}>No active text. Start a fresh session.</TextView>
         </div>
         <div className="live-action-dock"><ButtonGroup>
-          <LiveButton title="New session" data-oculyr-primary="" onClick={live.endSession} />
+          <LiveButton title="New session" data-oculyr-primary="" onActivate={live.endSession} />
         </ButtonGroup></div>
       </div>
     </Page>

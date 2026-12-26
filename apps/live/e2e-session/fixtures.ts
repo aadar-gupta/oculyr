@@ -247,7 +247,7 @@ export async function timingField(page: Page, name: string) {
 }
 export async function end(page: Page) {
   if (new URL(page.url()).pathname.endsWith('/perform')) {
-    await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
   }
   await page.getByRole('button', { name: 'End session', exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/receive')

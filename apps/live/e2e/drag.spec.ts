@@ -172,6 +172,6 @@ test('dragging outside the timing surface does not move manual cues', async ({ p
   await page.mouse.move(x + cue!.width / 5, y, { steps: 5 })
   await page.mouse.up()
   await expect(page.getByRole('main').getByLabel('Cue 1 of 5', { exact: true })).toBeVisible()
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
 })

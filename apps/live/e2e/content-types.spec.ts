@@ -21,7 +21,7 @@ test('received songs offer BPM/manual and speeches offer manual/time with correc
 test('received speech switches manual to time without losing the current cue', async ({ page }) => {
   await receiveSample(page, SPEECH_ID)
   await selectSyncMode(page, 'Manual')
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await railAction(page, 'Adjust sync')
   await expect(page.getByRole('button', { name: /^Time\b/ })).toBeFocused()
   await expect(page.getByRole('button', { name: /^BPM\b/ })).toHaveCount(0)

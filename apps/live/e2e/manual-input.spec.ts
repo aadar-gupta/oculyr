@@ -16,7 +16,7 @@ test('held directions advance once and modified keys do not navigate cues', asyn
   await expect(page.getByRole('main').getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
 })
 
-test('up leaves text for branded navigation and header directions do not change a cue', async ({ page }) => {
+test('up leaves playback controls for branded navigation and header directions do not change a cue', async ({ page }) => {
   await startManual(page, '22222222-2222-4222-8222-222222222222')
   const header = page.getByRole('banner')
   await expect.poll(async () => {
@@ -28,7 +28,7 @@ test('up leaves text for branded navigation and header directions do not change 
   await expect(page.getByRole('main').getByLabel('Cue 1 of 3', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('main').getByLabel('Cue 1 of 3', { exact: true })).toBeVisible()
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
 })
 
@@ -58,7 +58,7 @@ for (const mode of ['bpm', 'time'] as const) {
     await page.clock.install()
     await openTiming(page, mode)
     await launch(page)
-    const text = page.getByRole('region', { name: 'Performance cues' })
+    const text = page.locator('.live-action-dock [data-oculyr-primary]')
     await text.press('ArrowRight')
     await text.press('ArrowLeft')
     await expect(page.getByTestId('current-cue')).toHaveText(mode === 'bpm'

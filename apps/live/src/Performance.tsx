@@ -2,18 +2,19 @@ import { timingText } from './timing-values'
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import {
-  ButtonGroup, InteractableBase, ProgressIndicator, TextColor, TextStyle, TextView,
+  type ButtonHandle, ButtonGroup, IconImage, ProgressIndicator, TextColor, TextStyle, TextView,
 } from '@wearables-ui-toolkit/mrbd'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import type { Script } from '@oculyr/shared-types'
 import type { PlaybackEngine, PlaybackSnapshot } from '@oculyr/sync'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { SetupPage } from './SetupPage'
-import { boundedNavigation } from './live-navigation'
 import { LiveButton, LivePage as Page } from './live-theme'
 import { FittedCue } from './FittedCue'
 import { BpmBeatIndicator } from './BpmBeatIndicator'
+import speechIcon from '@wearables-ui-toolkit/icons/svg/speechbubble__filled.svg'
+import songIcon from './assets/song-note.svg'
 import beginningIcon from '@wearables-ui-toolkit/icons/svg/mediaskipbackward__filled.svg'
 import pauseIcon from '@wearables-ui-toolkit/icons/svg/mediapause__filled.svg'
 import playIcon from '@wearables-ui-toolkit/icons/svg/circleplay__filled.svg'
@@ -44,12 +45,23 @@ function useReaderSnapshot(engine: PlaybackEngine) {
   return useSyncExternalStore(subscribe, getSnapshot)
 }
 
+function clockLabel(ms: number) {
+  const seconds = Math.floor(ms / 1000)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+
 function ScriptProgress({ engine }: { engine: PlaybackEngine }) {
   const subscribe = useCallback((notify: () => void) => engine.subscribe(notify), [engine])
-  const getProgress = useCallback(() => engine.getSnapshot().progress, [engine])
-  const progress = useSyncExternalStore(subscribe, getProgress)
-  return <ProgressIndicator value={progress} maximumValue={1} animated={false}
+  const snapshot = useCallback(() => engine.getSnapshot(), [engine])
+  const { progress, positionMs, durationMs } = useSyncExternalStore(subscribe, snapshot)
+  const bar = <ProgressIndicator value={progress} maximumValue={1} animated={false}
     announceUpdatesForAccessibility={false} aria-label="Script progress" />
+  if (positionMs === null || durationMs === null) return bar
+  return <div className="performance-progress">
+    <TextView textStyle={TextStyle.META2}>{clockLabel(positionMs)}</TextView>
+    {bar}
+    <TextView textStyle={TextStyle.META2}>{clockLabel(durationMs)}</TextView>
+  </div>
 }
 
 export function PerformanceRoute() {
@@ -67,18 +79,13 @@ export function PerformanceRoute() {
 
 function PerformanceScreen({ script, engine }: { script: Script; engine: PlaybackEngine }) {
   const live = useLive()
-  const navigate = useNavigate()
-  const reader = useRef<HTMLDivElement>(null)
-  const openingControls = useRef(false)
-  const pointer = useRef<{ x: number; y: number; width: number; moved: boolean } | null>(null)
+  const primary = useRef<ButtonHandle>(null)
   const active = live.activePath === `/scripts/${script.id}/perform`
   useLayoutEffect(() => {
-    openingControls.current = false
     if (!active) return
     const starting = engine.getSnapshot().status === 'idle'
     if (starting) engine.start()
     if (document.hidden) engine.pause()
-    else if (starting) reader.current?.focus()
   }, [active, engine])
   const state = useReaderSnapshot(engine)
   const display = live.display
@@ -94,21 +101,18 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
     : display.textSize === 'medium' ? TextStyle.HEADING2 : TextStyle.HEADING1
   const countdownStyle = display.textSize === 'small' ? TextStyle.NUMERAL2 : TextStyle.NUMERAL1
   const cueTheme = display.textColour === 'neural-mint' ? mintTheme : undefined
-  const timingLabel = useMemo(() => manual ? 'Manual' : state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM`
+  const timingLabel = useMemo(() => manual ? 'Manual' : state.mode === 'bpm' ? `BPM ${state.presets.bpm.bpm}`
     : `${timingText(state.presets.time.durationMs, 'time')} / cue`,
   [manual, state.mode, state.presets.bpm.bpm, state.presets.time.durationMs])
 
-  function openControls() {
-    if (!active || document.hidden || openingControls.current) return
-    openingControls.current = true
-    engine.pause()
-    const options = boundedNavigation()
-    navigate(`/scripts/${script.id}/controls`, { ...options, state: { controlsPushed: !options.replace } })
-  }
+  useLayoutEffect(() => {
+    if (active && !document.hidden && !document.activeElement?.closest('[role="banner"], dialog')) {
+      primary.current?.getElement()?.focus({ preventScroll: true })
+    }
+  }, [active, ended, manual])
 
   function restart() {
     if (!active || document.hidden || engine.getSnapshot().status !== 'ended') return
-    reader.current?.focus({ preventScroll: true })
     engine.restart()
     engine.start()
   }
@@ -122,7 +126,6 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   function goToBeginning() {
     if (!active || document.hidden) return
     engine.seekCue(0)
-    reader.current?.focus({ preventScroll: true })
   }
 
   function moveManual(direction: -1 | 1) {
@@ -134,98 +137,89 @@ function PerformanceScreen({ script, engine }: { script: Script; engine: Playbac
   }
 
   function navigateCue(event: KeyboardEvent<HTMLDivElement>) {
-    pointer.current = null
-    if (!active || document.hidden || event.target !== reader.current
-      || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (!manual || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+    if (!active || event.defaultPrevented) return
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    if (event.key !== 'ArrowUp' && !(manual && horizontal)) return
     event.preventDefault()
     event.stopPropagation()
-    if (event.repeat || (ended && event.key === 'ArrowRight')) return
+    if (document.hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return
+    if (event.key === 'ArrowUp') {
+      live.focusHeader('performance')
+      return
+    }
+    if (ended && event.key === 'ArrowRight') return
     moveManual(event.key === 'ArrowLeft' ? -1 : 1)
   }
 
   return (
     <Page showHeader={false} headerText={countingIn ? 'Get ready' : script.title} headerMetadata="Private session" enableSystemBarInset={false}>
       <div className="live-action-shell">
-        <div className="performance-text-input" onKeyDownCapture={navigateCue}
-          onPointerDownCapture={event => {
-            if (event.isPrimary && event.button === 0) pointer.current = {
-              x: event.clientX, y: event.clientY, width: event.currentTarget.clientWidth, moved: false,
-            }
-          }}
-          onPointerMoveCapture={event => {
-            const gesture = pointer.current
-            if (gesture && Math.max(Math.abs(event.clientX - gesture.x), Math.abs(event.clientY - gesture.y)) > gesture.width * 0.01) gesture.moved = true
-          }}
-          onPointerCancelCapture={() => { pointer.current = null }}
-          onClickCapture={event => {
-            if (event.detail > 0 && pointer.current?.moved) { event.preventDefault(); event.stopPropagation() }
-            pointer.current = null
-          }}
-          data-testid="performance-surface">
-          <InteractableBase ref={reader} as="div" tabIndex={0} role="region" data-oculyr-primary=""
-            aria-label="Performance cues" className="reading-surface" onActivate={openControls}
-            aria-description={manual ? 'Left: previous cue. Right: next cue. Select: controls.' : 'Select: performance controls.'}>
-            <div className="cue-stack" style={{ textAlign: display.alignment }}>
-              <div className="performance-counter">
-                {display.showCueCounter && !countingIn && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
-                  aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
-                  {Math.min(state.cueIndex + 1, state.cueCount)} / {state.cueCount}
-                </TextView>}
-              </div>
-              {countingIn ? <div className="performance-countdown">
-                <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
-                  {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
-                </TextView>
-                <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
-                  aria-label={`${countInValue} ${state.mode === 'bpm' ? 'beats' : 'seconds'} remaining`}>
-                  {countInValue}
-                </TextView>
-                <TextView as="p" className="sync-track-title" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
-              </div> : <div className={`reading-cues reading-cues-${display.layout}`}>
-                {display.layout === 'previous-current-next' && state.previousCue && (
-                  <div className="cue-block previous-cue-block" data-testid="previous-cue">
-                    <FittedCue text={state.previousCue.text || 'Pause'} maximum={TextStyle.META1} />
-                  </div>
-                )}
-                <div className="cue-block current-cue-block" style={cueTheme} data-testid="current-cue">
-                  <FittedCue text={state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
-                    maximum={currentStyle} primary />
-                </div>
-                {display.layout !== 'current' && state.nextCue && (
-                  <div className="cue-block next-cue-block" style={mintTheme} data-testid="upcoming-cue">
-                    <FittedCue text={state.nextCue.text || 'Pause'} maximum={TextStyle.BODY2} />
-                  </div>
-                )}
-              </div>}
+        <div role="region" aria-label="Performance cues" className="reading-surface" data-testid="performance-surface">
+          <div className="cue-stack" style={{ textAlign: display.alignment }}>
+            <div className="performance-counter">
+              {display.showCueCounter && !countingIn && <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
+                aria-label={`Cue ${Math.min(state.cueIndex + 1, state.cueCount)} of ${state.cueCount}`}>
+                {Math.min(state.cueIndex + 1, state.cueCount)} / {state.cueCount}
+              </TextView>}
             </div>
-          </InteractableBase>
+            {countingIn ? <div className="performance-countdown">
+              <TextView as="h1" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>
+                {state.status === 'paused' ? 'PAUSED' : 'GET READY'}
+              </TextView>
+              <TextView as="p" textStyle={countdownStyle} textColor={TextColor.ACCENT}
+                aria-label={`${countInValue} ${state.mode === 'bpm' ? 'beats' : 'seconds'} remaining`}>
+                {countInValue}
+              </TextView>
+              <TextView as="p" className="sync-track-title" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{script.title}</TextView>
+            </div> : <div className={`reading-cues reading-cues-${display.layout}`}>
+              {display.layout === 'previous-current-next' && state.previousCue && (
+                <div className="cue-block previous-cue-block" data-testid="previous-cue">
+                  <FittedCue text={state.previousCue.text || 'Pause'} maximum={TextStyle.BODY2} />
+                </div>
+              )}
+              <div className="cue-block current-cue-block" style={cueTheme} data-testid="current-cue">
+                <FittedCue text={state.currentCue?.text || (state.currentCue ? 'Pause' : 'No cues')}
+                  maximum={currentStyle} primary />
+              </div>
+              {display.layout !== 'current' && state.nextCue && (
+                <div className="cue-block next-cue-block" data-testid="upcoming-cue">
+                  <FittedCue text={state.nextCue.text || 'Pause'} maximum={TextStyle.BODY2} />
+                </div>
+              )}
+            </div>}
+          </div>
         </div>
-        <div className="live-action-dock">
+        <div className="live-action-dock" onKeyDownCapture={navigateCue}>
           <div className="performance-footer">
             {!countingIn && <BpmBeatIndicator engine={engine} />}
             {display.showProgress && <ScriptProgress engine={engine} />}
-            <div className="performance-meta">
-              {display.showTiming && <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
-                {timingLabel}
-              </TextView>}
-              <div role="status" aria-live="polite"
-                className={live.showPlaybackStatus || ended ? undefined : 'performance-status-announcement'}>
+            <div role="status" aria-live="polite"
+                className={live.showPlaybackStatus || ended ? 'performance-meta' : 'performance-status-announcement'}>
                 <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{status}</TextView>
-              </div>
             </div>
           </div>
           <ButtonGroup>
             {ended ? (
-              <LiveButton title="Restart" initialFocusEligible={false} onActivate={restart} />
+              <LiveButton title="Restart" ref={primary} data-oculyr-primary="" onActivate={restart} />
             ) : (
-              <LiveButton icon={beginningIcon} aria-label="Go to beginning" initialFocusEligible={false} onActivate={goToBeginning} />
+              <LiveButton icon={beginningIcon} aria-label="Go to beginning"
+                ref={manual ? primary : undefined} data-oculyr-primary={manual ? '' : undefined}
+                aria-description={manual ? 'Swipe left or right to change cues. Up opens menu navigation.' : undefined}
+                initialFocusEligible={manual} onActivate={goToBeginning} />
             )}
             {!ended && !manual && (
               <LiveButton icon={paused ? playIcon : pauseIcon} aria-label={paused ? 'Resume playback' : 'Pause playback'}
-                initialFocusEligible={false} onActivate={toggleAutomaticPlayback} />
+                ref={primary} data-oculyr-primary="" onActivate={toggleAutomaticPlayback} />
             )}
           </ButtonGroup>
+          {!countingIn && <div className="performance-track">
+            <span className="track-type-icon" aria-hidden="true"><IconImage source={script.textType === 'song' ? songIcon : speechIcon} /></span>
+            <TextView className="sync-track-title" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{script.title}</TextView>
+            {display.showTiming && <>
+              <span aria-hidden="true">|</span>
+              <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>{timingLabel}</TextView>
+            </>}
+          </div>}
         </div>
       </div>
     </Page>

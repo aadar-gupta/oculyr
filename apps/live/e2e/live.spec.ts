@@ -17,7 +17,7 @@ test('a received text selects synchronization and Home ends it', async ({ page }
   await capture(page, info.outputPath('session-ready.png'))
 })
 
-test('Manual opens focused lyrics with directional navigation and no Previous/Next buttons', async ({ page }, info) => {
+test('Manual opens read-only lyrics with directional navigation and no Previous/Next buttons', async ({ page }, info) => {
   await startManual(page)
   await expect(page.getByRole('main').getByRole('button')).toHaveAccessibleName('Go to beginning')
   await expect(page.getByRole('button', { name: /^(Previous|Next|Skip|Restart|Adjust sync|Exit)$/ })).toHaveCount(0)
@@ -31,7 +31,7 @@ test('Manual opens focused lyrics with directional navigation and no Previous/Ne
   await expect(page.getByTestId('current-cue')).toHaveText('Keep your words in sight.')
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByTestId('current-cue')).toHaveText('Pause')
-  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
   await capture(page, info.outputPath('manual-performance.png'))
 })
 
@@ -41,20 +41,20 @@ test('two right inputs advance two cues and final-cue navigation does not wrap',
   await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('main').getByLabel('Cue 3 of 3', { exact: true })).toBeVisible()
-  const text = page.getByRole('region', { name: 'Performance cues' })
+  const text = page.locator('.live-action-dock [data-oculyr-primary]')
   await text.press('ArrowLeft')
   await expect(page.getByRole('main').getByLabel('Cue 2 of 3', { exact: true })).toBeVisible()
   await text.press('ArrowRight')
   await text.press('ArrowRight')
   await expect(page.getByRole('status')).toHaveText('Finished')
-  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
   await text.press('ArrowRight')
   await expect(page.getByRole('status')).toHaveText('Finished')
   await text.press('ArrowLeft')
   await expect(page.getByRole('main').getByLabel('Cue 3 of 3', { exact: true })).toBeVisible()
   await text.press('ArrowRight')
   await pressButton(page, 'Restart')
-  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
   await expect(text).toBeFocused()
   await expect(page.getByRole('main').getByLabel('Cue 1 of 3', { exact: true })).toBeVisible()
 })
@@ -101,8 +101,8 @@ test('Time opens its duration editor then directly opens lyrics', async ({ page 
 
 test('Adjust sync allows changing method while preserving the current cue', async ({ page }) => {
   await startManual(page)
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await railAction(page, 'Adjust sync')
   await expect(page.getByRole('main', { name: 'Synchronization, First Light' })).toBeVisible()
   await selectSyncMode(page, 'BPM')
@@ -114,12 +114,12 @@ test('Adjust sync allows changing method while preserving the current cue', asyn
 
 test('Settings preserve the cue while Home ends the current session', async ({ page }) => {
   await startManual(page)
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await headerAction(page, 'Settings')
   await expect(page).toHaveURL('/settings')
   await page.goBack()
   await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await headerAction(page, 'Home')
   await expect(page.getByRole('main', { name: 'Session', exact: true })).toBeVisible()
   await expect(page.getByTestId('current-cue')).toHaveCount(0)
@@ -134,7 +134,7 @@ test('Live settings apply the three-cue layout to the received text', async ({ p
   await page.getByRole('button', { name: /^Layout\b/ }).click()
   await page.goBack()
   await selectSyncMode(page, 'Manual')
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await expect(page.getByTestId('previous-cue')).toHaveText('Find your rhythm.')
   await expect(page.getByTestId('upcoming-cue')).toHaveText('Keep your words in sight.')
 })
@@ -202,7 +202,7 @@ test('long cues wrap and an already-loaded script keeps working offline', async 
     .evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.waitForLoadState('networkidle')
   await context.setOffline(true)
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await noOverflow(page)
   await capture(page, info.outputPath('long-cue.png'))
 })
@@ -222,7 +222,7 @@ for (const surface of ['receive', 'settings', 'method', 'lyrics'] as const) {
       await expect(page.getByRole('main', { name: /^Synchronization,/ })).toBeVisible()
       if (surface === 'lyrics') {
         await selectSyncMode(page, 'Manual')
-        await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+        await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
       }
     }
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

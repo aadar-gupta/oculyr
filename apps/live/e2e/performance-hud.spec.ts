@@ -105,7 +105,7 @@ for (const mode of ['manual', 'bpm', 'time'] as const) {
     await expect(restart).toHaveCount(0)
     if (mode === 'manual') {
       for (let index = 0; index < 5; index++) {
-        await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+        await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
       }
     } else await page.clock.fastForward(60_000)
     await expect(page.getByRole('status')).toHaveText('Finished')
@@ -133,7 +133,7 @@ for (const mode of ['manual', 'bpm', 'time'] as const) {
     expect(await page.evaluate(() => history.length)).toBe(historyLength)
     await expect(page.getByRole('status')).toHaveText('Playing')
     await expect(page.getByLabel(mode === 'time' ? 'Cue 1 of 3' : 'Cue 1 of 5', { exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+    await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
     if (mode === 'manual') {
       await page.keyboard.press('ArrowRight')
       await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
@@ -234,7 +234,7 @@ test('End session stops and clears the old text before receiving a new one', asy
 test('HUD metadata is optional while status remains available to assistive technology', async ({ page }, info) => {
   await startManual(page)
   await headerAction(page, 'Settings')
-  for (const name of ['Progress', 'Cue counter', 'Timing indicator', 'Playback status']) {
+  for (const name of ['Progress', 'Cue counter', 'Playback status']) {
     await (await setting(page, name)).press('Enter')
   }
   await page.goBack()

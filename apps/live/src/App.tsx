@@ -12,7 +12,7 @@ import { MissingPage } from './MissingPage'
 import { BrandMark } from './BrandMark'
 import { HelpProvider } from './HelpProvider'
 import { ScreenBoundary, ScreenLoading } from './ScreenBoundary'
-import { useLive } from './context'
+import { DisplaySizeContext, useLive } from './context'
 import { surroundingsStyle } from './live-palette'
 import type { Surroundings } from './live-palette'
 import { SurroundingsContext } from './surroundings-context'
@@ -57,17 +57,16 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
   return (
     <BrowserRouter>
       <ReactRouterNavigationProvider>
-        <div className="live-display" data-surroundings={surroundings} style={{
+        <div className="live-display" data-compact={displaySize < 384} data-surroundings={surroundings} style={{
           '--live-display-width': `${displaySize}px`, '--live-display-height': `${displaySize}px`,
         } as CSSProperties}>
-          <SurroundingsContext value={surroundings}>
+          <DisplaySizeContext value={displaySize}><SurroundingsContext value={surroundings}>
           <App style={{ ...surroundingsStyle(surroundings), inlineSize: '100%', blockSize: '100%' }}
             className="live-app">
             <LiveProvider runtime={runtime} onMounted={onMounted}>
               <HelpProvider>
                 <div className="live-frame">
-                  <BrandMark surroundings={surroundings}
-                    toggleVisibility={() => setSurroundings(previous => previous === 'light' ? 'dark' : 'light')} />
+                  <BrandMark />
                   <div className="live-route">
                     <ScreenBoundary>
                       <ReactRouterPageTransition initialFocus={{ selector: '[data-oculyr-primary]' }}
@@ -80,7 +79,8 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
                               <Route path="/receive" element={<ReceivePage />} />
                               <Route path="/privacy" element={<LegalPage name="privacy" />} />
                               <Route path="/terms" element={<LegalPage name="terms" />} />
-                              <Route path="/settings" element={<SettingsPage />} />
+                              <Route path="/settings" element={<SettingsPage
+                                toggleSurroundings={() => setSurroundings(previous => previous === 'light' ? 'dark' : 'light')} />} />
                               <Route path="/scripts/:id" element={<SessionScreen><SetupPage focusTarget={syncFocus} /></SessionScreen>} />
                               <Route path="/scripts/:id/bpm" element={<SessionScreen><BpmPage /></SessionScreen>} />
                               <Route path="/scripts/:id/timing" element={<SessionScreen><TimingPage /></SessionScreen>} />
@@ -97,7 +97,7 @@ function LiveApp({ runtime, onMounted }: { runtime: ReceiveRuntime; onMounted: (
               </HelpProvider>
             </LiveProvider>
           </App>
-          </SurroundingsContext>
+          </SurroundingsContext></DisplaySizeContext>
         </div>
       </ReactRouterNavigationProvider>
     </BrowserRouter>

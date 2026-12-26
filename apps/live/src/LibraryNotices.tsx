@@ -1,3 +1,5 @@
+import glassesIcon from '@wearables-ui-toolkit/icons/svg/eyeglasses__outline.svg'
+import refreshIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
 import { TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import { LiveButton as Button } from './live-theme'
 import { formatSessionCode } from '@oculyr/shared-types'
@@ -15,7 +17,7 @@ function Notices({ library }: { library: LibrarySnapshot }) {
 export function StorageNotice({ library, store }: { library: LibrarySnapshot; store: LibraryStore }) {
   return <LibraryState title="Connection notice" actions={<>
     <Button title="Open library" data-oculyr-primary="" onActivate={() => store.dismissStorageNotice()} />
-    <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
+    <Button icon={glassesIcon} title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
     <TextView as="p" textStyle={TextStyle.BODY2} role="alert">{library.storageIssue}</TextView>
   </LibraryState>
@@ -25,12 +27,12 @@ export function ConnectionState({ library, store, limited }: { library: LibraryS
   return <LibraryState title={pending ? 'Connect code' : 'Connect glasses'} actions={pending
     ? <Button title="Cancel connection" data-oculyr-primary="" onActivate={() => { void store.cancelPairing() }} />
     : library.phase === 'error'
-      ? <><Button title="Retry connection" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.restore() }} />
-        <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} /></>
-      : <Button title="Connect glasses" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.connect() }} />}>
+      ? <><Button icon={refreshIcon} title="Retry connection" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.restore() }} />
+        <Button icon={glassesIcon} title="Disconnect glasses" onActivate={() => { void store.disconnect() }} /></>
+      : <Button icon={glassesIcon} title="Connect glasses" disabled={library.busy || limited} data-oculyr-primary="" onActivate={() => { void store.connect() }} />}>
     {library.ticket ? <>
       <TextView as="p" textStyle={TextStyle.LABEL} textColor={TextColor.SECONDARY}>CONNECTION CODE</TextView>
-      <TextView as="p" textStyle={TextStyle.BODY2_EMPHASIZED} data-testid="glasses-code">{formatSessionCode(library.ticket.code)}</TextView>
+      <TextView as="p" textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT} data-testid="glasses-code">{formatSessionCode(library.ticket.code)}</TextView>
       <TextView as="p" textStyle={TextStyle.BODY2}>In Studio, choose Connect glasses, enter this code and approve account access.</TextView>
       <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>
         Expires at {new Date(library.ticket.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}. Keep Live open while approving.
@@ -52,8 +54,8 @@ export function EmptyLibrary({ library, store, folder, limited }: {
 }) {
   return <LibraryState title="Library" actions={<>
     <LibraryParent library={library} />
-    <Button title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
-    <Button title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
+    <Button icon={refreshIcon} title="Refresh library" data-oculyr-primary="" disabled={library.busy || limited} onActivate={() => { void store.browse(folder) }} />
+    <Button icon={glassesIcon} title="Disconnect glasses" onActivate={() => { void store.disconnect() }} />
   </>}>
     {library.busy ? <LiveLoading label="Loading saved library…" /> : <TextView as="p" textStyle={TextStyle.BODY2}>
       {library.issue ? 'Library needs attention.'

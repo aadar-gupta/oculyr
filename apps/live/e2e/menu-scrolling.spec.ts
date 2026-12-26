@@ -5,7 +5,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))
-  await expect(rows).toHaveCount(10)
+  await expect(rows).toHaveCount(11)
   await expect(rows.first()).toBeFocused()
   const firstY = (await rows.first().boundingBox())!.y
   const historyLength = await page.evaluate(() => history.length)
@@ -19,7 +19,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
     }).toBe(true)
   }
   await insideMenu(0)
-  for (let index = 1; index < 10; index++) {
+  for (let index = 1; index < 11; index++) {
     await page.keyboard.press('ArrowDown')
     await expect(rows.nth(index)).toBeFocused()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
@@ -28,7 +28,7 @@ test('D-pad traversal scrolls only Settings and reaches both true list boundarie
   await expect.poll(async () => (await rows.first().boundingBox())!.y).toBeLessThan(firstY)
   await expect.poll(() => menu.evaluate(element => element.scrollTop + element.clientHeight >= element.scrollHeight - 1)).toBe(true)
   expect(await menu.getByRole('switch').evaluateAll(elements => elements.map(element => element.getAttribute('aria-checked')))).toEqual(switches)
-  for (let index = 8; index >= 0; index--) {
+  for (let index = 9; index >= 0; index--) {
     await page.keyboard.press('ArrowUp')
     await expect(rows.nth(index)).toBeFocused()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })

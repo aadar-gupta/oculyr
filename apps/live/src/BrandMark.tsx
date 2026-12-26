@@ -1,5 +1,3 @@
-import sunIcon from './assets/visibility-sun.svg'
-import moonIcon from './assets/visibility-moon.svg'
 import settingsIcon from './assets/settings-cog.svg'
 import {
   ButtonGroup, ButtonRail, getVerticalMenuAnchorProps, InteractableBase, TextColor, TextStyle, TextView,
@@ -10,14 +8,13 @@ import type { ComponentProps, ReactNode } from 'react'
 import type { ButtonHandle } from '@wearables-ui-toolkit/mrbd'
 import { BRAND } from '@oculyr/shared-types'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { LIVE_EYE, LIVE_WORDMARK } from './brand-assets'
+import { LIVE_WORDMARK } from './brand-assets'
 import { useLive } from './context'
 import { LiveButton } from './live-theme'
 import { boundedNavigation } from './live-navigation'
 import helpIcon from '@wearables-ui-toolkit/icons/svg/circlequestion__filled.svg'
 import menuIcon from './assets/performance-menu.svg'
 import { useScreenHelp } from './screen-help'
-import type { Surroundings } from './live-palette'
 import toolsIcon from '@wearables-ui-toolkit/icons/svg/circleellipsis__filled.svg'
 
 function ToolsMenu({ afterExit, ...props }: ComponentProps<typeof VerticalMenu> & { afterExit(): void }) {
@@ -32,11 +29,12 @@ function HeaderActions({ library, children }: { library: boolean; children: Reac
     : <ButtonGroup alignment="end">{children}</ButtonGroup>
 }
 
-export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Surroundings; toggleVisibility: () => void }) {
+export function BrandMark() {
   const live = useLive()
   const location = useLocation()
   const compact = /\/(perform|controls)$/.test(location.pathname)
   const libraryHeader = location.pathname === '/' || location.pathname.startsWith('/folders/')
+  const menu = useRef<ButtonHandle>(null)
   const tools = useRef<ButtonHandle>(null)
   const { open: helpOpen, toggle: toggleHelp, overlay: helpOverlay } = useScreenHelp(tools)
   const [toolsFor, setToolsFor] = useState<string | null>(null)
@@ -54,6 +52,7 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
   const registerHeaderTargets = live.registerHeaderTargets
   useLayoutEffect(() => registerHeaderTargets({
     home: home.current,
+    performance: menu.current?.getElement() ?? null,
     settings: tools.current?.getElement() ?? null,
   }), [registerHeaderTargets, compact, libraryHeader])
   useLayoutEffect(() => {
@@ -71,7 +70,7 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
     restoreTools.current = true; setToolsFor(null)
   }
   const navigate = useNavigate()
-  const artwork = compact ? LIVE_EYE : LIVE_WORDMARK
+  const artwork = LIVE_WORDMARK
   const folder = location.pathname.startsWith('/folders/')
     ? live.library?.folderId === location.pathname.split('/')[2] ? live.library.currentFolder?.name : null : null
   const context = location.pathname === '/' ? ''
@@ -85,7 +84,7 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
             : location.pathname.endsWith('/bpm') ? 'BPM SETUP' : 'SYNCHRONIZATION'
   return (
     <div className={libraryHeader ? 'live-brand live-brand-library' : 'live-brand'} role="banner" aria-label={BRAND.live}>
-      <div className={compact ? 'live-identity-compact' : 'live-identity'}>
+      <div className="live-identity">
         <InteractableBase ref={home} as={Link} to="/" aria-label="Oculyr Live Home" className="live-brand-link"
           aria-description={live.receive.script ? 'End performance and return to your library' : 'Open Live home'}
           replace
@@ -95,10 +94,10 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
           }} onClick={event => {
             if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault()
           }}>
-          <div className={compact ? 'live-identity-content' : 'live-identity-content live-identity-inline'}>
-          <img className={compact ? 'live-eye' : 'live-wordmark'} src={artwork.src}
+          <div className="live-identity-content">
+          <img className="live-wordmark" src={artwork.src}
             width={artwork.intrinsicWidth} height={artwork.intrinsicHeight} alt={BRAND.name} />
-          {!compact && <TextView textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>Live</TextView>}
+          <TextView textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT}>Live</TextView>
           </div>
         </InteractableBase>
       </div>
@@ -123,19 +122,12 @@ export function BrandMark({ surroundings, toggleVisibility }: { surroundings: Su
                   navigate('/settings', boundedNavigation())
                 }, true)} />
               <VerticalMenuButton text="Help" icon={helpIcon} onActivate={event => choose(event, toggleHelp)} />
-              <VerticalMenuButton text={surroundings === 'dark' ? 'Use light' : 'Use dark'}
-                aria-label={surroundings === 'dark' ? 'Use light surroundings' : 'Use dark surroundings'}
-                icon={surroundings === 'dark' ? moonIcon : sunIcon}
-                aria-description={surroundings === 'dark'
-                  ? 'Dark surroundings selected. Activate for brighter text in light surroundings.'
-                  : 'Light surroundings selected. Activate for softer text in dark surroundings.'}
-                onActivate={event => choose(event, toggleVisibility)} />
             </ToolsMenu>}
             onActivate={() => {
               if (toolsOpen) { restoreTools.current = true; setToolsFor(null) }
               else { command.current = null; exitCommand.current = null; setToolsFor(location.key) }
             }} />
-          {compact && <LiveButton aria-label="Performance menu" icon={menuIcon}
+          {compact && <LiveButton ref={menu} aria-label="Performance menu" icon={menuIcon}
             aria-expanded={location.pathname.endsWith('/controls')} initialFocusEligible={false}
             onActivate={() => {
               live.session?.engine.pause()

@@ -47,3 +47,11 @@ Stay focused on your performance, not your prompts.
 | Version control | GitHub |
 | Unit testing | Vitest |
 | Integration testing | Playwright |
+
+## Local development
+
+With Docker running and dependencies installed, run `npm run dev:backend`. This starts the loopback-only Supabase project `oculyr-dev` and writes ignored development settings for both apps. It preserves manually configured files. Resolve any reported settings conflict before starting the apps.
+
+Run `npm run dev:studio` and `npm run dev:live` in separate terminals. Use [Studio](http://localhost:5173) to register a local account and open its confirmation message in the [local inbox](http://127.0.0.1:55424). Open [Live](http://localhost:5174), select **Connect glasses**, and approve the displayed code in local Studio.
+
+Use test data only. Production accounts and writing are separate. Automated database resets target `oculyr-local`, which uses different ports and volumes. Stop the development services with `npm run dev:backend:stop`.

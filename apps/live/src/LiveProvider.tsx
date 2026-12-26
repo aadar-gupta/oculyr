@@ -17,7 +17,7 @@ import { connectionStorageKey } from './library-store'
 
 const RENDER_INTERVAL_MS = 100
 const defaultDisplay = () => parseDisplayPreferences({
-  ...createDefaultDisplay(), textSize: 'medium', alignment: 'left', showTiming: false,
+  ...createDefaultDisplay(), textColour: 'neural-mint', textSize: 'medium', alignment: 'left', showTiming: true,
 })
 const noSubscribe = () => () => {}
 const noLibrary = () => null

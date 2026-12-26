@@ -1856,3 +1856,20 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Added /privacy and /terms to Live and its offline navigation list. The last two Settings entries open these pages in the app. Live bundles the website's legal drafts at build time, so later website-only changes require a Live rebuild to appear there.
 - Passed 714 unit tests and the Live build on main. Earlier checks on the QR branch passed 717 unit tests, workspace lint, test typechecking, both production builds, the Meta structure validator and all 198 synthetic Live browser checks. Compared all 23 source headings and paragraphs to rendered content, and checked scrolling at 600 × 600 in Chromium. No hardware testing or deployment.
+
+### Live display and navigation refresh
+
+- Applied the shared neutral Toolkit surfaces, mint focus and frameless layout across Live. Moved surroundings to the first Settings row. Added library position and responsive action labels.
+- Playback defaults to a highlighted current cue and muted next cue. The reading area is passive. Up from playback controls goes directly to the performance menu. BPM and Time share the dial and centered Tap Sync controls with eight accepted-tap markers.
+- Passed 714 unit tests, workspace lint, test typechecking, both production builds, the official Meta structure validator and 200 synthetic Live browser tests. The protected session retry passed 18 checks and the report scan before the final Tap Sync styling pass. No simulator, physical device or deployment verification.
+
+### Local development backend
+
+- Verified hosted Connect denies localhost preflight and allows hosted Live. Left production unchanged. Added a separate loopback Docker project, oculyr-dev, with ports 55420–55424, local email confirmation, its own stable Connect hash key and exact Studio/Live development origins. Development settings and staged runtime files are ignored. The automated test project remains oculyr-local.
+- Verified start, stop and restart. A local-only Chromium session showed Studio authentication and created and canceled a Live pairing before and after restart. Checked origin rejection, both production builds, workspace lint, test typecheck, 714 unit tests and 56 deployment, runtime and redaction checks. No account approval, hardware or hosted changes tested in this checkpoint.
+- Pending separate work includes profile-scoped display preference persistence and the latest connection screen reference. No new glasses write authority granted.
+
+### Development pairing recovery
+
+- Reproduced a 503 with a missing entrypoint inside the running development container. Repeat startup now copies reviewed function files into the existing bind-mounted directory. The automated test project still stages a fresh directory.
+- Restarted the local stack without resetting the database, ran startup again, verified both entrypoints inside Docker and confirmed a local browser received HTTP 200 and displayed a pairing code. Canceled the test pairing. Passed both builds, workspace lint, test typechecking, 714 unit tests and 56 guard checks. No hosted changes or hardware testing.

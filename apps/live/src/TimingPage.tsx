@@ -15,7 +15,7 @@ import type { TapMode } from '@oculyr/sync'
 import { useLive } from './context'
 import { MissingPage } from './MissingPage'
 import { decimalInput, timingInput, timingProblem } from './timing-values'
-import { AdvancedActions, DialActions, TapActions } from './TimingActions'
+import { AdvancedActions, DialActions, TapActions, TapTarget } from './TimingActions'
 import { TimingDial } from './TimingDial'
 import { TimingOptions } from './TimingOptions'
 import { HelpContext } from './help-context'
@@ -170,7 +170,7 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
               {stage === 'advanced' ? 'TIMING OPTIONS' : readoutTitle}
             </TextView>
             <div className={stage === 'advanced' ? 'timing-content' : 'timing-focus'}>
-            {stage !== 'advanced' && <TimingReadout mode={mode} value={stage === 'tap' ? tap.measuredValue : value} size={stage === 'tap' ? 'medium' : 'large'} />}
+            {stage !== 'advanced' && (stage !== 'tap' || tap.measuredValue !== null) && <TimingReadout mode={mode} value={stage === 'tap' ? tap.measuredValue : value} size={stage === 'tap' ? 'medium' : 'large'} />}
             {stage === 'dial' && (
               <>
                 <TimingDial mode={mode} value={value} active={active} change={setTiming} confirm={review} />
@@ -218,6 +218,12 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
             {stage === 'tap' && (
               <>
                 <TapFeedback count={tap.tapCount} stability={tap.stability} />
+                <TapTarget tap={() => {
+                  const result = measurement.tap()
+                  setTap(result.snapshot)
+                  setIssue(result.resetByInactivity ? 'Start tapping again.'
+                    : result.accepted ? null : 'Tap not counted. Try again.')
+                }} />
                 {tap.boundary && <TextView as="p" textStyle={TextStyle.META1}>
                   {tap.boundary === 'above-maximum' ? 'Above' : 'Below'} permitted range.
                 </TextView>}
@@ -242,12 +248,6 @@ function TimingEditor({ script, mode }: { script: Script; mode: TapMode }) {
           }} /></>}
           {stage === 'tap' && <TapActions
             canConfirm={tap.canConfirm}
-            tap={() => {
-              const result = measurement.tap()
-              setTap(result.snapshot)
-              setIssue(result.resetByInactivity ? 'Start tapping again.'
-                : result.accepted ? null : 'Tap not counted. Try again.')
-            }}
             reset={() => { setTap(measurement.reset()); setIssue(null) }}
             confirm={() => {
               const result = measurement.confirm()

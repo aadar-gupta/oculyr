@@ -46,7 +46,7 @@ test('overflow keeps the actual Unicode cue with ellipsis and recovers when more
   await stress.evaluate(element => (element as HTMLStyleElement).remove())
   await expect(current.locator('[data-truncated]')).toHaveAttribute('data-truncated', 'false')
   await expect(current).toHaveText(text)
-  await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+  await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
   await expect(current).toHaveText(text)
   await expect(page.getByRole('status')).toHaveText('Playing')
   await noInternalScrolling(page)
@@ -79,14 +79,14 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   await selectSyncMode(page, 'Manual')
   for (let layout = 0; layout < 3; layout++) {
     if (layout > 0) {
-      await page.getByRole('region', { name: 'Performance cues' }).press('ArrowLeft')
-      await page.getByRole('region', { name: 'Performance cues' }).press('ArrowLeft')
+      await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowLeft')
+      await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowLeft')
       await headerAction(page, 'Settings')
       await page.getByRole('button', { name: /^Layout\b/ }).click()
       await page.goBack()
     }
     for (let cue = 0; cue < 3; cue++) {
-      if (cue > 0) await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+      if (cue > 0) await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
       await expect(page.getByTestId('current-cue')).toHaveText(text[cue]!)
       await expect(page.getByTestId('current-cue').locator('[data-truncated]')).toHaveAttribute('data-truncated', 'false')
       await expect.poll(() => page.getByTestId('current-cue').getByRole('heading').evaluate(element =>
@@ -109,14 +109,14 @@ test('maximum accepted Latin CJK and emoji cues fit without tiny text or reading
   }
 })
 
-test('settings scroll within their menu and expose all ten settings entries', async ({ page }, info) => {
+test('settings scroll within their menu and expose all eleven settings entries', async ({ page }, info) => {
   await openTiming(page)
   await headerAction(page, 'Settings')
   const menu = page.getByRole('region', { name: 'Display preferences' })
   const rows = menu.getByRole('button').or(menu.getByRole('switch'))
-  await expect(rows).toHaveCount(10)
+  await expect(rows).toHaveCount(11)
   await expect(page.getByRole('button', { name: /settings page$/ })).toHaveCount(0)
-  for (const index of [0, 9]) {
+  for (const index of [0, 10]) {
     await rows.nth(index).focus()
     await expect(rows.nth(index)).toBeInViewport({ ratio: 1 })
     await noOverflow(page)

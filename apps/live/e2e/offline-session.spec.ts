@@ -8,7 +8,7 @@ test('a first-visit session can open unvisited playback controls and timing scre
   await page.waitForLoadState('networkidle')
   expect(await page.evaluate(() => navigator.serviceWorker.controller === null)).toBe(true)
   await context.setOffline(true)
-  await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+  await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
   await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Resume\b/ })).toBeFocused()
   await page.getByRole('button', { name: 'Use Time', exact: true }).click()

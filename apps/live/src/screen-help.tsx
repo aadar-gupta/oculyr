@@ -55,8 +55,8 @@ export function useScreenHelp(returnTo?: RefObject<ButtonHandle | null>) {
   } else if (script && path.endsWith('/perform') && live.session?.scriptId === script.id) {
     title = 'Reading controls'
     body = live.session.engine.getSnapshot().mode === 'manual'
-      ? 'Swipe left for the previous cue or right for the next. Select the text to open performance controls. Help pauses playback; close Help, select the text and choose Resume to continue.'
-      : 'Cues advance using the chosen timing. Select the text to pause and open performance controls. Help also pauses playback. Close Help, select the text and choose Resume to continue.'
+      ? 'From the bottom control, swipe left for the previous cue or right for the next. Swipe up to reach the performance menu. Help pauses playback. Choose Resume in the menu to continue.'
+      : 'Cues advance using the chosen timing. Use Pause or Resume below the cues. Swipe up to reach the performance menu. Help pauses playback until you choose Resume.'
   } else if (script) {
     title = 'Synchronization'
     body = script.textType === 'song'
@@ -66,7 +66,7 @@ export function useScreenHelp(returnTo?: RefObject<ButtonHandle | null>) {
     title = 'Unavailable text'
     body = 'This page has no active received text. Ended or reloaded sessions cannot be restored by Back. Select the Oculyr logo to start a fresh session.'
   }
-  body += ' Sun/moon: choose Light surroundings for brighter text, or Dark surroundings for softer text. This changes app contrast, not glasses brightness. Black stays optically clear; a bright real-world scene can still wash out text.'
+  body += ' In Settings, choose Light surroundings for brighter text or Dark for softer text. This changes app contrast, not glasses brightness. Black stays optically clear; a bright real-world scene can still wash out text.'
   body += ' Neural Band: swipe thumb along index finger to navigate, tap index to thumb to select, and tap middle to thumb for system Back.'
 
   function close() {

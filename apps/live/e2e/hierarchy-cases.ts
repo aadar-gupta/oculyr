@@ -118,7 +118,7 @@ export function hierarchyCases() {
     await expect(page).toHaveURL('/scripts/' + FIRST_ID)
     await expect(page.getByRole('main').locator('[data-oculyr-primary]')).toHaveAttribute('data-sync-mode', /BPM|Manual/)
     await headerAction(page, 'Settings')
-    await page.getByRole('button', { name: /^Layout\b/ }).press('Enter')
+    await page.getByRole('button', { name: /^Layout\b/ }).click()
     await page.goBack(); await selectSyncMode(page, 'Manual')
     const current = page.getByTestId('current-cue')
     const size = await current.getByRole('heading').evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))
@@ -127,13 +127,13 @@ export function hierarchyCases() {
     await expect(page.getByTestId('upcoming-cue').locator('.cue-full-text')).toHaveText(text)
     await page.waitForLoadState('networkidle')
     await context.setOffline(true)
-    await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+    await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
     await expect(current).toHaveText(text)
     await expect.poll(() => current.getByRole('heading').evaluate(element =>
       Number.parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(size)
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(page.getByRole('status')).toHaveText('Playing')
-    await page.getByRole('region', { name: 'Performance cues' }).press('ArrowRight')
+    await page.locator('.live-action-dock [data-oculyr-primary]').press('ArrowRight')
     await expect(page.getByTestId('previous-cue').getByText(preview, { exact: true })).toBeVisible()
     await expect(current).toHaveText(text)
     expect(await page.evaluate(() => Object.values(localStorage).some(value => value.includes('saved line')))).toBe(false)
@@ -149,7 +149,7 @@ export function hierarchyCases() {
     for (let index = 0; index < 3; index++) {
       await tools.press('Enter')
       const menu = page.getByRole('menu', { name: 'Live tools', exact: true })
-      await expect(menu.getByRole('menuitem')).toHaveCount(3)
+      await expect(menu.getByRole('menuitem')).toHaveCount(2)
       await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
       await noOverflow(page)
       if (!index) {

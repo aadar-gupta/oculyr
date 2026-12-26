@@ -25,7 +25,7 @@ test('a deferred screen keeps the header usable and suspends its spinner while h
     })
     await expect(loading.locator('span[aria-hidden="true"]')).toHaveCount(1)
     release()
-    await expect(page.getByRole('button', { name: /^Layout\b/ })).toBeFocused()
+    await expect(page.getByRole('button', { name: /^Surroundings\b/ })).toBeFocused()
     await expect(loading).toHaveCount(0)
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }) }
 })

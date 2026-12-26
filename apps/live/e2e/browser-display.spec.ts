@@ -44,7 +44,7 @@ test('desktop playback and help remain inside the capped display across resize a
   await page.setViewportSize({ width: 1280, height: 800 })
   await receiveSample(page)
   await selectSyncMode(page, 'Manual')
-  const reader = page.getByRole('region', { name: 'Performance cues' })
+  const reader = page.locator('.live-action-dock [data-oculyr-primary]')
   await reader.press('ArrowRight')
   await expect(page.getByLabel('Cue 2 of 5', { exact: true })).toBeVisible()
   const text = await page.getByTestId('current-cue').innerText()

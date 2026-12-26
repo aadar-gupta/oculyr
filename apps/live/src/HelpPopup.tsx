@@ -37,7 +37,7 @@ export function HelpPopup({ open, title, body, close }: {
       onCancel={event => { event.preventDefault(); close() }}>
       <Panel width="100%" focusable={false}>
         <div className="live-help-copy">
-          <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED}>{title}</TextView>
+          <TextView as="h2" textStyle={TextStyle.BODY2_EMPHASIZED} textColor={TextColor.ACCENT}>{title}</TextView>
           <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}>{pages[page] ?? pages[0]}</TextView>
           <StepNavigation index={page} count={pages.length} label="Help" change={setPage}>
             <LiveButton ref={closeButton} title="Close" aria-label="Close help" onActivate={close} />

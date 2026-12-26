@@ -31,7 +31,7 @@ export function SetupPage({ focusTarget: focusTargetRef }: { focusTarget?: RefOb
         <TextView as="p" textStyle={TextStyle.META1} textColor={TextColor.SECONDARY}
           className="sync-track-title">{script.title.toUpperCase()}</TextView>
         <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}
-          className="sync-heading">Synchronization</TextView>
+          textColor={TextColor.ACCENT} className="sync-heading">Synchronization</TextView>
         <Pager orientation={PagerOrientation.HORIZONTAL} currentPageIndex={index}
           onPageChange={next => {
             const mode = modes[next]

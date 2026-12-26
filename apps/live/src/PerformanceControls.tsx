@@ -1,3 +1,9 @@
+import playIcon from '@wearables-ui-toolkit/icons/svg/circleplay__filled.svg'
+import restartIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
+import stopIcon from '@wearables-ui-toolkit/icons/svg/mediastop__filled.svg'
+import timeIcon from '@wearables-ui-toolkit/icons/svg/clock__filled.svg'
+import bpmIcon from './assets/sync-waveform.svg'
+import manualIcon from '@wearables-ui-toolkit/icons/svg/handindexpoint__filled.svg'
 import { usePageHeaderMeasurement } from './page-layout'
 import { useCallback } from 'react'
 import { ListItem, VerticalList } from '@wearables-ui-toolkit/mrbd'
@@ -52,17 +58,18 @@ function Controls({ script, engine }: { script: Script; engine: PlaybackEngine }
     <LivePage ref={pageRef} showHeader={false} headerText="Performance controls" headerMetadata={script.title} enableSystemBarInset={false}>
       <div className="live-action-shell">
       <VerticalList insetForHeader headerHeight={headerHeight} ariaLabel="Performance controls">
-        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" title={ended ? 'Restart ' : 'Resume '}
+        <ListItem ref={focusPrimary} material={materials[0]} shapeProvider={shape} data-oculyr-primary="" icon={ended ? restartIcon : playIcon} title={ended ? 'Restart ' : 'Resume '}
           subtitle={ended ? 'Finished' : `Cue ${state.cueIndex + 1} of ${state.cueCount}`} onActivate={() => {
           if (ended) restart()
           else { engine.resume(); closeControls() }
         }} />
-        <ListItem material={materials[3]} shapeProvider={shape} title="End session" onActivate={live.endSession} />
-        {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
+        <ListItem material={materials[3]} shapeProvider={shape} icon={stopIcon} title="End session" onActivate={live.endSession} />
+        {state.mode !== 'manual' && <ListItem material={materials[1]} shapeProvider={shape} icon={state.mode === 'bpm' ? bpmIcon : timeIcon} title={state.mode === 'bpm' ? 'Adjust BPM ' : 'Adjust time '}
           subtitle={state.mode === 'bpm' ? `${state.presets.bpm.bpm} BPM` : `${state.presets.time.durationMs / 1000} seconds`}
           onActivate={() => adjust(`/scripts/${script.id}/timing`)} />}
         {modesForContent(script).filter(mode => mode !== state.mode).map(mode =>
           <ListItem key={mode} material={materials[2]} shapeProvider={shape}
+            icon={mode === 'bpm' ? bpmIcon : mode === 'time' ? timeIcon : manualIcon}
             title={`Use ${mode === 'bpm' ? 'BPM' : mode === 'time' ? 'Time' : 'Manual'}`}
             onActivate={() => {
               live.setMode(script.id, mode)

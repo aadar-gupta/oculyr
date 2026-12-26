@@ -129,14 +129,14 @@ export function libraryActivationCases() {
       const menu = page.getByRole('region', { name: 'Display preferences' })
       const rows = menu.getByRole('button').or(menu.getByRole('switch'))
       await expect(rows.first()).toBeFocused()
-      for (let index = 1; index < 8; index++) {
+      for (let index = 1; index < 9; index++) {
         await directionalFocus(page, rows.nth(index), 'ArrowDown')
       }
       const last = page.getByRole('switch', { name: 'Playback status', exact: true })
       const checked = await last.getAttribute('aria-checked')
       await page.keyboard.press('Enter')
       await expect(last).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true')
-      for (let index = 6; index >= 0; index--) await directionalFocus(page, rows.nth(index), 'ArrowUp')
+      for (let index = 7; index >= 0; index--) await directionalFocus(page, rows.nth(index), 'ArrowUp')
       await expect.poll(async () => {
         if (await banner.evaluate(element => element.contains(document.activeElement))) return true
         await page.keyboard.press('ArrowUp')

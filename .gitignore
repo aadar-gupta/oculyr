@@ -10,3 +10,5 @@ coverage/
 test-results/
 playwright-report/
 .wearables-test/
+
+/.oculyr-dev/

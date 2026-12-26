@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { boundedNavigation } from './live-navigation'
-import { ScrollView, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
+import { ScrollView, TextColor, TextStyle, TextView } from '@wearables-ui-toolkit/mrbd'
 import { legalPages } from '../../website/src/legal.ts'
 import { site } from '../../website/src/config.ts'
 import { LivePage } from './live-theme'
@@ -12,7 +12,7 @@ export function LegalPage({ name }: { name: 'privacy' | 'terms' }) {
   return <LivePage headerText={page.title} enableSystemBarInset={false}>
     <ScrollView insetForHeader ariaLabel={page.title} tabIndex={0} data-oculyr-primary="">
       <article className="legal-copy">
-        <TextView as="h1" textStyle={TextStyle.BODY2_EMPHASIZED}>{page.title}</TextView>
+        <TextView as="h1" textColor={TextColor.ACCENT} textStyle={TextStyle.BODY2_EMPHASIZED}>{page.title}</TextView>
         <TextView as="p" textStyle={TextStyle.META1}>{page.category}</TextView>
         {Array.from(doc.querySelectorAll('h2, p'), (block, index) => block.tagName === 'H2'
           ? <TextView key={index} as="h2" textStyle={TextStyle.BODY2_EMPHASIZED}>{block.textContent}</TextView>

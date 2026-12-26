@@ -38,9 +38,11 @@ export function TapFeedback({ count, stability }: { count: number; stability: st
           className={index < Math.min(count, TAP_INTERVAL_WINDOW) ? 'tap-marker tap-marker-accepted' : 'tap-marker'}
           data-accepted={index < Math.min(count, TAP_INTERVAL_WINDOW)} />)}
       </div>
-      <TextView as="p" textStyle={TextStyle.META1}>{count} {count === 1 ? 'tap' : 'taps'} measured</TextView>
-      <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}
-        data-testid="tap-stability">{count < MIN_CONFIRM_TAPS ? 'Measuring' : stability}</TextView>
+      <div className="tap-status">
+        <TextView as="p" textStyle={TextStyle.META2}>{count} {count === 1 ? 'tap' : 'taps'} measured</TextView>
+        <TextView as="p" textStyle={TextStyle.META2} textColor={TextColor.ACCENT}
+          data-testid="tap-stability">{count < MIN_CONFIRM_TAPS ? 'Measuring' : stability}</TextView>
+      </div>
     </div>
   )
 }

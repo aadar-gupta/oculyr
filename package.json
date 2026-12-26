@@ -12,6 +12,8 @@
     "test:browser:live:session": "node --test scripts/secret-redaction.test.mjs && node scripts/live-session.mjs",
     "test:browser:studio": "node scripts/studio-browser.mjs",
     "test:browser:studio:auth": "node --test scripts/connect-runtime.test.mjs scripts/secret-redaction.test.mjs && node scripts/studio-auth.mjs",
+    "dev:backend": "node scripts/database.mjs dev-start",
+    "dev:backend:stop": "node scripts/database.mjs dev-stop",
     "db:start": "node scripts/database.mjs start",
     "db:stop": "node scripts/database.mjs stop",
     "db:reset": "node scripts/database.mjs reset",

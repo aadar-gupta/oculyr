@@ -48,7 +48,7 @@ export async function visitLive(page: Page, path: string) {
   const match = /^\/scripts\/([^/]+)(?:\/(bpm|timing|perform|controls))?$/.exec(url.pathname)
   if (!match || ![FIRST_ID, SPEECH_ID, '33333333-3333-4333-8333-333333333333'].includes(match[1]!)) {
     await page.goto(path)
-    if (url.pathname === '/settings') await expect(page.getByRole('button', { name: /^Layout\b/ })).toBeFocused()
+    if (url.pathname === '/settings') await expect(page.getByRole('button', { name: /^Surroundings\b/ })).toBeFocused()
     return
   }
   const script = await receiveSample(page, match[1]!)
@@ -70,16 +70,22 @@ export async function visitLive(page: Page, path: string) {
     return
   }
   await selectSyncMode(page, 'Manual')
-  if (stage === 'controls') await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+  if (stage === 'controls') await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
 }
 
 export async function toolAction(page: Page, name: 'Help' | 'Settings' | 'Dark surroundings') {
+  if (name === 'Dark surroundings') {
+    const previous = page.url()
+    await toolAction(page, 'Settings')
+    await page.getByRole('button', { name: /^Surroundings/ }).press('Enter')
+    await expect(page.locator('.live-display')).toHaveAttribute('data-surroundings', 'dark')
+    await page.goBack()
+    await expect(page).toHaveURL(previous)
+    return
+  }
   const tools = page.getByRole('button', { name: 'Tools', exact: true })
   await tools.press('Enter')
-  const command = name === 'Dark surroundings'
-    ? await page.locator('.live-display').getAttribute('data-surroundings') === 'dark' ? 'Use light surroundings' : 'Use dark surroundings'
-    : name
-  const action = page.getByRole('menuitem', { name: command, exact: true })
+  const action = page.getByRole('menuitem', { name, exact: true })
   await expect(action).toBeVisible()
   await action.press('Enter')
   if (name === 'Settings') await expect(page).toHaveURL('/settings')
@@ -120,7 +126,7 @@ export async function selectSyncMode(page: Page, mode: 'BPM' | 'Manual' | 'Time'
   await expect(target).toBeFocused()
   await target.press('Enter')
   await expect(page).toHaveURL(mode === 'Manual' ? /\/perform$/ : mode === 'BPM' ? /\/bpm$/ : /\/timing$/)
-  if (mode === 'Manual') await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  if (mode === 'Manual') await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
   else if (mode === 'BPM') await expect(page.getByRole('button', { name: 'Set BPM', exact: true })).toBeFocused()
   else await expect(page.getByRole('slider', { name: 'Duration dial' })).toBeFocused()
 }
@@ -128,7 +134,7 @@ export async function selectSyncMode(page: Page, mode: 'BPM' | 'Manual' | 'Time'
 export async function pressButton(page: Page, name: string) {
   let target = name
   if (new URL(page.url()).pathname.endsWith('/perform') && ['Pause', 'Resume', 'Restart', 'Adjust sync', 'End session'].includes(name)) {
-    await page.getByRole('region', { name: 'Performance cues' }).press('Enter')
+    await page.getByRole('button', { name: 'Performance menu', exact: true }).press('Enter')
     await expect(page).toHaveURL(/\/controls$/)
     if (name === 'Pause') return
   }
@@ -159,7 +165,7 @@ export async function pressButton(page: Page, name: string) {
   if (target === 'Done') await expect(page.getByRole('slider')).toBeFocused()
   if (['Resume', 'Restart'].includes(target) && new URL(page.url()).pathname.includes('/scripts/')) {
     await expect(page).toHaveURL(/\/perform$/)
-    await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+    await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
   }
 }
 
@@ -181,7 +187,7 @@ export async function startManual(page: Page, id = FIRST_ID) {
   await selectSyncMode(page, 'Manual')
   await expect(page).toHaveURL(/\/perform$/)
   await expect(page.getByRole('status')).toHaveText('Playing')
-  await expect(page.getByRole('region', { name: 'Performance cues' })).toBeFocused()
+  await expect(page.locator('.live-action-dock [data-oculyr-primary]')).toBeFocused()
 }
 
 export async function openTiming(page: Page, mode: 'bpm' | 'time' = 'bpm', tap = false) {
@@ -226,9 +232,7 @@ export async function railAction(page: Page, name: string, direction: 'ArrowLeft
   const action = page.getByRole('main').getByRole('button', { name, exact: true })
   await expect.poll(async () => {
     if (await action.evaluate(element => element === document.activeElement)) return true
-    const onText = await page.getByRole('region', { name: 'Performance cues' })
-      .evaluateAll(elements => elements.some(element => element === document.activeElement))
-    const horizontal = onText ? direction : await action.evaluate((element, fallback) => {
+    const horizontal = await action.evaluate((element, fallback) => {
       const focused = document.activeElement
       if (!focused) return fallback
       const target = element.getBoundingClientRect()
@@ -237,7 +241,7 @@ export async function railAction(page: Page, name: string, direction: 'ArrowLeft
       if (Math.abs(dy) > Math.min(target.height, current.height) / 2) return dy < 0 ? 'ArrowUp' : 'ArrowDown'
       return target.x < current.x ? 'ArrowLeft' : 'ArrowRight'
     }, direction)
-    await page.keyboard.press(onText ? 'ArrowDown' : horizontal)
+    await page.keyboard.press(horizontal)
     return action.evaluate(element => element === document.activeElement)
   }).toBe(true)
   await expect(action).toBeFocused()
