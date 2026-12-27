@@ -81,6 +81,11 @@ test('Pages-style index redirect survives controlled reloads, deep links and off
     const shell = await cache.match(new URL('/', location.href))
     return { status: shell?.status, redirected: shell?.redirected, hasIndex: Boolean(await cache.match('/index.html')) }
   })).toEqual({ status: 200, redirected: false, hasIndex: false })
+  await page.getByRole('button', { name: 'Tools', exact: true }).press('Enter')
+  const navigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
+  await page.getByRole('menuitem', { name: 'Reload', exact: true }).press('Enter')
+  await navigation
+  await expect(page.getByRole('main', { name: 'Connect glasses', exact: true })).toBeVisible()
   for (let visit = 0; visit < 3; visit++) {
     const response = await page.reload()
     expect(response?.status()).toBe(200)
@@ -100,7 +105,7 @@ test('Pages-style index redirect survives controlled reloads, deep links and off
   expect(errors).toEqual([])
 })
 
-test('a broken legacy installation upgrades after its clients close without forced activation or unrelated cache deletion', async ({ page, context, hosted }) => {
+test('a broken legacy installation upgrades before its clients close without forced reload or unrelated cache deletion', async ({ page, context, hosted }) => {
   hosted.useLegacy()
   await page.goto(hosted.origin)
   await page.evaluate(async () => {
@@ -120,17 +125,13 @@ test('a broken legacy installation upgrades after its clients close without forc
     const registration = await navigator.serviceWorker.getRegistration()
     await registration!.update()
   })
-  await expect.poll(() => recovery.evaluate(async () =>
-    (await navigator.serviceWorker.getRegistration())?.waiting?.state,
-  )).toBe('installed')
-  // Do not skipWaiting/claim/reload a client which could be performing privately.
-  expect(await recovery.evaluate(async name => (await caches.keys()).includes(name), oldCache)).toBe(true)
-  await page.close()
-  await recovery.close()
   await expect.poll(() => worker.evaluate(() => {
     const { serviceWorker } = self as unknown as { serviceWorker: ServiceWorker }
     return serviceWorker.state
   })).toBe('activated')
+  expect(new URL(recovery.url()).pathname).toBe('/worker-update')
+  await page.close()
+  await recovery.close()
   const reopened = await context.newPage()
   expect((await reopened.goto(hosted.origin))?.status()).toBe(200)
   await expect(reopened.getByRole('main', { name: 'Connect glasses', exact: true })).toBeVisible()

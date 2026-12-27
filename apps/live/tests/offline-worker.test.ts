@@ -25,7 +25,7 @@ function fixture(
   }
   const fetch = vi.fn<(request: unknown) => Promise<Response>>().mockImplementation(async () => new Response('online'))
   runInNewContext(createOfflineWorker(files, 'test', precache, launcher), {
-    self: { registration: { scope: 'https://oculyr.test/live/' },
+    self: { skipWaiting: vi.fn(), registration: { scope: 'https://oculyr.test/live/' },
       addEventListener: (type: string, handler: (event: WorkerEvent) => void) => handlers.set(type, handler) },
     caches, fetch, URL, Request, Response,
   })
@@ -39,7 +39,7 @@ describe('offline worker boundaries', () => {
     handlers.get('install')!({ waitUntil: promise => { install = promise } })
     await install
     expect(cache.addAll.mock.calls[0]![0].map(({ url, cache }) => [url, cache])).toEqual([
-      ['https://oculyr.test/live/', 'default'],
+      ['https://oculyr.test/live/', 'no-store'],
       ['https://oculyr.test/live/assets/app.js', 'force-cache'],
     ])
     const request = { method: 'GET', mode: 'cors', url: 'https://oculyr.test/live/assets/timing.js' }
@@ -130,7 +130,7 @@ describe('offline worker boundaries', () => {
     handlers.get('fetch')!({ request: { method, mode, url }, respondWith })
     expect(respondWith).not.toHaveBeenCalled()
   })
-  it('serves a cached app shell for an owned deep link without a network request', async () => {
+  it('checks the public shell before using a cached deep link', async () => {
     const { handlers, cache, fetch } = fixture()
     cache.match.mockResolvedValue(new Response('cached'))
     let response: Promise<Response> | undefined
@@ -138,8 +138,9 @@ describe('offline worker boundaries', () => {
       request: { method: 'GET', mode: 'navigate', url: 'https://oculyr.test/live/scripts/first-light' },
       respondWith: promise => { response = promise },
     })
-    expect(await (await response!).text()).toBe('cached')
-    expect(fetch).not.toHaveBeenCalled()
+    expect(await (await response!).text()).toBe('online')
+    expect(fetch).toHaveBeenCalledWith('https://oculyr.test/live/', { cache: 'no-store' })
+    expect(cache.put).not.toHaveBeenCalled()
   })
   it('normalizes a previously cached redirected shell without losing its body or security headers', async () => {
     const { handlers, cache, fetch } = fixture()
@@ -148,6 +149,7 @@ describe('offline worker boundaries', () => {
       headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'self'" },
     })
     Object.defineProperty(cached, 'redirected', { value: true })
+    fetch.mockRejectedValue(new Error('offline'))
     cache.match.mockResolvedValue(cached)
     let response: Promise<Response> | undefined
     handlers.get('fetch')!({
@@ -161,7 +163,7 @@ describe('offline worker boundaries', () => {
     expect(result.headers.get('Content-Type')).toBe('text/html')
     expect(result.headers.get('Content-Security-Policy')).toBe("default-src 'self'")
     expect(await result.text()).toBe('complete public shell')
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledOnce()
   })
   it('also normalizes a redirected shell returned by the network fallback', async () => {
     const { handlers, fetch } = fixture()

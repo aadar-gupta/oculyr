@@ -99,11 +99,11 @@ Command-specific local results, historical failures and checkpoint limits are re
 
 Cloudflare Pages redirects `/index.html` to `/`. The old worker precached the followed response and returned its `redirected: true` metadata for a navigation whose redirect mode is `manual`, causing Chromium `ERR_FAILED` on returning visits. A first load, fresh Incognito context or HTTP 200 check alone did not expose this app bug.
 
-The repaired worker creates a non-redirected navigation response while retaining the shell body/status/headers. Cache versioning also includes worker logic, not only asset bytes. Private API requests remain excluded, unrelated caches are preserved, and updates never force activation or reload an active performance.
+The repaired worker creates a non-redirected navigation response while retaining the shell body/status/headers. Cache versioning also includes worker logic, not only asset bytes. Private API requests remain excluded, unrelated caches are preserved, and new workers activate after successful installation without reloading an active performance. Online navigation checks the canonical HTML with the HTTP cache bypassed. Offline navigation uses the installed shell. Use Tools → Reload on the home screen to refresh an open app.
 
 Regression coverage uses real HTTP 308 responses, installed-worker repeat/deep/offline visits and migration from the broken worker. Deployment checks exercise the actual stable/custom hosts, not just a new deployment hostname.
 
-An already-open tab can keep the old worker alive. Close all Live tabs/windows and reopen after the browser downloads the update; no account-wide or Studio-data clearing is needed. A background worker update may require one extra close/reopen for an already broken installation. Reload/closing ends any in-memory Live session.
+An older installation may serve its cached page once while the browser downloads the new worker. Reopen Live once after that update. No account or Studio data clearing is needed. Reloading or closing ends any in-memory performance.
 
 The separate official performance probe exited nonzero because it treats the blocked external font request as incomplete HTTP. Partial cold measurements exceeded reference targets; startup performance is not certified.
 

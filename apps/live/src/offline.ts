@@ -1,4 +1,4 @@
-/** Installation success is distinct from control; no forced activation during a performance. */
+/** Installation success is distinct from control; activation never reloads an open performance. */
 export async function registerOfflineShell(): Promise<string> {
   if (!import.meta.env.PROD) return 'Offline shell is enabled in production builds'
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return 'Offline caching is unavailable here'

@@ -1,3 +1,4 @@
+import refreshIcon from '@wearables-ui-toolkit/icons/svg/arrowsrefresh__outline.svg'
 import homeIcon from '@wearables-ui-toolkit/icons/svg/house__outline.svg'
 import settingsIcon from './assets/settings-cog.svg'
 import {
@@ -126,7 +127,10 @@ export function BrandMark() {
                 }, true)} />,
               ...(showHome && !inlineHome ? [<VerticalMenuButton key="home" text="Home" icon={homeIcon}
                 onActivate={event => choose(event, live.goHome, true)} />] : []),
-              <VerticalMenuButton key="help" text="Help" icon={helpIcon} onActivate={event => choose(event, toggleHelp)} />]}
+              <VerticalMenuButton key="help" text="Help" icon={helpIcon} onActivate={event => choose(event, toggleHelp)} />,
+              ...(location.pathname === '/' && !live.session && !live.library?.busy && !live.library?.ticket
+                ? [<VerticalMenuButton key="reload" text="Reload" icon={refreshIcon}
+                    onActivate={event => choose(event, () => window.location.reload(), true)} />] : [])]}
             </ToolsMenu>}
             onActivate={() => {
               if (toolsOpen) { restoreTools.current = true; setToolsFor(null) }

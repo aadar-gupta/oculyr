@@ -66,7 +66,7 @@ const PRECACHE = ${JSON.stringify(precache.filter(path => !embedded.has(path)))}
   const url = path === 'index.html' ? SHELL : new URL(path, self.registration.scope);
   // Content-hashed assets are immutable. Reuse the HTTP cache warmed by the
   // first page instead of making it download the same bundle for installation.
-  return new Request(url, { cache: path.startsWith('assets/') ? 'force-cache' : 'default' });
+  return new Request(url, { cache: path.startsWith('assets/') ? 'force-cache' : 'no-store' });
 });
 async function installShell() {
   const cache = await caches.open(CACHE);
@@ -99,7 +99,7 @@ function navigationResponse(response) {
 }
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    try { await installShell(); }
+    try { await installShell(); await self.skipWaiting(); }
     catch (error) {
       try { await caches.delete(CACHE); } catch {}
       throw error;
@@ -124,6 +124,14 @@ self.addEventListener('fetch', event => {
       || /^folders\\/[a-f0-9-]{36}$/.test(route) || route.startsWith('scripts/'));
   if (!navigation && !URLS.includes(url.href)) return;
   event.respondWith((async () => {
+    if (navigation) {
+      // Never send a private route or query to fetch the public app shell.
+      // Keep offline HTML paired with its installed assets until the next install.
+      try {
+        const fresh = await fetch(SHELL, { cache: 'no-store' });
+        if (fresh.ok) return navigationResponse(fresh);
+      } catch {}
+    }
     let cache;
     const key = navigation ? SHELL : request;
     try {
@@ -131,12 +139,13 @@ self.addEventListener('fetch', event => {
       const cached = await cache.match(key);
       if (cached) return navigation ? navigationResponse(cached) : cached;
     } catch {}
+    if (navigation) return new Response('Oculyr offline shell is missing. Reconnect and reload.', { status: 503 });
     try {
       const response = await fetch(request);
       if (cache && response.ok) {
         try { await cache.put(key, response.clone()); } catch {}
       }
-      return navigation ? navigationResponse(response) : response;
+      return response;
     }
     catch { return new Response('Oculyr offline shell is missing. Reconnect and reload.', { status: 503 }); }
   })());

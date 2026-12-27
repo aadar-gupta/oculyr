@@ -1894,3 +1894,9 @@ User request: prioritize battery efficiency in a later optimization pass, not du
 
 - Selecting a saved project opens synchronization directly. Home in the header (Tools on small displays), the logo and End performance clear playback and return to the root library without another prompt. The glasses connection remains authorized. Stale project routes return to the library. Unknown pages offer Home. The explicit legacy /receive route retains its separate handoff controls.
 - Local verification passed 719 unit tests, workspace lint, test types, both production builds, the Meta structure validator, 205 synthetic browser checks, 35 guards, 18 protected local integration checks and the report safety scan. No device or hosted verification.
+
+### Live list borders and update delivery — 2026-12-27
+
+- Removed the extra outline and inset shadow on padded list targets. Checked the library and BPM screenshots at 600 × 600.
+- Added home Tools → Reload. Public shell navigation checks the network without HTTP caching and falls back to installed HTML offline. Content-versioned workers activate after successful installation without forcing a page reload. Hashed assets remain immutable.
+- Passed 719 unit tests, 205 synthetic Live browser checks including reload, offline navigation and worker migration, test types, workspace lint, both production builds and Meta structure validation. No hosted or physical glasses verification.

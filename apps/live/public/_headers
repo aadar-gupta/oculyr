@@ -5,7 +5,7 @@
   X-Robots-Tag: noindex, noarchive
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://cbgvfxiissvrcujfkjiz.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
-  Cache-Control: no-store
+  Cache-Control: no-cache, no-store, must-revalidate
 
 /.well-known/meta-wearables-manifest.json
   Content-Type: application/json; charset=utf-8
